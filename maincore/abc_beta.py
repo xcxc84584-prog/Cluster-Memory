@@ -13,6 +13,7 @@ from linker.abc_apm_fixture import run
 from linker.abc_snapshot_pipeline import SnapshotStore,Pipeline
 from security_wire import mask
 from .security import schema,session
+from . import session_activity_task as activity
 from .abc_admission import authenticate
 from plugins.A.tasks.A_T001 import execute as normalize
 NEED={"CREATE":4,"INSERT":4,"READ":8,"UPDATE":5,"DELETE":1}
@@ -56,6 +57,7 @@ def execute(c,r,pol,root,authority_db):
         actor=row[0]
         require(not c.execute("SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone(),"REPLAY_DENIED","Request already accepted")
         require(c.execute("SELECT count(*) FROM accepted_requests WHERE sid=?",(sid,)).fetchone()[0]<SESSION_REQUEST_LIMIT,"RESOURCE_LIMIT","Session request quota")
+        activity.consume(c,sid)
         c.execute("INSERT INTO accepted_requests VALUES(?,?,?,?,?)",(sid,rid,trace,r["operation"],row[3]))
         expires=min(row[3],time.time()+30)
     require(root.is_dir() and (root/"managed-unified-fixture.sqlite3").is_file() and (root/"authority.key").is_file(),"NOT_INITIALIZED","Owner must provision beta store")

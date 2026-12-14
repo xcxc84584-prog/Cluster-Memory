@@ -51,6 +51,7 @@ class Managed(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("cryptography"),"cryptography dependency missing")
 class RealGF(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt', 'Real GF native stream uses Windows handles; tested on Windows lane')
     def test_real_mount(self):
         with tempfile.TemporaryDirectory() as t:
             b=Path(t);root=b/"allowed";root.mkdir()

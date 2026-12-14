@@ -1,5 +1,6 @@
 import json,os,sqlite3,tempfile,unittest
 from pathlib import Path
+from contextlib import closing
 from unittest.mock import patch
 from common import Fault,request
 from maincore.__main__ import dispatch,db
@@ -25,7 +26,7 @@ class TrLog(unittest.TestCase):
         self.assertEqual(r["events"],[events[2]])
         self.assertTrue(r["has_more"])
         self.assertEqual(self.send("log.list",{"before":r["next_before"],"plugin":"A"})["events"],[events[0]])
-        with db() as c:
+        with closing(db()) as c, c:
             body=c.execute("SELECT body FROM logs ORDER BY id LIMIT 1").fetchone()[0]
             self.assertEqual(json.loads(body),events[0]); self.assertLess(len(body),len(json.dumps(events[0])))
     def test_stats(self):
@@ -42,7 +43,7 @@ class TrLog(unittest.TestCase):
         from maincore.security import schema
         import time
         sid="1"*32; eid="2"*64; secret="3"*64
-        with db() as c:
+        with closing(db()) as c, c:
             schema(c)
             principal=json.loads(c.execute("SELECT val FROM policy WHERE key='active'").fetchone()[0])["principal"]
             c.execute("INSERT INTO environments VALUES(?,?,?,?,0)",(eid,"4"*64,"5"*32,principal))

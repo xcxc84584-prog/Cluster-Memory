@@ -17,9 +17,44 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -p test_trlog_release.py -v
-      - run: python -m unittest discover -s tests -p test_security.py -v
-      - run: python -m unittest discover -s tests -p test_de_stage04.py -v
-      - run: python -m unittest discover -s tests -p test_de_fg_mount02.py -v
-      - run: python -m unittest discover -s tests -p test_abc_stage_beta.py -v
-      - run: python -m unittest discover -s tests -p test_abc_stage_rc3.py -v
+      - name: Provision Windows C++20 UCRT64 compiler
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Build Windows native engines
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          compiler="$(cygpath -w /ucrt64/bin/g++.exe)"
+          test -x /ucrt64/bin/g++.exe
+          for script in plugins/C/native/build.ps1 plugins/F/native/build.ps1 plugins/F/native/build-scan.ps1 plugins/F/native/build-index.ps1 plugins/F/native/build-parallel-scan.ps1 plugins/G/native/build.ps1 plugins/G/native/build-range-pipe.ps1; do
+            script_path="$(cygpath -w "$script")"
+            MSYS2_ARG_CONV_EXCL='*' powershell.exe -NoProfile -NonInteractive -File "$script_path" -Compiler "$compiler"
+          done
+      - name: Build portable C ABI for Linux tests
+        if: runner.os == 'Linux'
+        run: g++ -std=c++20 -O3 -fPIC -shared -Wall -Wextra -Werror plugins/C/native/locator.cpp -o plugins/C/native/cm_c_locator.dll
+      - name: TrLog regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_trlog_release.py -v
+      - name: Activity certificate regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_session_activity.py -v
+      - name: Security regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_security.py -v
+      - name: DE maintenance regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_de_stage04.py -v
+      - name: DE List integration regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_de_fg_mount02.py -v
+      - name: ABC Beta regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_abc_stage_beta.py -v
+      - name: ABC RC3 regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_abc_stage_rc3.py -v

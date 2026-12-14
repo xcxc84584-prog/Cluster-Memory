@@ -5,6 +5,7 @@ import time
 from common import require
 from security_wire import mask
 from .security import schema
+from . import session_activity_task as activity
 from .abc_admission import authenticate
 from . import trlog_store as store
 
@@ -27,6 +28,7 @@ def AE(c,r,pol):
             "REPLAY_DENIED", "Request already accepted")
     require(c.execute("SELECT count(*) FROM accepted_requests WHERE sid=?",(sid,)).fetchone()[0]<4096,
             "RESOURCE_LIMIT", "Session request quota")
+    activity.consume(c,sid)
     c.execute("INSERT INTO accepted_requests VALUES(?,?,?,?,?)",(sid,rid,trace,r["operation"],row[3]))
     before=store.config(c)[key]
     c.execute("INSERT INTO trlog_config VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,value))

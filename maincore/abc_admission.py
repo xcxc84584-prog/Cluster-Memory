@@ -8,6 +8,7 @@ from security_wire import valid_mac,mask,unsigned
 from linker.abc_wire import exact,text_id,revision
 from linker.managed_wire import digest,number
 from .security import session,hexstr
+from . import session_activity_task as activity
 ROUTES={
     "READ":(8,"read.plan"),
     "INSERT":(4,"mutation.plan"),
@@ -63,6 +64,7 @@ def admit(c,r,pol,current):
         unused(c,sid,rid)
         require(c.execute("SELECT count(*) FROM abc_admission WHERE sid=?",(sid,)).fetchone()[0]<4096,"RESOURCE_LIMIT","ABC admission quota")
         expiry=min(row[3],time.time()+30)
+        activity.consume(c,sid)
         c.execute("INSERT INTO abc_admission(sid,rid,trace,body,expiry) VALUES(?,?,?,?,?)",(sid,rid,trace,json.dumps(p,sort_keys=True),expiry))
         audit(c,"ABC_ADMIT",sid,rid,trace,0)
         return dict(admitted=True,session_id=sid,tecc=env[1],request_id=rid,trace_id=trace,expires=expiry,rwxd=f"{need:04b}",policy_version=row[4],commit_authorized=False)
@@ -81,6 +83,7 @@ def child(c,r,pol,current):
         require(p["step"]==rec[3],"ACCESS_DENIED","ABC step order")
         expected=root["steps"][p["step"]]
         require((r["target"],r["operation"],digest(p["body"]))==(expected["target"],expected["operation"],expected["payload_digest"]),"ACCESS_DENIED","ABC child scope")
+        activity.consume(c,sid)
         c.execute("INSERT INTO abc_child VALUES(?,?,?,?,?)",(sid,rid,parent,p["step"],digest(unsigned(r))))
         c.execute("UPDATE abc_admission SET step=step+1 WHERE sid=? AND rid=?",(sid,parent))
         audit(c,"ABC_CHILD",sid,rid,trace,p["step"])
