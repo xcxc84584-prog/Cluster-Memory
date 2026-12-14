@@ -7,7 +7,9 @@ ROUTES={"create":4,"list":8,"revise":5,"deactivate":1}
 PAGE_MAX=8
 # Conservative beta protocol bounds, not measured capacity or runtime tuning.
 MAX_DECLARATIONS=4096
-MAX_RECEIPTS=8192
+# Each successful declaration/revision creates one receipt; each revision
+# can retire and revoke at most once each. Reserve capacity for both.
+MAX_RECEIPTS=3*MAX_DECLARATIONS
 
 def validate(p):
     exact(p,("plugin","scope","action","body"))
