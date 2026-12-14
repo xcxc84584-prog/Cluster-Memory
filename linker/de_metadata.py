@@ -39,3 +39,9 @@ def classify_survivors(plugin,anchor,current,ranges,*,key=False):
     from plugins.D.tasks.D_T004 import validate_survivors as d
     from plugins.E.tasks.E_T004 import validate_survivors as e
     return {"D":d,"E":e}[plugin](anchor,current,ranges,key=key)
+
+def dispatch_maintenance(p,old,verified,normalized,request_id,fence):
+    from plugins.D.tasks.D_T005 import execute as d
+    from plugins.E.tasks.E_T005 import execute as e
+    require(normalized==command(p,request_id),"HASH_MISMATCH","Maintenance command binding")
+    return {"D":d,"E":e}[p["plugin"]](p,old,verified,fence)
