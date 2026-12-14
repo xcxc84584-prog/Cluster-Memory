@@ -94,6 +94,18 @@ jobs:
       - name: DE live maintenance regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_de_maintenance_live_release.py -v
+      - name: Concurrent retrieval and CAS measurement
+        if: success() || failure()
+        env:
+          CM_RELEASE_METRICS: release-measurement.json
+        run: python -m unittest discover -s tests -p test_release_concurrency.py -v
+      - name: Upload measured workload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-measurement-${{ matrix.os }}
+          path: release-measurement.json
+          if-no-files-found: warn
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v

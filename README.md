@@ -5,6 +5,9 @@ Local Windows CLI prototype. MainCore and G run in separate processes through th
 ## Agent CLI discovery (release integration branch)
 See [CLI agent guide](docs/CLI-AGENT-GUIDE.md). Use `cm help --json`, `cm help describe COMMAND`, `cm help history COMMAND`, and `cm help explain ERROR_CODE` for current metadata. This does not authorize execution.
 
+## Release acceptance (integration branch)
+See [release gates](docs/RELEASE-GATES.md) and [private index and retrieval](docs/DE-PRIVATE-INDEX.md). The integration branch is not a Stable release. Only measured CI evidence counts; hosted Windows regression is not a clean Windows 11 deployment or TB-scale certification.
+
 ## Dependencies
 Python 3.11+, cryptography (Ed25519), Git for Git mounts.
 If missing: python -m pip install -r requirements.txt
