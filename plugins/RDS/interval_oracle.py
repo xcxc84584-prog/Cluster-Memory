@@ -1,7 +1,7 @@
 """Private reference algorithm; no session, IO, or authorization."""
 def merge(spans):
     out=[]
-    for a,b in sorted(spans):
+    for a,b in sorted((a,b) for a,b in spans):
         if out and a<=out[-1][1]:out[-1]=(out[-1][0],max(b,out[-1][1]))
         else:out.append((a,b))
     return out
