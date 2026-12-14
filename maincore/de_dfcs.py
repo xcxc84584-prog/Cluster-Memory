@@ -1,4 +1,5 @@
 """DFCS control EC. No saved MAC, no saved permission, no saved result bytes."""
+from contextlib import closing
 from common import require,request
 from security_wire import mac
 from linker.de_dfcs import owner,execute,check,complete,release
@@ -32,7 +33,7 @@ def run(c,r,pol,root,authority_db,initial,verify_parent,audit,dispatch):
     child=request("MainCore","de.instance",dict(plugin=p["plugin"],scope=p["scope"],**intent),trace=trace)
     child["auth"]=dict(session_id=sid,tag=mac(secret,{"session_id":sid,"request":child}))
     try:
-        with authority_db() as conn:
+        with closing(authority_db()) as conn:
             result=dispatch(conn,child,pol,root,authority_db,_flow_guard=guard,_flow_complete=finish)
         with c:audit("VU_NORMAL","SUCCESS","GDFCS_T005")
         return result
