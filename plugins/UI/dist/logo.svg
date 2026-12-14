@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" aria-label="Cluster Memory" role="img">
+  <g transform="translate(80 80) rotate(45)" stroke="#9568ED" stroke-width="2">
+    <rect x="-49" y="-49" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-14" y="-49" width="28" height="28" rx="3" fill="#9568ED"/>
+    <rect x="21" y="-49" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-49" y="-14" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-14" y="-14" width="28" height="28" rx="3" fill="#C4A5FF"/>
+    <rect x="21" y="-14" width="28" height="28" rx="3" fill="#9568ED"/>
+    <rect x="-49" y="21" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-14" y="21" width="28" height="28" rx="3" fill="#9568ED"/>
+    <rect x="21" y="21" width="28" height="28" rx="3" fill="none"/>
+  </g>
+</svg>

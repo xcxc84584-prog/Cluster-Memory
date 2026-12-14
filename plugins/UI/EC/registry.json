@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage01-metadata-only",
+  "status": "stage02-design-metadata-only",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -21,6 +21,22 @@
         "UI_T002"
       ],
       "dependencies": []
+    },
+    {
+      "id": "UI-PREFERENCES-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "P02.2",
+        "P02.3",
+        "P02.4"
+      ],
+      "dependencies": [],
+      "execution": "browser-local",
+      "CP": "ui-preferences/1",
+      "VU": "locale/theme allowlist and RGB validation",
+      "TrLog": "English local diagnostics only; no private values"
     }
   ]
 }

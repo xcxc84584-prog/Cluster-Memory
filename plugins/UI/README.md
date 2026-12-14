@@ -11,3 +11,6 @@ python -m unittest discover -s tests -p test_ui_stage01.py -v
 No npm package download is performed by the build. Production consumes dist only. The checked-in manifest verifies local hashes, not a publisher signature or OS isolation. The production build must be reproduced in CI before acceptance.
 
 Metadata routes are optional one-shot Linker calls with empty payload only; there is no new public HTTP, MCP or business CLI action. Existing CLIHelp component discovery reports UI if installed. Missing UI does not prevent core startup. Stage 11 will implement HTTP static serving; Stage 12+ will authenticate live data access. UI has no direct imports of other plugins, no private state or network access.
+
+## Stage 02 design system
+The shared local browser modules live in assets/ and are copied verbatim by the pinned build; app.ts uses design.d.ts as its typed composition boundary. No production dependencies or CDN. The static Stage 02 page exposes only settings controls, not a sidebar or runtime. Browser preferences use a fixed schema/legacy migration and never persist credentials. Brand logo is an immutable offline SVG. Run `node --experimental-default-type=module --test tests/ui_stage02.test.mjs`; browser CI additionally provisions Playwright. No complete WCAG or production security claim.

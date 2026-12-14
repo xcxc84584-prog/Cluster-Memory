@@ -51,10 +51,10 @@ class UIStage01(unittest.TestCase):
         for path in root.iterdir():
             if path.suffix in (".html", ".css", ".js"):
                 content = path.read_text(encoding="utf-8")
-                for token in ("https://", "http://", "fetch(", "XMLHttpRequest", "localStorage"):
+                for token in ("https://", "http://", "fetch(", "XMLHttpRequest") + (() if path.name == "preferences.js" else ("localStorage",)):
                     self.assertNotIn(token, content)
         self.assertEqual(set(p.name for p in root.iterdir()),
-                         {"adapter.js", "app.js", "index.html", "styles.css", "manifest.json"})
+                         set(runtime.load_contract()[1]["assets"]) | {"manifest.json"})
 
 if __name__ == "__main__":
     unittest.main()

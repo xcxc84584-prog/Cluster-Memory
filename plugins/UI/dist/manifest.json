@@ -1,6 +1,6 @@
 {
   "schema": "ui-resources/1",
-  "version": "0.3.0-dev-stage01",
+  "version": "0.3.0-dev-stage02",
   "compiler": "5.8.3",
   "assets": {
     "adapter.js": {
@@ -8,16 +8,40 @@
       "sha256": "a7ea1ae46c3ad26b32ff5b54c1a910d64077a90eb374df5a398c6a522024848e"
     },
     "app.js": {
-      "bytes": 341,
-      "sha256": "5a0723065dbd71f9442b6d5eaf9c62289c1d7a782c6e3b65218fa5818f4bbb6d"
+      "bytes": 397,
+      "sha256": "cc016fc95e112bf79100d8bb79a3ae5fb2490561038eb70c44a8a49056aabacf"
     },
     "index.html": {
-      "bytes": 664,
-      "sha256": "f411c9bc1483bfd2a3214024cfcb88e03c6721b8630dc0f830f36daaf810ae9d"
+      "bytes": 700,
+      "sha256": "b7a5b3738abd96f650a721a3cfed124b483afd6da3ecf647350b127aa41b09da"
     },
     "styles.css": {
-      "bytes": 326,
-      "sha256": "fac8f4673e98deeabbddbd26677984089951200bf42f2b64ed0876ad14b50e7c"
+      "bytes": 5179,
+      "sha256": "18f875c93066828e4c5935ad3fdef8e5c55d67c461f674df8586e0d3ba098be0"
+    },
+    "logo.svg": {
+      "bytes": 832,
+      "sha256": "4283e647660ff312b75e4c5c3f8834334539200a645b4e6b256b52a0e1d90ea2"
+    },
+    "theme.js": {
+      "bytes": 4720,
+      "sha256": "dcf9601a1c3568404dde8ac312dec7af053f02996819fdd62f7c5cc96daf1488"
+    },
+    "i18n.js": {
+      "bytes": 6792,
+      "sha256": "f2acecf7d7874985af62729943ad8c0b0d7fa527ebcb6ce3dc4ee2bc196d498d"
+    },
+    "preferences.js": {
+      "bytes": 1829,
+      "sha256": "cf5385671cc307f7ac9c953072eb05cfa68d70b5ec79fa7d85bc1ad63daecf72"
+    },
+    "components.js": {
+      "bytes": 4006,
+      "sha256": "0effd55054aed41867d3f2f2bf02bdcdf3fb83684222f688d5d2bf7c2af25c5f"
+    },
+    "design.js": {
+      "bytes": 6637,
+      "sha256": "245ab62dab739666d29e88f2afef757ef97ac265dc2be105a3b1c717da9ff6fb"
     }
   }
 }
