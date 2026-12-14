@@ -32,6 +32,17 @@
         "VU",
         "TrLog"
       ]
+    },
+    {
+      "id": "E_T004",
+      "file": "tasks/E_T004.py",
+      "operation": "de.retrieval",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
     }
   ],
   "id": "E",
@@ -51,6 +62,11 @@
       "name": "de.instance",
       "exposure": "MainCore-internal-opt-in",
       "authorization": "signed-instance-and-target-policy"
+    },
+    {
+      "name": "de.retrieval",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-instance-read-and-target-proof"
     }
   ],
   "version": "1.0.0-dev-de-metadata",
