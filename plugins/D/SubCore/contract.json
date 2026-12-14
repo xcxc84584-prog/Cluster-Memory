@@ -1,8 +1,13 @@
 {
-    "policy_authority":  "MainCore",
-    "plugin":  "D",
-    "runtime_policy":  "unavailable-de01",
-    "contract":  "de-index/1",
-    "policy_mutation":  false,
-    "ui":  "reserved-only"
+  "policy_authority": "MainCore",
+  "plugin": "D",
+  "runtime_policy": "MainCore-de-metadata-opt-in",
+  "contract": "de-index/1",
+  "policy_mutation": false,
+  "ui": "reserved-only",
+  "metadata_permissions": {
+    "declaration": "separate-rwxd-grant",
+    "instance": "reserved-not-exposed"
+  },
+  "declaration_contract": "de.declaration/1"
 }
