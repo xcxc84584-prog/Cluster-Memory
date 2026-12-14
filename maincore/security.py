@@ -88,6 +88,6 @@ def handle(c,op,p,pol):
         rid=hexstr(p.get('request_id'),32); trace=hexstr(p.get('trace_id'),32)
         record=c.execute('SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?',(sid,rid)).fetchone()
         require(record and record[0]==trace and record[1]==p.get('operation'),'ACCESS_DENIED','Request scope mismatch')
-        needed=mask(p.get('rwxd')); require(needed&mask(row[2])==needed,'ACCESS_DENIED','Delegated permission insufficient'); fd.check_scope(c,sid,rid,trace,needed)
+        needed=mask(p.get('rwxd')); require(needed&mask(row[2])&mask(pol['max_rwxd'])==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed)
         return {'rwxd':format(needed,'04b'),'tecc':e[1],'policy_version':row[4]}
     raise Fault('UNSUPPORTED_OPERATION','Unknown authentication operation')

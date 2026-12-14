@@ -43,6 +43,15 @@ jobs:
       - name: Activity certificate regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_session_activity.py -v
+      - name: DFCS pool storage regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_dfcs_pools_release.py -v
+      - name: DFCS activity integration regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_dfcs_activity_release.py -v
+      - name: DFCS legacy CLI regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_dfcs.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v
