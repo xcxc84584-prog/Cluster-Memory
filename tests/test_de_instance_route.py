@@ -248,7 +248,15 @@ class InstanceRoute(unittest.TestCase):
         data=repaired["body"]["data"]
         self.assertEqual(data[0]["id"],"d");self.assertTrue(data[1]["id"].startswith("split-"))
         self.assertTrue(all(x["element"]["start"]["V"]==new["V"] for x in data))
-        self.fault("GENERATION_CONFLICT",self.call,"maintain",body)
+        # Simulate crash after authoritative append but before advisory completion.
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as db,db:
+            db.execute("UPDATE de_maintenance SET state='PENDING' WHERE iid='i'")
+        before=self.g.inspect("S","F")
+        recovered=self.call("maintain",body)
+        self.assertEqual(recovered,dict(id="i",generation=2,state="REPAIRED",recovered=True))
+        self.assertEqual(self.ticket(),(1,"REPAIRED","VERIFIED"))
+        self.assertEqual(self.g.inspect("S","F"),before)
+        self.fault("GENERATION_CONFLICT",self.call,"maintain",dict(body,operation_id="other"))
     def test_maintenance_denied_is_retry_not_delete(self):
         self.prepare("D");self.call("create",self.body());self.approve_latest(None)
         meta=self.g.inspect("S","F")
