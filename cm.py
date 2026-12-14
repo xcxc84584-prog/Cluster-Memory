@@ -12,7 +12,7 @@ def main():
     ab=sp.add_parser('abc'); aba=ab.add_subparsers(dest='abc_action',required=True); e=aba.add_parser('execute'); src=e.add_mutually_exclusive_group(required=True); src.add_argument('--file'); src.add_argument('--stdin',action='store_true')
     for kind in ('tag','grammar'):
         de=sp.add_parser(kind); groups=de.add_subparsers(dest='de_group',required=True)
-        for group,ops in (('declaration',('create','list','revise','deactivate')),('instance',('create','get','update','delete','query'))):
+        for group,ops in (('declaration',('create','list','revise','deactivate')),('instance',('create','get','update','delete','query','maintain'))):
             actions=groups.add_parser(group).add_subparsers(dest='de_action',required=True)
             for action in ops:
                 item=actions.add_parser(action); item.add_argument('--scope',required=True)
