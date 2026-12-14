@@ -10,7 +10,7 @@ def select(p,doc,version):
     state=State(doc);b=p["body"];plugin=p["plugin"]
     mode=b.get("mode","EXACT");limit=b.get("limit",2)
     key=declaration_ref(b["key"]) if plugin=="D" else element(b["key"])
-    q=digest([plugin,p["scope"],key,mode,limit])
+    q=digest([plugin,p["scope"],key,mode,limit,b.get("rds_session")])
     cursor=b.get("cursor")
     if cursor is not None:
         require(cursor["V"]==version and cursor["query"]==q,"VERSION_CONFLICT","Retrieval cursor changed")
