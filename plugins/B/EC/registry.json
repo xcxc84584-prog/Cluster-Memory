@@ -1,6 +1,6 @@
 {
   "plugin": "B",
-  "status": "partial-live-owner-ui",
+  "status": "partial-live-owner-managed-storage",
   "events": [
     {
       "id": "B-POLICY-REPLACE-01",
@@ -27,6 +27,90 @@
       ],
       "dependencies": [
         "MainCore"
+      ]
+    },
+    {
+      "id": "B-MANAGED-BOOTSTRAP-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T011"
+      ],
+      "dependencies": [
+        "MainCore",
+        "G"
+      ]
+    },
+    {
+      "id": "B-MANAGED-REPLACE-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T012"
+      ],
+      "dependencies": [
+        "MainCore",
+        "G"
+      ]
+    },
+    {
+      "id": "B-MANAGED-INSPECT-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T013"
+      ],
+      "dependencies": [
+        "MainCore",
+        "G"
+      ]
+    },
+    {
+      "id": "B-MANAGED-INVENTORY-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T014"
+      ],
+      "dependencies": [
+        "MainCore",
+        "G"
+      ]
+    },
+    {
+      "id": "B-MANAGED-ADOPT-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T015"
+      ],
+      "dependencies": [
+        "MainCore",
+        "G"
+      ]
+    },
+    {
+      "id": "B-MANAGED-GAP-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T016"
+      ],
+      "dependencies": [
+        "MainCore",
+        "G"
       ]
     }
   ],

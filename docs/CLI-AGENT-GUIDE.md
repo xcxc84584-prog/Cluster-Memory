@@ -43,3 +43,6 @@ Owner opt-in at new initialization: --locator. Mount an authorized local source 
 
 ## Managed segment policy (integration 12)
 If ABC returns SEGMENT_NOT_AUTHORIZED, use `cm help explain SEGMENT_NOT_AUTHORIZED` and request owner review. A protected managed resource requires full origin coverage and an explicit current-revision gap rule for insertion/update. The Agent cannot modify the rules or assume a new origin is authorized. The existing ABC beta owner provisioning and APM remain required. No local mounted file write API is introduced.
+
+## Managed storage provisioning (integration 13)
+An owner can provision isolated managed storage and enroll an environment/resource via signed B managed.* UI routes; see [owner contract](MANAGED-OWNER.md). `cm help capabilities` reports abc_managed_enabled. Agent retains existing cm abc execute interface; no Agent grant mutation or automatic external-origin adoption. Existing beta store is unchanged. Current managed geometry remains byte-gap/fixture, not arbitrary F bindings.

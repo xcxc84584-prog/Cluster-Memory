@@ -47,7 +47,7 @@ def metadata(path):
         d.update(owner="A",operation="command."+tail,availability="structural-preparation",
                  requires=["oneshot","no_execution_authority"])
     elif group=="abc":
-        d.update(operation="abc.execute",availability="owner-gated-beta",requires=["signed_session","owner_beta_provisioning","resource_APM"],components=["A","B","C","F","G"])
+        d.update(operation="abc.execute",availability="owner-gated-managed-or-beta",requires=["signed_session","owner_managed_or_beta_provisioning","resource_APM"],components=["A","B","C","F","G"])
     elif group=="maintenance":
         d.update(owner="G",operation="maintenance."+("tick" if tail=="serve" else tail),rwxd="0110",requires=["signed_session","owner_maintenance"])
     elif group=="help":d.update(owner="CLIHelp",operation=tail or "list",availability="metadata-only")
