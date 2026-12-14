@@ -60,7 +60,9 @@ EXAMPLES={"init":["cm init --root PATH --diagnostic-read --activity-certificates
 def explain(code):
     require(type(code) is str and len(code)<=80,"INVALID_ARGUMENT","Error code required")
     require(code in ERRORS,"ERROR_CODE_NOT_DOCUMENTED","No curated explanation; preserve original error and inspect command")
-    a,b=ERRORS[code];return {"code":code,"meaning":a,"guidance":b,"auto_execute":False}
+    a,b=ERRORS[code]
+    from linker.error_contract import describe
+    return dict(describe(code),meaning=a,guidance=b,auto_execute=False)
 def examples(d):
     cmd=d["command"];return {"command":cmd,"revision":d["revision"],"examples":EXAMPLES.get(cmd,[]),
         "syntax":"cm "+cmd+" --help","auto_execute":False,"note":"Examples require authorized state; absence of example is not a runnable recipe"}

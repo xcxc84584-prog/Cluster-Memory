@@ -190,5 +190,8 @@ def main():
         else: print(json.dumps({'status':'success','result':result},ensure_ascii=True,indent=2 if mode=='json' else None,separators=None if mode=='json' else (',',':')))
         return 0
     except (Fault,ValueError,OSError) as e:
-        print(json.dumps({'status':'error','code':getattr(e,'code','INVALID_REQUEST'),'message':str(e) if isinstance(e,Fault) else 'Invalid input'},ensure_ascii=True),file=sys.stderr if mode=='raw' else sys.stdout); return 1
+        from linker.error_contract import envelope
+        code=getattr(e,'code','INVALID_REQUEST')
+        print(json.dumps({'status':'error','code':code,'message':str(e) if isinstance(e,Fault) else 'Invalid input',
+            'error':getattr(e,'detail',None) or envelope(code,{'target':'CLI','operation':'parse-or-dispatch'})},ensure_ascii=True),file=sys.stderr if mode=='raw' else sys.stdout); return 1
 if __name__=='__main__': sys.exit(main())
