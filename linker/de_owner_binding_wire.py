@@ -15,7 +15,7 @@ def validate(body,signature):
         require(type(body[k]) is str and re.fullmatch("[0-9a-f]{"+str(n)+"}",body[k]) is not None,"INVALID_REQUEST","Owner binding identity")
     revision(body["V"])
     for k in ("key_epoch","policy_version","I","P"):
-        require(0<number(body[k])<2**53,"INVALID_REQUEST","Owner binding generation")
+        require((1 if k in ("key_epoch","policy_version") else 0)<=number(body[k])<2**53,"INVALID_REQUEST","Owner binding generation")
     require(type(body["issued"]) is int and type(body["expires"]) is int and
             0<=body["issued"]<body["expires"]<=2**53-1 and body["expires"]-body["issued"]<=30,
             "INVALID_REQUEST","Owner deadline")
