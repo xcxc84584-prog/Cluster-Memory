@@ -12,3 +12,6 @@ EC UI-PREFERENCES-01: choose → validate → derive → apply → persist. CP u
 - Stage 01 manifest, no external resource, build reproducibility, CLIHelp and core regressions remain enabled.
 - All tests are configured, not claimed executed in this report. Hosted CI/browser results, additional browsers, full hover/disabled/semantic contrast and assistive-technology assessment remain open; no WCAG certification.
 - Stage 03 loading state machine, Stage 04 sidebar and app shell, and all real data/Owner/Gateway remain out of scope.
+
+## CI follow-up
+Run 49352302451 Ubuntu build and all 6 Node tests passed; browser provisioning failed because Playwright 1.52.0 does not support ubuntu26.04-x64. Windows matrix job was cancelled by fail-fast. Pin browser job to ubuntu-24.04 and disable fail-fast; actual browser rerun pending.
