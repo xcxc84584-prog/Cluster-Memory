@@ -51,3 +51,9 @@ def dispatch_maintenance_recovery(p,doc,plan_digest,normalized,request_id,fence)
     from plugins.E.tasks.E_T005 import recovery as e
     require(normalized==command(p,request_id),"HASH_MISMATCH","Maintenance recovery command binding")
     return {"D":d,"E":e}[p["plugin"]](p,doc,plan_digest,fence)
+
+def dispatch_watch(p,doc,version,normalized,request_id,fence):
+    from plugins.D.tasks.D_T006 import execute as d
+    from plugins.E.tasks.E_T006 import execute as e
+    require(normalized==command(p,request_id),"HASH_MISMATCH","Watch command binding")
+    return {"D":d,"E":e}[p["plugin"]](p,doc,version,fence)
