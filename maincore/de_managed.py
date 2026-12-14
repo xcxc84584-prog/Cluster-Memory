@@ -26,12 +26,12 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
     store=SnapshotStore(home,key);m=store.inspect(s,f)
     require(m is not None and 0<m["size"]<=LIMIT,"MAPPING_UNAVAILABLE","Managed declaration snapshot missing")
     require(m.get("binding_token","binary/fixture")=="binary/fixture","UNSUPPORTED_TARGET","Managed declaration binding")
-    def child(cmd,data=None,*,authority_guard=guard,fg_guard=None):
+    def child(cmd,data=None,*,authority_guard=guard,fg_guard=None,origin_evidence=False):
         payload=dict(command=cmd)
         if data is not None:payload["data"]=base64.b64encode(data).decode("ascii")
         req=request("MainCore","abc.execute",payload,trace=r["trace_id"])
         req["auth"]=dict(session_id=session_id,tag=mac(session_secret,{"session_id":session_id,"request":req}))
-        return abc_execute(c,req,pol,root,authority_db,_de_guard=authority_guard,_fg_guard=fg_guard)
+        return abc_execute(c,req,pol,root,authority_db,_de_guard=authority_guard,_fg_guard=fg_guard,_origin_evidence=origin_evidence)
     # Read the authorized snapshot; append only the newly validated event.
     read_id="de-read-"+r["request_id"]
     reply=child(command(m,"READ",read_id))
