@@ -23,8 +23,8 @@ class MetadataRoute(unittest.TestCase):
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             grant_schema(c)
         auth.open_session("1101");self.sess=auth.session()
-        self.grant("D","s","1101","0000")
-        self.grant("E","s","1101","0000")
+        self.grant("D","s","1101_auto","0000_auto")
+        self.grant("E","s","1101_auto","0000_auto")
     def grant(self,plugin,scope,decl,instance,version=1):
         with closing(sqlite3.connect(self.root/"maincore.db")) as c,c:
             c.execute("INSERT OR REPLACE INTO de_metadata_grant VALUES(?,?,?,?,?,?,?)",
@@ -52,19 +52,19 @@ class MetadataRoute(unittest.TestCase):
         self.go("create",self.create_body())
         self.assertEqual(self.go(plugin="E")["items"],[])
         self.fault("ACCESS_DENIED",self.go,scope="ungranted")
-        self.grant("D","other","1000","0000")
+        self.grant("D","other","1000_auto","0000_auto")
         self.assertEqual(self.go(scope="other")["items"],[])
     def test_class_and_session_permissions(self):
-        self.grant("D","s","0000","1101")
+        self.grant("D","s","0000_auto","1101_auto")
         self.fault("ACCESS_DENIED",self.go)
         self.fault("ACCESS_DENIED",self.go,"create",self.create_body())
-        self.grant("D","s","1101","0000")
+        self.grant("D","s","1101_auto","0000_auto")
         auth.open_session("1000");self.sess=auth.session()
         self.fault("ACCESS_DENIED",self.go,"create",self.create_body())
         self.assertEqual(self.go()["items"],[])
     def test_revise_requires_write_and_delete(self):
         self.go("create",self.create_body())
-        self.grant("D","s","1100","0000")
+        self.grant("D","s","1100_auto","0000_auto")
         self.fault("ACCESS_DENIED",self.go,"revise",dict(operation_id="rev",id="auth",expected=1,description="v2"))
         self.fault("ACCESS_DENIED",self.go,"deactivate",dict(operation_id="del",ref=dict(id="auth",revision=1),state="REVOKED"))
     def test_replay_mac_unsigned(self):
@@ -77,7 +77,7 @@ class MetadataRoute(unittest.TestCase):
         b=self.create_body();self.assertEqual(self.go("create",b),self.go("create",b))
         self.fault("OPERATION_CONFLICT",self.go,"create",dict(b,description="changed"))
     def test_disabled_policy_and_stale_grant(self):
-        self.grant("D","s","1101","0000",version=2)
+        self.grant("D","s","1101_auto","0000_auto",version=2)
         self.fault("ACCESS_DENIED",self.go)
         with closing(sqlite3.connect(self.root/"maincore.db")) as c,c:
             p=json.loads(c.execute("SELECT val FROM policy WHERE key='active'").fetchone()[0]);p["de_beta_enabled"]=False
@@ -87,7 +87,7 @@ class MetadataRoute(unittest.TestCase):
         with closing(sqlite3.connect(self.root/"maincore.db")) as c,c:
             c.execute("DELETE FROM de_metadata_grant WHERE plugin='D'")
         self.fault("ACCESS_DENIED",self.go)
-        self.grant("D","s","1101","0000")
+        self.grant("D","s","1101_auto","0000_auto")
         auth.revoke()
         self.fault("SESSION_REVOKED",self.go)
     def test_composite_cursor(self):
@@ -134,3 +134,44 @@ class MetadataRoute(unittest.TestCase):
             self.fault("RESOURCE_LIMIT",self.go,"create",self.create_body("other","other-op"))
             self.go("deactivate",dict(operation_id="revoke",ref=dict(id="auth",revision=1),state="REVOKED"))
             self.assertEqual(self.go()["items"][0]["state"],"REVOKED")
+
+    def test_standard_modes_and_pending(self):
+        self.grant("D","s","1000_auto+0101_allow","0000_auto")
+        self.assertEqual(self.go()["items"],[])
+        self.fault("APPROVAL_REQUIRED",self.go,"create",self.create_body())
+        self.assertEqual(self.go()["items"],[])
+        self.grant("D","s","1100_auto+0001_allow","0000_auto")
+        self.go("create",self.create_body())
+        self.fault("APPROVAL_REQUIRED",self.go,"revise",dict(operation_id="rev",id="auth",expected=1,description="v2"))
+        self.fault("APPROVAL_REQUIRED",self.go,"deactivate",dict(operation_id="del",ref=dict(id="auth",revision=1),state="REVOKED"))
+        self.assertEqual(self.go()["items"][0]["revision"],1)
+        self.assertEqual(self.go()["items"][0]["state"],"ACTIVE")
+
+    def test_legacy_raw_mask_and_agent_fail_closed(self):
+        self.grant("D","s","1101","0000_auto")
+        self.fault("POLICY_MIGRATION_REQUIRED",self.go)
+        self.grant("D","s","1101_agent","0000_auto")
+        self.fault("ACCESS_DENIED",self.go)
+        self.fault("ACCESS_DENIED",self.go,"create",self.create_body())
+        self.grant("D","s","1100_auto+1000_allow","0000_auto")
+        self.fault("POLICY_CONFLICT",self.go)
+        self.grant("D","s","1000_auto+0001_agent","0000_auto")
+        self.fault("INVALID_PERMISSION",self.go)
+        self.grant("D","s","1101_auto","0000_auto")
+        self.assertEqual(self.go()["items"],[])
+
+    def test_a_command_binding_and_file_route_separation(self):
+        from linker.de_abc_policy import command
+        from linker.abc_fast_channel import resource
+        from linker.de_metadata import dispatch as route
+        from plugins.A.tasks.A_T001 import execute as normalize
+        p=self.payload("create",self.create_body())
+        cmd=command(p,"request")
+        self.assertEqual(cmd["operation"],"CREATE")
+        self.assertEqual(cmd["target"]["kind"],"metadata_declaration")
+        self.assertNotIn("location_code",cmd)
+        self.assertEqual(normalize(cmd)["command"],cmd)
+        self.fault("UNSUPPORTED_TARGET",resource,cmd)
+        changed=self.payload("create",self.create_body(desc="changed"))
+        self.fault("HASH_MISMATCH",route,changed,"scope",self.root,lambda:None,cmd,"request")
+        self.assertFalse((self.root/"D-declarations.sqlite3").exists())
