@@ -43,6 +43,13 @@ class Owner(unittest.TestCase):
         self.assertEqual(e["error"]["location"]["component"],"B")
         self.assertIn("formats",self.cmd("g","format","list"))
         q=call("B","ui.inspect",self.sign("inspect",a));self.assertEqual(q["rules"],rule)
+        self.assertNotIn("b_route_rules",call("MainCore","policy.get",{}))
+        self.assertNotIn("b_owner_public_key",call("MainCore","policy.get",{}))
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(self.root/"state"/"maincore.db")) as db:
+            h=db.execute("SELECT version,kind FROM b_policy_history ORDER BY version").fetchall()
+        self.assertEqual(h,[(d["policy_version"],"OBSERVED_BASELINE"),(a["policy_version"],"OWNER_REPLACE")])
         b=call("B","ui.replace",self.sign("replace",a,[dict(target="G",operation="space.list",permission="1000_allow")]))
         self.cmd("auth","open","--rwxd","1000")
         self.assertEqual(self.cmd("g","space","list",ok=False)["code"],"APPROVAL_REQUIRED")

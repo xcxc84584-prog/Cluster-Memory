@@ -63,6 +63,17 @@ def owner(c,r,pol):
     if action=="inspect":return dict(descriptor(live),rules=live.get("b_route_rules",[]))
     new=rules(p["rules"]);before=live["policy_version"]
     require(before<2**53-2,"VERSION_OVERFLOW","Policy generation exhausted")
+    # Preserve observed policy generations in the same authority transaction.
+    c.execute("""CREATE TABLE IF NOT EXISTS b_policy_history(
+        version INTEGER PRIMARY KEY,changed_at TEXT NOT NULL,rule_body TEXT NOT NULL,digest TEXT NOT NULL,
+        trace_id TEXT NOT NULL,kind TEXT NOT NULL)""")
+    stamp=dt.datetime.now(dt.timezone.utc).isoformat()
+    prior=canonical(live.get("b_route_rules",[]))
+    c.execute("INSERT OR IGNORE INTO b_policy_history VALUES(?,?,?,?,?,?)",
+        (before,stamp,prior.decode("ascii"),hashlib.sha256(prior).hexdigest(),r["trace_id"],"OBSERVED_BASELINE"))
+    raw=canonical(new)
+    c.execute("INSERT INTO b_policy_history VALUES(?,?,?,?,?,?)",
+        (before+1,stamp,raw.decode("ascii"),hashlib.sha256(raw).hexdigest(),r["trace_id"],"OWNER_REPLACE"))
     live.update(b_route_rules=new,policy_version=before+1)
     c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(live),))
     trlog_store.append(c,[dict(timestamp=dt.datetime.now(dt.timezone.utc).isoformat(),type="USER_OPERATION",
