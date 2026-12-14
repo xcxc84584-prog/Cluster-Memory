@@ -9,12 +9,21 @@ def schema(c):
       policy_version INTEGER NOT NULL,s TEXT NOT NULL,f TEXT NOT NULL,
       PRIMARY KEY(eid,tecc,plugin,scope),UNIQUE(s,f))""")
 
+    # Reservation survives normal administrative unbinding or rebinding.
+    c.execute("CREATE TABLE IF NOT EXISTS de_managed_reserved(s TEXT NOT NULL,f TEXT NOT NULL,PRIMARY KEY(s,f))")
+    c.execute("INSERT OR IGNORE INTO de_managed_reserved SELECT s,f FROM de_managed_binding")
+    for op in ("INSERT","UPDATE","DELETE"):
+        ref="OLD" if op=="DELETE" else "NEW"
+        c.execute("CREATE TRIGGER IF NOT EXISTS de_reserve_"+op.lower()+" AFTER "+op+" ON de_managed_binding BEGIN INSERT OR IGNORE INTO de_managed_reserved VALUES("+ref+".s,"+ref+".f); END")
+
 def binding(c,eid,tecc,plugin,scope):
     return c.execute("SELECT policy_version,s,f FROM de_managed_binding WHERE eid=? AND tecc=? AND plugin=? AND scope=?",(eid,tecc,plugin,scope)).fetchone()
 
 def reserved(c,s,f):
-    if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='de_managed_binding'").fetchone():return False
-    return c.execute("SELECT 1 FROM de_managed_binding WHERE s=? AND f=?",(s,f)).fetchone() is not None
+    for table in ("de_managed_reserved","de_managed_binding"):
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+            if c.execute("SELECT 1 FROM "+table+" WHERE s=? AND f=?",(s,f)).fetchone():return True
+    return False
 
 def check_raw(c,s,f,guard):
     require(not reserved(c,s,f) or guard is not None,"ACCESS_DENIED","Managed declaration resource requires DE event chain")
