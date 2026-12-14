@@ -27,3 +27,15 @@ def reserved(c,s,f):
 
 def check_raw(c,s,f,guard):
     require(not reserved(c,s,f) or guard is not None,"ACCESS_DENIED","Managed declaration resource requires DE event chain")
+
+def target_schema(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS de_instance_target(
+      eid TEXT NOT NULL,tecc TEXT NOT NULL,plugin TEXT NOT NULL,scope TEXT NOT NULL,
+      policy_version INTEGER NOT NULL,s TEXT NOT NULL,f TEXT NOT NULL,
+      PRIMARY KEY(eid,tecc,plugin,scope,s,f))""")
+
+def check_target(c,eid,tecc,plugin,scope,version,s,f):
+    require(not reserved(c,s,f),"ACCESS_DENIED","Reserved metadata is not a source")
+    require(c.execute("SELECT 1 FROM de_instance_target WHERE eid=? AND tecc=? AND plugin=? AND scope=? AND policy_version=? AND s=? AND f=?",
+                       (eid,tecc,plugin,scope,version,s,f)).fetchone() is not None,
+            "ACCESS_DENIED","Source byte-gap binding not approved")
