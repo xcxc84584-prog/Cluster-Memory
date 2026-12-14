@@ -114,6 +114,9 @@ def execute(c,r,pol,root,authority_db=None):
             with c:
                 c.execute("BEGIN IMMEDIATE")
                 guard(c,bound[1],bound[2])
+                if rds_query:
+                    from linker.rds_session import preflight
+                    preflight(c,rds_owner,p["body"]["rds_session"])
                 _,_,_,row,_=authenticate(c,r,pol)
                 secret=row[1]
             # No MainCore writer lock while executing the child ABC pipeline.
