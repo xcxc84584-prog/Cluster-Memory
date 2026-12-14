@@ -4,7 +4,7 @@ import { mountLoading } from "./loading.js";
 const adapter = new UnavailableAdapter();
 if (new URLSearchParams(location.search).get("view") === "design") {
     // Explicit offline design inspection, not runtime readiness.
-    mountDesign();
+    mountDesign({ offline: true });
 }
 else {
     mountLoading({ adapter, onReady: mountDesign });

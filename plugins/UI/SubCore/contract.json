@@ -17,7 +17,8 @@
     "design.js",
     "loading-state.js",
     "loading.js",
-    "loading-logo.svg"
+    "loading-logo.svg",
+    "shell.js"
   ],
   "capability_contract": "ui-capabilities/1",
   "capabilities": [
@@ -52,7 +53,8 @@
     "components.js",
     "design.js",
     "loading-state.js",
-    "loading.js"
+    "loading.js",
+    "shell.js"
   ],
   "preferences": {
     "schema": "ui-preferences/1",
@@ -99,5 +101,25 @@
         "weight": 15
       }
     ]
+  },
+  "shell": {
+    "schema": "ui-shell/1",
+    "routes": [
+      "permission",
+      "log",
+      "tags",
+      "grammars",
+      "system"
+    ],
+    "default_route": "permission",
+    "navigation_authority": "none",
+    "dimensions": {
+      "top_px": 58,
+      "sidebar_px": 185,
+      "sidebar_mobile_px": 153,
+      "mobile_breakpoint_px": 420,
+      "edge_px": 18,
+      "transition_ms": 230
+    }
   }
 }

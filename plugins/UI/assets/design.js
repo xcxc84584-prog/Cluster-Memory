@@ -2,26 +2,26 @@
 import {PRESETS,tokensFor,applyTheme,rgbToHSV,hsvToRGB,hexToRGB,rgbToHex} from "./theme.js";
 import {LOCALES,LOCALE_NAMES,t} from "./i18n.js";
 import {readPreferences,savePreferences} from "./preferences.js";
-import {node,button,brandLogo,icon,stateView,DialogHost,dropdown,closeDropdown} from "./components.js";
+import {node,button,icon,DialogHost,dropdown,closeDropdown} from "./components.js";
+import {createShell} from "./shell.js";
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-export function mountDesign() {
+let mountedShell=null;
+export function mountDesign({offline=false}={}) {
   let prefs=readPreferences();
   const root=document.documentElement, dialog=document.getElementById("settings-dialog");
   const body=document.getElementById("design-root");
-  if(!body || !dialog) return;
+  if(!body || !dialog || mountedShell) return;
+  let shell=null;
   const tr=key=>t(prefs.locale,key);
   function apply() {
     root.lang=prefs.locale;
     applyTheme(root,tokensFor(prefs.theme,prefs.custom));
-    for(const el of body.querySelectorAll("[data-i18n]"))el.textContent=tr(el.dataset.i18n);
+    shell?.render();
   }
   function update(patch) { prefs={...prefs,...patch};apply();savePreferences(prefs); }
-  const text=(tag,key,cls)=>{const el=node(tag,cls,tr(key));el.dataset.i18n=key;return el;};
-  const launch=button("",()=>host.open("settings",launch));
-  launch.append(icon("settings"),text("span","settings"));
-  body.replaceChildren(brandLogo(),node("h1","","Cluster Memory"),text("p","stage"),stateView("unavailable",tr("unavailable")),text("p","noLive"),launch);
-  const status=body.querySelector("[role=status]");status.id="status";status.dataset.i18n="unavailable";
   const host=new DialogHost(dialog,render);
+  shell=createShell(body,{tr,getPreferences:()=>prefs,updatePreferences:update,onSettings:trigger=>host.open("settings",trigger),offline});
+  mountedShell=shell;
   function render(page) {
     closeDropdown();dialog.replaceChildren();
     const heading=node("header","dialog-heading");
