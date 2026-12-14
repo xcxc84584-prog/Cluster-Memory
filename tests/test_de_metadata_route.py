@@ -127,3 +127,10 @@ class MetadataRoute(unittest.TestCase):
         with closing(sqlite3.connect(self.root/"maincore.db")) as c:
             logs=[json.loads(x[0]) for x in c.execute("SELECT body FROM logs WHERE event='VU_NORMAL'")]
         self.assertTrue(any(x.get("task")=="E_T002" for x in logs))
+
+    def test_capacity_preserves_revocation(self):
+        with patch("linker.de_metadata_wire.MAX_DECLARATIONS",1):
+            self.go("create",self.create_body())
+            self.fault("RESOURCE_LIMIT",self.go,"create",self.create_body("other","other-op"))
+            self.go("deactivate",dict(operation_id="revoke",ref=dict(id="auth",revision=1),state="REVOKED"))
+            self.assertEqual(self.go()["items"][0]["state"],"REVOKED")
