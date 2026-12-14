@@ -3,6 +3,7 @@ import json,time,hashlib,zlib,sqlite3
 from common import require,Fault,call
 from security_wire import canonical
 from .runtime import valid_id
+from linker.dfcs_schedule import due_at
 def schema(db):
     db.execute("""CREATE TABLE IF NOT EXISTS dfcs_delivery(
       seq INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, tecc TEXT NOT NULL,
@@ -42,7 +43,7 @@ def submit(c,result):
     if row:
         require(row[8]==fingerprint,'DELIVERY_CONFLICT','Delivery ID reused with different request')
         return dict(receipt(row),duplicate=True)
-    now=time.time(); due=(int(now//interval)+1)*interval if mode=='UD' else now+delay
+    now=time.time(); due=due_at(mode,delay,interval,now)
     auth=call('MainCore','auth.status',{'session_id':sid},c.r['trace_id'])
     require(auth['tecc']==tecc and auth['policy_version']==policy and due<auth['expires'],'SESSION_EXPIRED','Delivery exceeds session lifetime')
     raw=canonical(result); packed=zlib.compress(raw,3) if mode=='UD' else raw
