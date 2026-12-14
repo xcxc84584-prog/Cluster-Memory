@@ -14,7 +14,10 @@
     "i18n.js",
     "preferences.js",
     "components.js",
-    "design.js"
+    "design.js",
+    "loading-state.js",
+    "loading.js",
+    "loading-logo.svg"
   ],
   "capability_contract": "ui-capabilities/1",
   "capabilities": [
@@ -47,7 +50,9 @@
     "i18n.js",
     "preferences.js",
     "components.js",
-    "design.js"
+    "design.js",
+    "loading-state.js",
+    "loading.js"
   ],
   "preferences": {
     "schema": "ui-preferences/1",
@@ -60,5 +65,39 @@
       "sidebarOpen"
     ],
     "authority": "none"
+  },
+  "generated_assets": [
+    "loading-logo.svg"
+  ],
+  "initialization": {
+    "schema": "ui-init/1",
+    "authority": "future-authenticated-gateway",
+    "connected": false,
+    "stages": [
+      {
+        "id": "engine",
+        "weight": 15
+      },
+      {
+        "id": "permission",
+        "weight": 15
+      },
+      {
+        "id": "storage",
+        "weight": 20
+      },
+      {
+        "id": "tags",
+        "weight": 18
+      },
+      {
+        "id": "grammar",
+        "weight": 17
+      },
+      {
+        "id": "integrity",
+        "weight": 15
+      }
+    ]
   }
 }

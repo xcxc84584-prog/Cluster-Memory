@@ -1,12 +1,11 @@
 import { UnavailableAdapter } from "./adapter.js";
 import { mountDesign } from "./design.js";
-mountDesign();
+import { mountLoading } from "./loading.js";
 const adapter = new UnavailableAdapter();
-const status = document.getElementById("status");
-async function initialize() {
-    const result = await adapter.request("runtime.status", {});
-    if (status && !result.ok) {
-        status.dataset.code = result.code;
-    }
+if (new URLSearchParams(location.search).get("view") === "design") {
+    // Explicit offline design inspection, not runtime readiness.
+    mountDesign();
 }
-void initialize();
+else {
+    mountLoading({ adapter, onReady: mountDesign });
+}

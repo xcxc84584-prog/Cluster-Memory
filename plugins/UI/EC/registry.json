@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage02-design-metadata-only",
+  "status": "stage03-loading-metadata-only",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -37,6 +37,22 @@
       "CP": "ui-preferences/1",
       "VU": "locale/theme allowlist and RGB validation",
       "TrLog": "English local diagnostics only; no private values"
+    },
+    {
+      "id": "UI-INITIALIZATION-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "P03.1",
+        "P03.2",
+        "P03.3"
+      ],
+      "dependencies": [],
+      "execution": "browser-local",
+      "CP": "ui-init/1 (proposed adapter contract)",
+      "VU": "run ID, sequence, stage, monotonic progress, terminal validation",
+      "TrLog": "English local lifecycle diagnostics; no raw event payloads"
     }
   ]
 }
