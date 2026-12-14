@@ -6,10 +6,10 @@ import base64,binascii,hashlib
 from common import require,request,Fault
 from security_wire import mac
 from linker.abc_wire import text_id
-from linker.de_managed_declarations import load,encode,LIMIT
+from linker.de_managed_declarations import load,append_event,LIMIT
 from linker.de_metadata import dispatch_managed
 from linker.managed_wire import digest
-from linker.abc_managed_resource import command
+from linker.abc_managed_resource import command,insert
 from linker.abc_snapshot_pipeline import SnapshotStore
 from .abc_beta import execute as abc_execute
 
@@ -29,7 +29,7 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
         req=request("MainCore","abc.execute",payload,trace=r["trace_id"])
         req["auth"]=dict(session_id=session_id,tag=mac(session_secret,{"session_id":session_id,"request":req}))
         return abc_execute(c,req,pol,root,authority_db,_de_guard=guard)
-    # Full-resource replacement: distinct read and write operation IDs.
+    # Read the authorized snapshot; append only the newly validated event.
     read_id="de-read-"+r["request_id"]
     reply=child(command(m,"READ",read_id))
     require(reply.get("status")=="READ" and reply.get("encoding")=="base64"
@@ -45,12 +45,12 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
     if changed:
         # Stable resource-scoped operation identity; ABC commit also validates V/I.
         oid="de-write-"+digest([p["plugin"],private_scope,s,f,p["body"]["operation_id"]])
-        data=encode(doc);cmd=command(m,"UPDATE",oid)
-        cmd["data_ref"]=dict(id="de-declarations",bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),encoding="binary")
+        pos,data,total=append_event(raw,doc)
+        cmd=insert(m,pos,oid,data)
         out=child(cmd,data)
         require(out.get("status")=="COMMITTED","PROTOCOL_ERROR","Managed declaration commit confirmation")
         n=out["manifest"]
-        require((n["S"],n["F"],n["I"],n["size"])==(s,f,m["I"]+1,len(data)) and n["V"]!=m["V"],
+        require((n["S"],n["F"],n["I"],n["size"])==(s,f,m["I"]+1,total) and n["V"]!=m["V"],
                 "PROTOCOL_ERROR","Managed declaration commit identity")
     if not changed:
         with c:
