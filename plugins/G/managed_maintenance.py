@@ -17,7 +17,10 @@ def collect(store,apply=False,expire_before=None):
         # Only known root-owning tables are supported; unknown extensions may own roots.
         allowed={"nodes","blobs","versions","head","receipts","fixture_policy","fixture_nonce",
                  "apm_session","apm_resource","apm_origin","apm_gap","apm_stage","apm_reservation","apm_audit",
-                 "durable_stage","durable_origin","sqlite_sequence"}
+                 "durable_stage","durable_origin","sqlite_sequence",
+                 # Owner public-key state and approval receipts contain no GC roots.
+                 # They are retained unchanged; all unknown tables still fail closed.
+                 "apm_owner_authority","apm_owner_receipt"}
         require(tables<=allowed,"INVALID_CONFIG","Unknown table; collection refused")
         port=Port(c,readonly=True);seen=set();pending=[];blob_sizes={}
         def push(k):
