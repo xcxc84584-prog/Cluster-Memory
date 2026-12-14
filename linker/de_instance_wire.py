@@ -15,6 +15,12 @@ def validate(p):
     exact(p,("plugin","scope","action","body"))
     require(p["plugin"] in ("D","E"),"INVALID_REQUEST","DE plugin")
     text_id(p["scope"]);a=p["action"];b=p["body"]
+    from linker.de_dfcs_wire import ACTIONS as DFCS_ACTIONS,validate as flow_validate
+    if a in DFCS_ACTIONS:
+        need=flow_validate(a,b)
+        if a=="instance.dfcs.submit":
+            validate(dict(plugin=p["plugin"],scope=p["scope"],**b["request"]))
+        return need
     from linker.rds_session_wire import ACTIONS,control,token
     if a in ACTIONS:return control(a,b)
     require(type(a) is str and a in ROUTES,"UNSUPPORTED_OPERATION","Instance CRUD only")
