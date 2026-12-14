@@ -26,6 +26,9 @@ def dispatch(r):
                 return managed_dispatch(c,r,state_dir(),db)
             if op.startswith('b.ui.'):
                 return b_policy.owner(c,r,pol)
+            if op=='abc.calibrate':
+                from .managed_calibration import dispatch as calibrate
+                return calibrate(c,r,state_dir(),db)
             if op=='abc.execute':
                 from .abc_beta import execute
                 try:

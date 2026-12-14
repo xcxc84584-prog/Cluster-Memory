@@ -100,6 +100,8 @@ def build_parser():
         co.add_argument('--binding-token',required=action=='reverse');co.add_argument('--expected-revision')
         if action=='calculate':co.add_argument('--address',type=int,required=True)
         else:co.add_argument('--coordinate',required=True,help='JSON point with S,F,L,W,V')
+    cal=cs.add_parser('calibrate');cal.add_argument('--storage',required=True);cal.add_argument('--resource',required=True)
+    cal.add_argument('--expected-revision');cal.add_argument('--start',type=int);cal.add_argument('--end',type=int)
     for component in ('d','e'):
         dep=sp.add_parser(component,help='Authorized external List inspection')
         ds=dep.add_subparsers(dest='de_kind',required=True)
@@ -205,10 +207,15 @@ def main():
             from linker.abc_wire import decode
             if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','C locator requires oneshot')
             action=a.pop('c_action')
-            p={k:v for k,v in a.items() if k not in ('id','format') and v is not None}
-            p.update(storage_id=a['id'],format_ref=a['format'])
-            if action=='reverse':p['coordinate']=decode(p['coordinate'].encode('utf8'))
-            result=call('C','locate.'+action,p,session=auth.session())
+            if action=='calibrate':
+                p={k:v for k,v in a.items() if k not in ('storage','resource') and v is not None}
+                p.update(S=a['storage'],F=a['resource'])
+                result=call('C','managed.calibrate',p,session=auth.session())
+            else:
+                p={k:v for k,v in a.items() if k not in ('id','format') and v is not None}
+                p.update(storage_id=a['id'],format_ref=a['format'])
+                if action=='reverse':p['coordinate']=decode(p['coordinate'].encode('utf8'))
+                result=call('C','locate.'+action,p,session=auth.session())
         elif group in ('d','e'):
             import os
             if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','External List inspection requires oneshot')

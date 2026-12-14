@@ -1,5 +1,6 @@
 """Fixture single-splice plan for explicit byte-gap coordinate binding."""
 from common import require
+from linker.managed_coordinate import binding
 from linker.abc_wire import exact,location
 from linker.managed_wire import number,digest
 from ..native_bridge import Engine
@@ -7,7 +8,7 @@ def CP(p):
     exact(p,("command","anchor","current","old_extents","current_extents"))
     c=p["command"];a=p["anchor"];m=p["current"]
     require(c["operation"] in ("INSERT","UPDATE","DELETE"),"UNSUPPORTED_OPERATION","Fixture mutation only")
-    require(c.get("coordinate_version")=="byte-gap/fixture" and c.get("binding_token")=="binary/fixture","UNSUPPORTED_TARGET","Fixture byte-gap binding required")
+    require(binding(c),"UNSUPPORTED_TARGET","Fixture byte-gap binding required")
     require(c["target"]["kind"]=="coordinate_range","UNSUPPORTED_TARGET","Explicit fixture range required")
     for x in (c["target"]["start"],c["target"]["end"]):
         require(x["S"]==m["S"]==a["S"] and x["F"]==m["F"]==a["F"] and x["V"]==a["V"] and number(x["L"])==1,"INVALID_REQUEST","Coordinate identity")

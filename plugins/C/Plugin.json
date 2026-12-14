@@ -1,6 +1,6 @@
 {
   "id": "C",
-  "version": "1.0.0-dev-release11",
+  "version": "1.0.0-dev-release14",
   "protocol": "linker/1",
   "command_contract": "abc-command/2",
   "status": "owner-gated-point-location",
@@ -50,6 +50,17 @@
         "TrLog"
       ],
       "operation": "locate.reverse"
+    },
+    {
+      "id": "C_T009",
+      "file": "tasks/C_T009.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "managed.calibrate"
     }
   ],
   "subcore": "SubCore/contract.json",
@@ -73,6 +84,11 @@
       "name": "locate.reverse",
       "exposure": "CLI/oneshot",
       "authorization": "owner-gated-signed-R"
+    },
+    {
+      "name": "managed.calibrate",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-managed-R"
     }
   ],
   "native_abi": 1,

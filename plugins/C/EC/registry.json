@@ -29,6 +29,20 @@
         "F",
         "G"
       ]
+    },
+    {
+      "id": "C-MANAGED-CALIBRATE-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "C_T009"
+      ],
+      "dependencies": [
+        "MainCore",
+        "F",
+        "G"
+      ]
     }
   ]
 }
