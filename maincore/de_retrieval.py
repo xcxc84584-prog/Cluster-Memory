@@ -2,7 +2,7 @@
 Historical matching is in the stored anchor coordinate domain. No repair writes,
 new grants, partial-page success or direct reads of source payload.
 """
-import base64,binascii
+import base64,binascii,hashlib
 from common import require,Fault
 from linker.de_abc_read import read_command
 from linker.de_wire import element
@@ -15,9 +15,9 @@ LIMIT=1<<20
 MAX_READS=33
 
 def retrieve(c,r,store,selected,child,source_guard,proofs,*,maintenance=False):
-    p=r["payload"];plugin=p["plugin"];cache={};budget=0;reads=0;delivered=0
+    p=r["payload"];plugin=p["plugin"];cache={};budget=0;reads=0;delivered=0;span_count=0
     def resolve(anchor,*,key=False,deliver=True):
-        nonlocal budget,reads,delivered
+        nonlocal budget,reads,delivered,span_count
         e=element(anchor);a,b=e["start"],e["end"];ss,ff=a["S"],a["F"]
         cache_key=digest(e)
         if cache_key not in cache:
@@ -35,7 +35,7 @@ def retrieve(c,r,store,selected,child,source_guard,proofs,*,maintenance=False):
                         "VERSION_CONFLICT","Source identity changed")
             cmd=read_command(e,tm,"de-query-"+r["request_id"]+"-"+str(reads),
                              coordinate_version="byte-gap/fixture",binding_token="binary/fixture")
-            try:reply=child(cmd,authority_guard=source_guard,fg_guard=stamp_guard)
+            try:reply=child(cmd,authority_guard=source_guard,fg_guard=stamp_guard,origin_evidence=not maintenance)
             except Fault as exc:
                 if exc.code in ("RANGE_DELETED","MAPPING_UNAVAILABLE","OUT_OF_BOUNDS"):
                     raise Fault("MAPPING_QUARANTINED","Source mapping unavailable") from None
@@ -50,14 +50,21 @@ def retrieve(c,r,store,selected,child,source_guard,proofs,*,maintenance=False):
             except (ValueError,binascii.Error):raise Fault("PROTOCOL_ERROR","Retrieval source encoding") from None
             require(len(raw)==result["bytes"],"INTEGRITY_ERROR","Retrieval byte count")
             proofs[ss,ff]=stamp
-            cache[cache_key]=(tm,reply["ranges"],raw)
-        tm,ranges,raw=cache[cache_key]
+            origins=reply.get("origin_spans")
+            if not maintenance:
+                from linker.rds_origin_evidence import validate
+                origins=validate(origins,len(raw))
+            cache[cache_key]=(tm,reply["ranges"],raw,origins)
+        tm,ranges,raw,origins=cache[cache_key]
         result=classify_survivors(plugin,e,tm,ranges,key=key)
         if deliver:
             require(len(raw)<=LIMIT-delivered,"RESOURCE_LIMIT","Retrieval delivery byte budget")
             delivered+=len(raw)
             result["data"]=base64.b64encode(raw).decode("ascii")
             result["encoding"]="base64"
+            require(len(origins)<=4096-span_count,"RESOURCE_LIMIT","Delivery origin span budget")
+            span_count+=len(origins)
+            result["origin_evidence"]=dict(contract="rds-origin/1",S=ss,F=ff,V=tm["V"],I=tm["I"],P=tm["P"],binding="binary/fixture",spans=origins,sha256=hashlib.sha256(raw).hexdigest())
         return result
     # Prove the supplied Grammar key itself even when selection is empty.
     if plugin=="E" and not maintenance:resolve(p["body"]["key"],key=True,deliver=False)
