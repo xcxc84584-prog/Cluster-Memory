@@ -31,10 +31,18 @@ def execute(c,r,pol,root,authority_db=None):
         if p["action"]=="instance.maintain":require(pol.get("de_maintenance_enabled") is True,"FEATURE_DISABLED","Maintenance disabled")
         if p["action"]=="instance.query":require(pol.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
     else:need=validate(p)
+    from linker.rds_session_wire import ACTIONS as RDS_ACTIONS
+    rds_control=instance and p["action"] in RDS_ACTIONS
+    rds_query=instance and p["action"]=="instance.query" and "rds_session" in p["body"]
+    rds=rds_control or rds_query
+    if rds:require(pol.get("de_rds_enabled") is True,"FEATURE_DISABLED","RDS disabled")
     schema(c);grant_schema(c);binding_schema(c);target_schema(c)
     if instance and p["action"]=="instance.maintain":
         from .de_maintenance import schema as maintenance_schema
         maintenance_schema(c)
+    if rds:
+        from linker.rds_session import schema as rds_schema
+        rds_schema(c)
     c.commit()
     started=time.monotonic()
     def authority(conn):
@@ -53,6 +61,8 @@ def execute(c,r,pol,root,authority_db=None):
         if instance:
             require(live.get("de_instance_enabled") is True and live.get("de_managed_only") is True,"FEATURE_DISABLED","Managed instance disabled")
         if instance and p["action"]=="instance.query":require(live.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
+        if rds:
+            require(live.get("de_rds_enabled") is True and live.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","RDS disabled")
         bound=binding(conn,row[0],env[1],p["plugin"],p["scope"])
         managed=live.get("de_managed_only") is True
         require((bound is None and not managed) or
@@ -79,6 +89,17 @@ def execute(c,r,pol,root,authority_db=None):
             accepted=conn.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()
             require(accepted==(trace,r["operation"]),"ACCESS_DENIED","DE admission receipt missing")
         private_scope=digest([eid,tecc,p["scope"]])
+        rds_owner=None
+        if rds:
+            from linker.rds_session import owner,execute as rds_execute
+            require(bound is not None,"NOT_INITIALIZED","RDS requires managed resource")
+            rds_owner=owner(sid,eid,tecc,pol["policy_version"],p["plugin"],p["scope"],bound)
+            if rds_control:
+                with c:
+                    c.execute("BEGIN IMMEDIATE");verify_parent(c)
+                    result=rds_execute(c,rds_owner,p["action"],p["body"],expiry)
+                    audit("VU_NORMAL","SUCCESS","RDS_T003")
+                    return dict(result=result,diagnostic=dict(task="RDS_T003",status="SUCCESS",vu="CHECKED"))
         normalized=normalize_command(p,rid)
         if bound is not None:
             require(callable(authority_db),"INVALID_CONFIG","Managed declaration authority DB")
@@ -97,7 +118,7 @@ def execute(c,r,pol,root,authority_db=None):
                 secret=row[1]
             # No MainCore writer lock while executing the child ABC pipeline.
             result=run(c,r,pol,root,authority_db,binding=bound,private_scope=private_scope,
-                       session_secret=secret,session_id=sid,guard=guard,normalized=normalized,source_guard=source_guard)
+                       session_secret=secret,session_id=sid,guard=guard,normalized=normalized,source_guard=source_guard,rds_owner=rds_owner)
             with c:
                 audit("VU_NORMAL","SUCCESS",result["diagnostic"]["task"])
             return result
