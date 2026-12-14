@@ -29,3 +29,12 @@ def execute(p,scope,root,fence):
     VU(p,fence)
     result=AE(p,scope,root,fence)
     return dict(result=result,diagnostic=TrLog())
+
+def execute_managed(p,doc,fence):
+    """Pure declaration transition on private ABC-read snapshot."""
+    from plugins.de_declaration_state import State
+    VU(p,fence)
+    require(doc["plugin"]=="E","ACCESS_DENIED","Managed plugin mismatch")
+    result=State(doc).apply(p["action"],p["body"])
+    fence()
+    return result
