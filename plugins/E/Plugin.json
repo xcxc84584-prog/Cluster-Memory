@@ -54,6 +54,17 @@
         "VU",
         "TrLog"
       ]
+    },
+    {
+      "id": "E_T006",
+      "file": "tasks/E_T006.py",
+      "operation": "de.watch",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
     }
   ],
   "id": "E",
@@ -83,6 +94,11 @@
       "name": "de.maintenance",
       "exposure": "MainCore-internal-opt-in",
       "authorization": "signed-instance-update-and-read-target-proof"
+    },
+    {
+      "name": "de.watch",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-maintenance-scope"
     }
   ],
   "version": "1.0.0-dev-de-metadata",
