@@ -88,6 +88,9 @@ jobs:
       - name: DE private index CRUD regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_de_index_release.py -v
+      - name: Agent end-to-end integration regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_agent_e2e_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v
