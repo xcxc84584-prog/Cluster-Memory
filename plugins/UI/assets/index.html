@@ -1,19 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-TW">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Cluster Memory</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <main>
+  <main id="design-root">
     <h1>Cluster Memory</h1>
-    <p>Stage 01 — UI foundation</p>
     <p id="status" role="status">Runtime is not connected.</p>
-    <p>No live management functions are enabled.</p>
   </main>
+  <dialog id="settings-dialog" aria-labelledby="dialog-title"></dialog>
 </body>
 </html>

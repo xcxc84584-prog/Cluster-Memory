@@ -8,7 +8,13 @@
     "adapter.js",
     "app.js",
     "index.html",
-    "styles.css"
+    "styles.css",
+    "logo.svg",
+    "theme.js",
+    "i18n.js",
+    "preferences.js",
+    "components.js",
+    "design.js"
   ],
   "capability_contract": "ui-capabilities/1",
   "capabilities": [
@@ -32,5 +38,27 @@
     "mutations.commit"
   ],
   "compiler": "5.8.3",
-  "max_asset_bytes": 1048576
+  "max_asset_bytes": 1048576,
+  "static_assets": [
+    "index.html",
+    "styles.css",
+    "logo.svg",
+    "theme.js",
+    "i18n.js",
+    "preferences.js",
+    "components.js",
+    "design.js"
+  ],
+  "preferences": {
+    "schema": "ui-preferences/1",
+    "storage_key": "cluster-memory-ui-v12",
+    "fields": [
+      "schema",
+      "locale",
+      "theme",
+      "custom",
+      "sidebarOpen"
+    ],
+    "authority": "none"
+  }
 }

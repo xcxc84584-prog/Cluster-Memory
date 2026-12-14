@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage01",
+  "version": "0.3.0-dev-stage02",
   "protocol": "linker/1",
-  "status": "stage01-metadata-only",
+  "status": "stage02-design-metadata-only",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -42,5 +42,27 @@
       "authorization": "public-static-metadata-only"
     }
   ],
-  "execution_authority": false
+  "execution_authority": false,
+  "client_tasks": [
+    {
+      "id": "P02.1",
+      "file": "assets/logo.svg",
+      "operation": "brand.render"
+    },
+    {
+      "id": "P02.2",
+      "file": "assets/theme.js",
+      "operation": "theme.derive"
+    },
+    {
+      "id": "P02.3",
+      "file": "assets/preferences.js",
+      "operation": "preferences.apply"
+    },
+    {
+      "id": "P02.4",
+      "file": "assets/components.js",
+      "operation": "component.render"
+    }
+  ]
 }

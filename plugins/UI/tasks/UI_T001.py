@@ -20,7 +20,8 @@ def AE():
         require(type(assets) is dict and set(assets) == set(contract["assets"]),
                 "CATALOG_INVALID", "Unexpected UI asset set")
         for name in contract["assets"]:
-            require(name in ("adapter.js", "app.js", "index.html", "styles.css"),
+            require(name in ("adapter.js", "app.js", "index.html", "styles.css", "logo.svg",
+                             "theme.js", "i18n.js", "preferences.js", "components.js", "design.js"),
                     "CATALOG_INVALID", "Unknown UI asset")
             path = root / name
             require(not path.is_symlink() and path.is_file()

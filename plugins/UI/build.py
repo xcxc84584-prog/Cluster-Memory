@@ -24,7 +24,10 @@ def build(check=False):
         subprocess.run(args + ["--strict", "--target", "ES2020", "--module", "ES2020",
                                "--moduleResolution", "node", "--newLine", "lf", "--outDir", str(out),
                                str(ROOT / "src/adapter.ts"), str(ROOT / "src/app.ts")], check=True)
-        for name in ("index.html", "styles.css"):
+        for name in contract.get("static_assets", ("index.html", "styles.css")):
+            if name not in ("index.html", "styles.css", "logo.svg", "theme.js", "i18n.js",
+                            "preferences.js", "components.js", "design.js"):
+                raise SystemExit("Unexpected static asset")
             # Normalize Git checkout CRLF without changing asset semantics.
             (out / name).write_bytes((ROOT / "assets" / name).read_bytes().replace(b"\r\n", b"\n"))
         assets = {}
