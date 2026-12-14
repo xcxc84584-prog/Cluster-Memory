@@ -1,5 +1,6 @@
 /** Stage 04 shell: no core calls; all navigation is a bounded local UI state. */
 import {node,button,brandLogo,stateView} from "./components.js";
+import {createPermission} from "./permission.js";
 export const ROUTES=Object.freeze(["permission","log","tags","grammars","system"]);
 export const DEFAULT_ROUTE="permission";
 export const routeFromHash=hash=>typeof hash==="string"&&ROUTES.includes(hash.slice(1))&&hash.startsWith("#")?hash.slice(1):DEFAULT_ROUTE;
@@ -49,7 +50,8 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
   const title=node("h1","shell-page-title");title.id="workspace-title";title.tabIndex=-1;
   const reserved=node("p","shell-reserved");
   const status=stateView("unavailable","");status.id="status";
-  placeholder.append(ghost,title,reserved,status);workspace.append(crumb,placeholder);
+  placeholder.append(ghost,title,reserved,status);
+  const permission=createPermission({tr,offline});workspace.append(crumb,placeholder,permission.root);
   layout.append(side,edge,workspace);
   const foot=node("footer","shell-foot");foot.append(node("span","","CLUSTER MEMORY"),node("span","","UI V1.3"));
   body.classList.add("shell-app");body.replaceChildren(top,layout,foot);
@@ -66,6 +68,8 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
     crumb.textContent="Memory / "+tr(active);title.textContent=tr(active);reserved.textContent=tr("placeholder");
     status.textContent=tr(offline?"unavailable":"noLive");
     status.dataset.code=offline?"NOT_CONNECTED":"RESERVED";
+    placeholder.hidden=active==="permission";permission.root.hidden=active!=="permission";
+    if(active==="permission")permission.render();else permission.close();
   }
   function navigate(id){
     if(disposed||!ROUTES.includes(id))return false;

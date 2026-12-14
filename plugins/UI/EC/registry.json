@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage04-shell-metadata-only",
+  "status": "stage05-permission-draft-only",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -72,6 +72,26 @@
       "CP": "ui-shell/1",
       "VU": "fixed route allowlist and boolean sidebar state",
       "TrLog": "English local navigation diagnostics without URL or private data"
+    },
+    {
+      "id": "UI-PERMISSION-DRAFT-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "P05.1",
+        "P05.2",
+        "P05.3",
+        "P05.4",
+        "P05.5"
+      ],
+      "dependencies": [
+        "UI-SHELL-01"
+      ],
+      "execution": "browser-local-volatile-draft",
+      "CP": "ui-permission-draft/1",
+      "VU": "bounded resource set, disjoint bits, revision and exact preview",
+      "TrLog": "English local action codes only; no paths or policy bodies"
     }
   ]
 }
