@@ -7,7 +7,7 @@
     "semantic_ref": "linker/abc_wire.py#LocationCode"
   },
   "policy_authority": "MainCore",
-  "runtime_policy": "unavailable-stage01",
-  "policy_mutation": false,
-  "ui": "reserved-only"
+  "runtime_policy": "MainCore global route ceiling, not a resource-range whitelist",
+  "policy_mutation": "owner-signed CAS only",
+  "ui": "signed owner interface; frontend pending"
 }

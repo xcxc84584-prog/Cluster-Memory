@@ -1,11 +1,11 @@
 {
   "id": "B",
-  "version": "1.0.0-dev-abc02",
+  "version": "1.0.0-dev-release10",
   "protocol": "linker/1",
   "command_contract": "abc-command/2",
-  "status": "focused-tested-not-integrated",
-  "enabled": false,
-  "entry": null,
+  "status": "owner-gated-route-policy",
+  "enabled": true,
+  "entry": "plugins.B",
   "tasks": [
     {
       "id": "B_T001",
@@ -50,6 +50,39 @@
         "TrLog"
       ],
       "operation": "ui.reserved"
+    },
+    {
+      "id": "B_T008",
+      "file": "tasks/B_T008.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "ui.replace"
+    },
+    {
+      "id": "B_T009",
+      "file": "tasks/B_T009.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "ui.inspect"
+    },
+    {
+      "id": "B_T010",
+      "file": "tasks/B_T010.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "ui.descriptor"
     }
   ],
   "subcore": "SubCore/contract.json",
@@ -73,6 +106,21 @@
       "name": "ui.reserved",
       "exposure": "disabled",
       "authorization": "pure-contract-only"
+    },
+    {
+      "name": "ui.replace",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "ui.inspect",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "ui.descriptor",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "public-descriptor"
     }
   ]
 }

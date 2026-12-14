@@ -1,0 +1,34 @@
+{
+  "plugin": "B",
+  "status": "partial-live-owner-ui",
+  "events": [
+    {
+      "id": "B-POLICY-REPLACE-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T008"
+      ],
+      "dependencies": [
+        "MainCore"
+      ]
+    },
+    {
+      "id": "B-POLICY-INSPECT-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "UI": true,
+      "tasks": [
+        "B_T009",
+        "B_T010"
+      ],
+      "dependencies": [
+        "MainCore"
+      ]
+    }
+  ],
+  "authority_evaluation": "MainCore b_policy.effective; B_T007 diagnostic identity"
+}
