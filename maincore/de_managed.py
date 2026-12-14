@@ -7,7 +7,7 @@ from common import require,request,Fault
 from security_wire import mac
 from linker.abc_wire import text_id
 from linker.de_managed_declarations import load,append_event,LIMIT
-from linker.de_metadata import dispatch_managed,dispatch_instance,dispatch_retrieval,dispatch_maintenance,dispatch_maintenance_recovery
+from linker.de_metadata import dispatch_managed,dispatch_instance,dispatch_retrieval,dispatch_maintenance,dispatch_maintenance_recovery,dispatch_watch
 from linker.de_instance_wire import elements
 from linker.de_abc_read import read_command
 from .de_managed_binding import reserved
@@ -16,7 +16,7 @@ from linker.abc_managed_resource import command,insert
 from linker.abc_snapshot_pipeline import SnapshotStore
 from .abc_beta import execute as abc_execute
 
-def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session_id,guard,normalized,source_guard,rds_owner=None,flow_complete=None):
+def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session_id,guard,normalized,source_guard,rds_owner=None,flow_complete=None,watch_owner=None,watch_expiry=None):
     p=r["payload"];instance=r["operation"]=="de.instance";query=instance and p["action"]=="instance.query";maintain=instance and p["action"]=="instance.maintain";s,f=text_id(binding[1]),text_id(binding[2])
     home=root/"abc-beta"
     require(home.is_dir() and (home/"managed-unified-fixture.sqlite3").is_file()
@@ -41,6 +41,27 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
     except (KeyError,ValueError,TypeError,binascii.Error):raise Fault("PROTOCOL_ERROR","Managed declaration encoding") from None
     require(len(raw)==m["size"],"INTEGRITY_ERROR","Managed declaration read length")
     doc=load(raw,p["plugin"],private_scope)
+    if p["action"]=="instance.watch.scan":
+        from . import de_watch_store as jobs
+        import time
+        require(watch_owner is not None,"INVALID_CONFIG","Watch partition")
+        with store.db(True) as db:
+            require(db.execute("SELECT v,i,p FROM head WHERE s=? AND f=?",(s,f)).fetchone()==(m["V"],m["I"],m["P"]),
+                    "VERSION_CONFLICT","Watch metadata snapshot changed")
+            with c:
+                c.execute("BEGIN IMMEDIATE");guard(c,s,f)
+                candidates,next_cursor=dispatch_watch(p,doc,m["V"],normalized,r["request_id"],lambda:guard(c,s,f))
+                count=0;now=time.time()
+                for item in candidates:
+                    stamps=[]
+                    for ss,ff in item["sources"]:
+                        source_guard(c,ss,ff)
+                        stamp=db.execute("SELECT v,i,p FROM head WHERE s=? AND f=?",(ss,ff)).fetchone()
+                        stamps.append([ss,ff,stamp])
+                    count+=jobs.observe(c,watch_owner,item["id"],item["generation"],stamps,watch_expiry,now=now)
+                guard(c,s,f)
+                result=dict(scanned=len(candidates),enqueued=count,next=next_cursor)
+        return dict(result=result,diagnostic=dict(task=p["plugin"]+"_T006",status="SUCCESS",vu="CHECKED",storage="ABC_MANAGED",changed=False))
     from linker.de_abc_policy import command as metadata_command
     recovered=None
     if maintain:
