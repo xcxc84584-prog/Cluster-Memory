@@ -37,6 +37,10 @@ def dispatch(r):
                 "ACCESS_DENIED","F authorization changed")
     try:
         p=r["payload"]; op=r["operation"]
+        if op=="de.binding":
+            from .de_binding_task import execute
+            result=execute(r,checkpoint)
+            status="success";code="OK";return result
         if op in persistent.ALL_OPS:
             result=persistent.operation(op,p,checkpoint)
             status="success"; code="OK"; return result

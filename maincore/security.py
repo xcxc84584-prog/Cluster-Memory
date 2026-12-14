@@ -4,6 +4,7 @@ from common import require,Fault
 from security_wire import canonical,valid_mac,mask,unsigned
 from . import f_delegation as fd
 from . import session_activity_task as activity
+from . import de_delegation as de
 def schema(c):
     for statement in """
 CREATE TABLE IF NOT EXISTS environments(eid TEXT PRIMARY KEY,pub TEXT NOT NULL,tecc TEXT NOT NULL,principal TEXT NOT NULL,revoked INTEGER DEFAULT 0);
@@ -25,7 +26,7 @@ def session(c,sid,pol):
     require(row[3]>time.time(),'SESSION_EXPIRED','Session expired'); require(row[4]==pol['policy_version'],'POLICY_CHANGED','Policy version changed')
     env=environment(c,row[0],pol); activity.VU(c,sid,time.time()); return row,env
 def handle(c,op,p,pol):
-    schema(c); c.execute('BEGIN IMMEDIATE'); now=time.time(); fd.schema(c)
+    schema(c); c.execute('BEGIN IMMEDIATE'); now=time.time(); fd.schema(c); de.schema(c)
     live=c.execute("SELECT val FROM policy WHERE key='active'").fetchone()
     if live is not None:
         current=json.loads(live[0]); require(current['policy_version']==pol['policy_version'],'POLICY_CHANGED','Policy changed'); pol=dict(pol,**current)
@@ -58,7 +59,7 @@ def handle(c,op,p,pol):
         if activated: activity.issue(c,sid,now)
         return {'session_id':sid,'secret':secret,'rwxd':rwxd,'tecc':e[1],'expires':expires,'policy_version':pol['policy_version'],'certificate':activity.status(c,sid,expires)}
     if op=='auth.validate':
-        r=p.get('request'); require(isinstance(r,dict) and r.get('target') in ('G','F') and r.get('protocol')=='linker/1' and isinstance(r.get('payload'),dict),'INVALID_AUTH','Invalid protected request')
+        r=p.get('request'); require(isinstance(r,dict) and r.get('target') in ('G','F','D','E') and r.get('protocol')=='linker/1' and isinstance(r.get('payload'),dict),'INVALID_AUTH','Invalid protected request')
         a=r.get('auth'); require(isinstance(a,dict),'AUTH_REQUIRED','Protected request needs a session')
         sid=hexstr(a.get('session_id'),32); row,e=session(c,sid,pol)
         require(valid_mac(row[1],{'session_id':sid,'request':unsigned(r)},a.get('tag')),'INVALID_MAC','Request authentication failed')
@@ -72,7 +73,11 @@ def handle(c,op,p,pol):
                 require(mask(row[2])&mask(pol['max_rwxd'])&6==6,'ACCESS_DENIED','Maintenance requires W and X')
                 require(not r['payload'],'INVALID_REQUEST','Maintenance route takes no parameters')
             activity.validate_g(c,sid,r,row,pol)
-        if r['target']=='F':
+        if r['target'] in ('D','E'):
+            de.parent_admit(c,r,sid,row,pol,expiry); granted='1000'
+        elif operation in ('de.binding','de.snapshot'):
+            expiry=min(expiry,de.child_admit(c,r,sid,row,pol)); granted='1000'
+        elif r['target']=='F':
             fd.parent_admit(c,r,sid,row,expiry); granted=format(fd.need_for(operation),'04b')
         elif operation in (fd.G_OP,fd.STREAM_OP) or 'delegation' in r:
             expiry=min(expiry,fd.child_admit(c,r,sid)); granted='1000'
@@ -87,6 +92,7 @@ def handle(c,op,p,pol):
         else: c.execute('UPDATE sessions SET revoked=1 WHERE sid=?',(sid,))
         return {'revoked':True,'environment':p.get('environment') is True}
     row,e=session(c,sid,pol)
+    if op=='auth.de.delegate': return de.issue(c,p,sid,row,pol)
     if op=='auth.delegate': return fd.issue(c,p,sid,row)
     if op=='auth.status': return {'session_id':sid,'rwxd':row[2],'tecc':e[1],'expires':row[3],'policy_version':row[4],'certificate':activity.status(c,sid,row[3])}
     if op=='auth.check':
@@ -95,6 +101,6 @@ def handle(c,op,p,pol):
         require(record and record[0]==trace and record[1]==p.get('operation'),'ACCESS_DENIED','Request scope mismatch')
         if record[1] in ('maintenance.tick','maintenance.status'):
             require(pol.get('maintenance_enabled') is True,'FEATURE_DISABLED','Maintenance disabled by authority')
-        needed=mask(p.get('rwxd')); require(needed&mask(row[2])&mask(pol['max_rwxd'])==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed)
+        needed=mask(p.get('rwxd')); require(needed&mask(row[2])&mask(pol['max_rwxd'])==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed); de.check(c,sid,rid,trace,needed,row,pol,record[1])
         return {'rwxd':format(needed,'04b'),'tecc':e[1],'policy_version':row[4]}
     raise Fault('UNSUPPORTED_OPERATION','Unknown authentication operation')
