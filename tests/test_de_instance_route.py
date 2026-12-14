@@ -54,6 +54,7 @@ class InstanceRoute(unittest.TestCase):
             p["de_instance_enabled"]=True
             p["de_retrieval_enabled"]=True
             p["de_maintenance_enabled"]=True
+            p["de_rds_enabled"]=True
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             target_schema(c)
             c.execute("INSERT INTO de_instance_target VALUES(?,?,?,?,?,?,?)",
@@ -265,3 +266,42 @@ class InstanceRoute(unittest.TestCase):
         self.fault("MAPPING_QUARANTINED",self.call,"maintain",dict(id="i",expected=1,operation_id="repair"))
         self.assertEqual(self.ticket(),(1,"QUARANTINED","MAPPING_QUARANTINED"))
         self.assertEqual(self.g.inspect("S","F"),meta)
+
+    def test_rds_signed_query_ack_rollback(self):
+        self.prepare("D");self.call("create",self.body());self.approve_latest(None)
+        sid=self.call("rds.begin",{})["session"]
+        q=dict(key=dict(id="auth",revision=1),rds_session=sid)
+        def receipt(x):return {k:x["rds"][k] for k in ("session","receipt","digest")}
+        a=self.call("query",q)
+        self.assertEqual(a["rds"]["delivered_bytes"],3)
+        self.assertEqual(base64.b64decode(a["items"][0]["data"][0]["delivery"][0]["data"]),b"ABC")
+        self.fault("RDS_PENDING",self.call,"query",q)
+        self.call("rds.rollback",receipt(a))
+        b=self.call("query",q);self.assertEqual(b["rds"]["delivered_bytes"],3)
+        self.call("rds.ack",receipt(b))
+        d=self.call("query",q)
+        self.assertEqual(d["rds"]["delivered_bytes"],0)
+        self.assertEqual(d["rds"]["suppressed_bytes"],3)
+        self.assertEqual(d["items"][0]["data"][0]["delivery"],[])
+        self.call("rds.ack",receipt(d))
+        plain=self.call("query",dict(key=q["key"]))
+        self.assertEqual(base64.b64decode(plain["items"][0]["data"][0]["data"]),b"ABC")
+        self.call("rds.end",dict(session=sid))
+        self.fault("RDS_SESSION_UNAVAILABLE",self.call,"query",q)
+    def test_rds_never_bypasses_fresh_source_authorization(self):
+        self.prepare("D");self.call("create",self.body());self.approve_latest(None)
+        sid=self.call("rds.begin",{})["session"]
+        q=dict(key=dict(id="auth",revision=1),rds_session=sid)
+        a=self.call("query",q)
+        self.call("rds.ack",{k:a["rds"][k] for k in ("session","receipt","digest")})
+        fixture_takeover(self.g,"source","data",self.src["next_origin"]-1,0,8,"0000_auto")
+        self.fault("ACCESS_DENIED",self.call,"query",q)
+        self.x.grant("D","s","1101_auto","0000_auto")
+        self.fault("ACCESS_DENIED",self.call,"rds.begin",{})
+    def test_rds_feature_disabled(self):
+        self.prepare("D")
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
+            p=json.loads(c.execute("SELECT val FROM policy WHERE key='active'").fetchone()[0])
+            p["de_rds_enabled"]=False
+            c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
+        self.fault("FEATURE_DISABLED",self.call,"rds.begin",{})
