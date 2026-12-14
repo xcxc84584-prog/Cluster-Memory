@@ -28,6 +28,7 @@ def execute(c,r,pol,root,authority_db=None):
         from linker.de_instance_wire import validate as instance_validate
         require(pol.get("de_instance_enabled") is True,"FEATURE_DISABLED","Managed instance disabled")
         need=instance_validate(p)
+        if p["action"]=="instance.query":require(pol.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
     else:need=validate(p)
     schema(c);grant_schema(c);binding_schema(c);target_schema(c);c.commit()
     started=time.monotonic()
@@ -43,6 +44,7 @@ def execute(c,r,pol,root,authority_db=None):
         authorize(grant[2] if instance else grant[1],need,cap)
         if instance:
             require(live.get("de_instance_enabled") is True and live.get("de_managed_only") is True,"FEATURE_DISABLED","Managed instance disabled")
+        if instance and p["action"]=="instance.query":require(live.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
         bound=binding(conn,row[0],env[1],p["plugin"],p["scope"])
         managed=live.get("de_managed_only") is True
         require((bound is None and not managed) or
