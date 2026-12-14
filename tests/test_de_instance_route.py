@@ -53,6 +53,7 @@ class InstanceRoute(unittest.TestCase):
             p=json.loads(c.execute("SELECT val FROM policy WHERE key='active'").fetchone()[0])
             p["de_instance_enabled"]=True
             p["de_retrieval_enabled"]=True
+            p["de_maintenance_enabled"]=True
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             target_schema(c)
             c.execute("INSERT INTO de_instance_target VALUES(?,?,?,?,?,?,?)",
@@ -160,6 +161,11 @@ class InstanceRoute(unittest.TestCase):
         self.assertEqual([(e["start"]["W"],e["end"]["W"]) for e in d["elements"]],[(1,2),(3,5)])
         self.assertTrue(all(e["start"]["V"]==new["V"] for e in d["elements"]))
         self.assertFalse(out["persisted_repair"])
+        ev=d["origin_evidence"]
+        self.assertEqual(ev["sha256"],hashlib.sha256(b"ABC").hexdigest())
+        self.assertEqual(ev["V"],new["V"])
+        self.assertEqual(sum(x["end"]-x["start"] for x in ev["spans"]),3)
+        self.assertTrue(all(x["origin"]==self.src["next_origin"]-1 for x in ev["spans"]))
     def test_grammar_query_modes(self):
         self.prepare("E");b=self.body();self.call("create",b);self.approve_latest(None)
         key=b["instance"]["key"]
@@ -215,4 +221,47 @@ class InstanceRoute(unittest.TestCase):
             self.g.fixture_source(self.eid,self.sid,cmd,b"X","generated",100))
         meta=self.g.inspect("S","F")
         self.fault("MAPPING_QUARANTINED",self.call,"query",dict(key=b["instance"]["key"]))
+        self.assertEqual(self.g.inspect("S","F"),meta)
+
+    def ticket(self):
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c:
+            return c.execute("SELECT generation,state,reason FROM de_maintenance WHERE iid='i'").fetchone()
+    def test_maintenance_keep_and_repair(self):
+        self.prepare("D");b=self.body();self.call("create",b)
+        doc=empty("D",self.m.scope);st=State(doc)
+        st.apply("create",self.x.create_body());st.apply("instance.create",b)
+        self.approve_latest(doc,"update",dict(b,operation_id="placeholder",expected=1))
+        body=dict(id="i",expected=1,operation_id="repair")
+        self.assertEqual(self.call("maintain",body)["state"],"KEEP")
+        self.assertEqual(self.ticket(),(1,"KEEP","VERIFIED"))
+        from linker.abc_managed_resource import insert
+        cmd=insert(self.src,1,"maintenance-split",b"X")
+        new=run(self.g,self.eid,self.sid,cmd,self.g.fixture_request(self.eid,self.sid,cmd,100),b"X",
+                self.g.fixture_source(self.eid,self.sid,cmd,b"X","generated",100))["manifest"]
+        out=self.call("maintain",body)
+        self.assertEqual((out["state"],out["generation"]),("REPAIRED",2))
+        self.assertEqual(self.ticket(),(1,"REPAIRED","VERIFIED"))
+        self.approve_latest(None)
+        repaired=self.call("get",dict(id="i"))
+        self.assertEqual(repaired["generation"],2)
+        data=repaired["body"]["data"]
+        self.assertEqual(data[0]["id"],"d");self.assertTrue(data[1]["id"].startswith("split-"))
+        self.assertTrue(all(x["element"]["start"]["V"]==new["V"] for x in data))
+        self.fault("GENERATION_CONFLICT",self.call,"maintain",body)
+    def test_maintenance_denied_is_retry_not_delete(self):
+        self.prepare("D");self.call("create",self.body());self.approve_latest(None)
+        meta=self.g.inspect("S","F")
+        fixture_takeover(self.g,"source","data",self.src["next_origin"]-1,0,8,"0000_auto")
+        self.fault("ACCESS_DENIED",self.call,"maintain",dict(id="i",expected=1,operation_id="repair"))
+        self.assertEqual(self.ticket(),(1,"RETRY","ACCESS_DENIED"))
+        self.assertEqual(self.g.inspect("S","F"),meta)
+    def test_maintenance_split_key_quarantine(self):
+        self.prepare("E");self.call("create",self.body());self.approve_latest(None)
+        from linker.abc_managed_resource import insert
+        cmd=insert(self.src,1,"maintenance-key-split",b"X")
+        run(self.g,self.eid,self.sid,cmd,self.g.fixture_request(self.eid,self.sid,cmd,100),b"X",
+            self.g.fixture_source(self.eid,self.sid,cmd,b"X","generated",100))
+        meta=self.g.inspect("S","F")
+        self.fault("MAPPING_QUARANTINED",self.call,"maintain",dict(id="i",expected=1,operation_id="repair"))
+        self.assertEqual(self.ticket(),(1,"QUARANTINED","MAPPING_QUARANTINED"))
         self.assertEqual(self.g.inspect("S","F"),meta)
