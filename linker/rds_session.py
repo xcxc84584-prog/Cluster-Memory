@@ -1,5 +1,5 @@
 """MainCore-internal RDS interface; never accepts client history."""
-from plugins.RDS.tasks.RDS_T003 import schema,execute,reserve
+from plugins.RDS.tasks.RDS_T003 import schema,execute,reserve,preflight
 from linker.managed_wire import digest
 
 def owner(sid,eid,tecc,version,plugin,scope,bound):
