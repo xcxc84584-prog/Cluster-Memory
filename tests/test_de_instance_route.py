@@ -124,3 +124,18 @@ class InstanceRoute(unittest.TestCase):
         with patch("maincore.de_managed.abc_execute",side_effect=race):
             self.fault("VERSION_CONFLICT",self.call,"create",b)
         self.assertEqual(self.g.inspect("S","F"),self.m.m)
+
+    def test_unregistered_stale_and_invalid_sources(self):
+        self.prepare("D");b=self.body()
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
+            c.execute("DELETE FROM de_instance_target")
+        self.fault("ACCESS_DENIED",self.call,"create",b)
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
+            c.execute("INSERT INTO de_instance_target VALUES(?,?,?,?,?,?,?)",
+                      (self.eid,self.m.tecc,"D","s",1,"source","data"))
+        e=b["instance"]["data"][0]["element"]
+        e["start"]["V"]=e["end"]["V"]="a"*64
+        self.fault("VERSION_CONFLICT",self.call,"create",b)
+        e["start"]["V"]=e["end"]["V"]=self.src["V"];e["end"]["W"]=100
+        self.fault("OUT_OF_BOUNDS",self.call,"create",b)
+        self.assertEqual(self.g.inspect("S","F"),self.m.m)
