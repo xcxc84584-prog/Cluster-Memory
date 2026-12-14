@@ -3,7 +3,7 @@ from common import require
 from linker.abc_wire import exact,text_id,u64,revision
 from linker.de_wire import tag_instance,grammar_instance,element,declaration_ref
 from security_wire import canonical
-ROUTES={"instance.create":4,"instance.get":8,"instance.update":5,"instance.delete":1,"instance.query":8}
+ROUTES={"instance.create":4,"instance.get":8,"instance.update":5,"instance.delete":1,"instance.query":8,"instance.maintain":5}
 MAX_TARGETS=8
 MAX_BYTES=1<<20
 MAX_INSTANCES=4096
@@ -32,10 +32,10 @@ def validate(p):
             cur=b["cursor"];exact(cur,("after","V","query"));text_id(cur["after"]);revision(cur["V"]);revision(cur["query"])
         return ROUTES[a]
     fields={"instance.create":("id","operation_id","instance"),"instance.get":("id",),
-            "instance.update":("id","operation_id","expected","instance"),"instance.delete":("id","operation_id","expected")}
+            "instance.update":("id","operation_id","expected","instance"),"instance.delete":("id","operation_id","expected"),"instance.maintain":("id","operation_id","expected")}
     exact(b,fields[a]);text_id(b["id"])
     if a!="instance.get":text_id(b["operation_id"])
-    if a in ("instance.update","instance.delete"):
+    if a in ("instance.update","instance.delete","instance.maintain"):
         require(int(u64(b["expected"],1))<2**53,"INVALID_REQUEST","Instance generation")
     if "instance" in b:
         body=(tag_instance if p["plugin"]=="D" else grammar_instance)(b["instance"])
