@@ -16,10 +16,10 @@ Evidence: https://github.com/xcxc84584-prog/Cluster-Memory/actions/runs/49217174
 - plugins/G/managed_apm.py: additive pinned-key/receipt tables, atomic signature,
   nonce, V/I/P CAS, live external origin coverage, B transition, P advance,
   digest audit and late deadline check. Receipt and policy rollback together.
-- tests/test_de_owner_approval.py: ten isolated tests.
+- tests/test_de_owner_approval.py: eleven isolated tests.
 - tests/test_de_fg_mount02.py: one additional signed MainCore managed List
   update/readback regression via the internal Owner EC. Previous fixture regression retained.
-- DDM coverage floor: DE 86, ABC Beta 4, ABC RC3 5; total minimum 95.
+- DDM coverage floor: DE 87, ABC Beta 4, ABC RC3 5; total minimum 96.
 
 ## Deliberate limitations
 Read/deny only; current managed resource <=1 MiB; existing auto policies are
@@ -45,8 +45,15 @@ fixture exposure. Query returns no coordinates or data before target C/B/G
 authorization. Do not conflate structural validation with authorization.
 
 ## Evidence and release
-Second-round target 95 tests is a coverage requirement, not pass evidence.
+Second-round target 96 tests is a coverage requirement, not pass evidence.
 Latest reviewed second-round code at c1ad95108cce7cce5916bfe481641aa9e26ca254.
 Earlier second-round run 49219729508 observed in_progress. Final results
 unverified at report creation. No real user data or live grants accessed.
 No main merge, no release, no full regression or security certification.
+
+## CI feedback and GC compatibility repair
+Run 49219729508 at 097dc951e11b644f94e90ea578b1f807295856ac:
+DE 83/83 PASS; ABC Beta 4/4 PASS; ABC RC3 3/5 PASS (1 failure, 1 error).
+The GC refused the two new root-free owner tables, as intended for unknown schemas.
+Commit 9e6045f94520981eea423f316826546d0ba414f7 explicitly recognizes just those two tables; all unknown tables continue to fail closed. Neither owner keys nor receipts are collected. Added test to verify preservation, replay rejection and unknown-schema rejection. Final revised CI remains unverified at report update.
+Evidence: https://github.com/xcxc84584-prog/Cluster-Memory/actions/runs/49219729508
