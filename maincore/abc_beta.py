@@ -32,13 +32,14 @@ class AuthorityStore(SnapshotStore):
                 yield c
                 if write and self.fg_guard is not None:self.fg_guard(c)
                 if write and self.fence is not None:hold.enter_context(self.fence())
-def execute(c,r,pol,root,authority_db,*,_de_guard=None,_fg_guard=None):
+def execute(c,r,pol,root,authority_db,*,_de_guard=None,_fg_guard=None,_origin_evidence=False):
     require(pol.get("abc_beta_enabled") is True,"FEATURE_DISABLED","ABC beta not enabled by owner")
     require((r.get("target"),r.get("operation"))==("MainCore","abc.execute"),"ACCESS_DENIED","ABC beta route")
     require(type(r.get("auth")) is dict,"AUTH_REQUIRED","ABC signed session required")
     p=r["payload"];exact(p,("command",),("data",))
     raw=p["command"];require(type(raw) is dict and raw.get("operation") in NEED,"UNSUPPORTED_OPERATION","ABC beta CRUD only")
     s,f=resource(raw);op=raw["operation"];need=NEED[op]
+    require(not _origin_evidence or (_de_guard is not None and op=="READ"),"ACCESS_DENIED","Internal source evidence only")
     require(type(p.get("data","")) is str and len(p.get("data",""))<=((LIMIT+2)//3)*4,"RESOURCE_LIMIT","Beta transport payload")
     try:data=base64.b64decode(p.get("data",""),validate=True)
     except (ValueError,binascii.Error):require(False,"INVALID_REQUEST","Invalid base64 data")
@@ -94,7 +95,7 @@ def execute(c,r,pol,root,authority_db,*,_de_guard=None,_fg_guard=None):
     if ref is not None:
         require(op in ("CREATE","INSERT","UPDATE") and number(ref["bytes"])==len(data) and ref["sha256"]==hashlib.sha256(data).hexdigest(),"HASH_MISMATCH","Beta payload binding")
     else:require(not data,"INVALID_REQUEST","Unexpected payload")
-    store.fence=fence;store.fg_guard=_fg_guard;store._snapshot_read_limit=LIMIT
+    store.fence=fence;store.fg_guard=_fg_guard;store._snapshot_read_limit=LIMIT;store._snapshot_origin_evidence=_origin_evidence
     now=int(time.time());expires=min(expires,now+30)
     token=store.fixture_request(actor,sid,raw,now)
     # Never let a caller self-attest generated provenance.
