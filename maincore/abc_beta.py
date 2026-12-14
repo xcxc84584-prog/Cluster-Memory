@@ -14,6 +14,7 @@ from linker.abc_snapshot_pipeline import SnapshotStore,Pipeline
 from security_wire import mask
 from .security import schema,session
 from .abc_admission import authenticate
+from .de_managed_binding import check_raw
 from plugins.A.tasks.A_T001 import execute as normalize
 NEED={"CREATE":4,"INSERT":4,"READ":8,"UPDATE":5,"DELETE":1}
 LIMIT=1<<20
@@ -30,7 +31,7 @@ class AuthorityStore(SnapshotStore):
             with super().db(write) as c:
                 yield c
                 if write and self.fence is not None:hold.enter_context(self.fence())
-def execute(c,r,pol,root,authority_db):
+def execute(c,r,pol,root,authority_db,*,_de_guard=None):
     require(pol.get("abc_beta_enabled") is True,"FEATURE_DISABLED","ABC beta not enabled by owner")
     require((r.get("target"),r.get("operation"))==("MainCore","abc.execute"),"ACCESS_DENIED","ABC beta route")
     require(type(r.get("auth")) is dict,"AUTH_REQUIRED","ABC signed session required")
@@ -51,6 +52,8 @@ def execute(c,r,pol,root,authority_db):
         live=json.loads(current[0])
         require(live.get("abc_beta_enabled") is True and live["policy_version"]==pol["policy_version"],"POLICY_CHANGED","Beta policy changed")
         sid,rid,trace,row,env=authenticate(c,r,live)
+        check_raw(c,s,f,_de_guard)
+        if _de_guard is not None:_de_guard(c,s,f)
         cap=mask(row[2])&mask(live["max_rwxd"])&0b1101
         require(cap&need==need,"ACCESS_DENIED","MainCore session ceiling")
         actor=row[0]
@@ -66,6 +69,8 @@ def execute(c,r,pol,root,authority_db):
         live=json.loads(current[0])
         require(live.get("abc_beta_enabled") is True and live["policy_version"]==pol["policy_version"],"POLICY_CHANGED","Beta policy changed")
         _,_,_,rr,ee=authenticate(cc,r,live)
+        check_raw(cc,s,f,_de_guard)
+        if _de_guard is not None:_de_guard(cc,s,f)
         accepted=cc.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()
         require(accepted==(trace,r["operation"]),"ACCESS_DENIED","Authority receipt missing")
         require(rr[0]==actor and ee[1]==env[1] and mask(rr[2])&mask(live["max_rwxd"])&0b1101&need==need,"ACCESS_DENIED","Authority changed")
