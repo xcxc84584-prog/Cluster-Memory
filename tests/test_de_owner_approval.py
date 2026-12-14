@@ -90,3 +90,21 @@ class OwnerApproval(unittest.TestCase):
             if phase=="snapshot_authorized":self.call(self.body(permission="0000_auto"))
         self.fault("VERSION_CONFLICT",self.x.snap,r,hook=hook)
         self.fault("ACCESS_DENIED",self.read)
+
+    def test_missing_live_origin_range(self):
+        from linker.abc_apm_fixture import fixture_takeover
+        # Test-only explicit D permission to remove a part of the external origin.
+        fixture_takeover(self.g,"S","F",self.o,0,8,"0001_auto")
+        m=self.g.inspect("S","F")
+        raw=self.x.raw(m,"DELETE",0,4)
+        run(self.g,"a","s",raw,self.g.fixture_request("a","s",raw,100),b"",None,100)
+        self.fault("MAPPING_UNAVAILABLE",self.call,self.body())
+        self.call(self.body(start=4,end=8))
+        current=self.g.inspect("S","F")
+        self.assertEqual(self.x.snap(self.x.raw(current,"READ",0,4))["data"],b"data")
+
+    def test_strict_body_shape(self):
+        b=self.body()
+        self.fault("INVALID_REQUEST",apply,self.g,list(b.items()),self.sign(b))
+        extra=dict(b,actor="forged")
+        self.fault("INVALID_REQUEST",self.call,extra)
