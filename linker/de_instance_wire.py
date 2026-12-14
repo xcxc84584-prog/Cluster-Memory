@@ -15,9 +15,12 @@ def validate(p):
     exact(p,("plugin","scope","action","body"))
     require(p["plugin"] in ("D","E"),"INVALID_REQUEST","DE plugin")
     text_id(p["scope"]);a=p["action"];b=p["body"]
+    from linker.rds_session_wire import ACTIONS,control,token
+    if a in ACTIONS:return control(a,b)
     require(type(a) is str and a in ROUTES,"UNSUPPORTED_OPERATION","Instance CRUD only")
     if a=="instance.query":
-        exact(b,("key",),("mode","limit","cursor"))
+        exact(b,("key",),("mode","limit","cursor","rds_session"))
+        if "rds_session" in b:token(b["rds_session"])
         mode=b.get("mode","EXACT");limit=b.get("limit",2)
         require(type(limit) is int and 1<=limit<=4,"RESOURCE_LIMIT","Retrieval page limit")
         if p["plugin"]=="D":
