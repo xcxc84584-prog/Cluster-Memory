@@ -122,3 +122,34 @@ class OwnerApproval(unittest.TestCase):
             c.execute("CREATE TABLE unknown_owner_extension(id INTEGER)")
         self.fault("INVALID_CONFIG",collect,self.g,True)
         self.fault("REPLAY",self.call,b)
+
+    def test_owner_gap_expiry_rolls_back(self):
+        from linker.apm_owner import apply_gap
+        from linker.apm_owner_wire import GAP_DOMAIN
+        b=self.body()
+        for k in ("origin","start","end"):del b[k]
+        b.update(contract="owner-gap/1",position=4,permission="0100_auto")
+        sig=self.key.sign(GAP_DOMAIN+canonical(b)).hex()
+        ticks=iter((100,130))
+        self.fault("PERMIT_EXPIRED",apply_gap,self.g,b,sig,clock=lambda:next(ticks))
+        self.assertEqual(self.g.inspect("S","F"),self.m)
+        with self.g.db() as c:
+            self.assertIsNone(c.execute("SELECT 1 FROM apm_gap WHERE s='S' AND f='F'").fetchone())
+            self.assertIsNone(c.execute("SELECT 1 FROM apm_owner_receipt WHERE nonce=?",(b["nonce"],)).fetchone())
+        out=apply_gap(self.g,b,sig,clock=lambda:100)
+        self.assertEqual(out["P"],self.m["P"]+1)
+        self.fault("REPLAY",apply_gap,self.g,b,sig,clock=lambda:100)
+        self.fault("ACCESS_DENIED",self.read)
+    def test_owner_gap_policy_restrictions(self):
+        from linker.apm_owner import apply_gap
+        from linker.apm_owner_wire import GAP_DOMAIN
+        b=self.body()
+        for k in ("origin","start","end"):del b[k]
+        b.update(contract="owner-gap/1",position=4,permission="0100_auto")
+        for fields,code in ((dict(permission="1101_auto"),"ACCESS_DENIED"),
+                            (dict(position=9),"OUT_OF_BOUNDS"),
+                            (dict(key_epoch=2),"ACCESS_DENIED"),
+                            (dict(P=b["P"]+1),"VERSION_CONFLICT")):
+            q=dict(b,**fields)
+            self.fault(code,apply_gap,self.g,q,self.key.sign(GAP_DOMAIN+canonical(q)).hex(),clock=lambda:100)
+        self.assertEqual(self.g.inspect("S","F"),self.m)
