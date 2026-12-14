@@ -10,6 +10,12 @@ def main():
     rt=sp.add_parser('runtime'); rs=rt.add_subparsers(dest='action',required=True)
     for action in ('serve','status','stop'): rs.add_parser(action)
     ab=sp.add_parser('abc'); aba=ab.add_subparsers(dest='abc_action',required=True); e=aba.add_parser('execute'); src=e.add_mutually_exclusive_group(required=True); src.add_argument('--file'); src.add_argument('--stdin',action='store_true')
+    for kind in ('tag','grammar'):
+        de=sp.add_parser(kind); decl=de.add_subparsers(dest='de_group',required=True).add_parser('declaration')
+        actions=decl.add_subparsers(dest='de_action',required=True)
+        for action in ('create','list','revise','deactivate'):
+            item=actions.add_parser(action); item.add_argument('--scope',required=True)
+            source=item.add_mutually_exclusive_group(required=action!='list'); source.add_argument('--file'); source.add_argument('--stdin',action='store_true')
     sp.add_parser('status'); logs=sp.add_parser('log'); logs.add_argument('--limit',type=int,default=20)
     fp=sp.add_parser('f'); fpa=fp.add_subparsers(dest='action',required=True)
     for action in ('calculate','reverse','batch'):
@@ -97,6 +103,18 @@ def main():
                 with Path(a['file']).open('rb') as fh: raw=fh.read(MAX_FRAME+1)
             else:raw=sys.stdin.buffer.read(MAX_FRAME+1)
             result=call('MainCore','abc.execute',decode(raw),session=auth.session())
+        elif group in ('tag','grammar'):
+            from linker.abc_wire import decode
+            from linker.de_metadata_wire import validate
+            limit=65536
+            if a.get('file'):
+                with Path(a['file']).open('rb') as fh: raw=fh.read(limit+1)
+            elif a.get('stdin'): raw=sys.stdin.buffer.read(limit+1)
+            else: raw=b'{}'
+            if len(raw)>limit: raise Fault('RESOURCE_LIMIT','Declaration JSON exceeds 65536 bytes')
+            payload=dict(plugin='D' if group=='tag' else 'E',scope=a['scope'],action=a['de_action'],body=decode(raw))
+            validate(payload)
+            result=call('MainCore','de.declaration',payload,session=auth.session())
         elif group=='status': result=call('MainCore','status',{})
         elif group=='log': result=call('MainCore','log.list',a)
         else:
