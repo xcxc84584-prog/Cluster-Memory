@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage03-loading-metadata-only",
+  "status": "stage04-shell-metadata-only",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -53,6 +53,25 @@
       "CP": "ui-init/1 (proposed adapter contract)",
       "VU": "run ID, sequence, stage, monotonic progress, terminal validation",
       "TrLog": "English local lifecycle diagnostics; no raw event payloads"
+    },
+    {
+      "id": "UI-SHELL-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "P04.1",
+        "P04.2",
+        "P04.3",
+        "P04.4"
+      ],
+      "dependencies": [
+        "UI-PREFERENCES-01"
+      ],
+      "execution": "browser-local",
+      "CP": "ui-shell/1",
+      "VU": "fixed route allowlist and boolean sidebar state",
+      "TrLog": "English local navigation diagnostics without URL or private data"
     }
   ]
 }

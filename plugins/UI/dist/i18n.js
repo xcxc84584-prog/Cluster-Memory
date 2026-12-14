@@ -33,7 +33,13 @@ const entries = {
     "lavender": "薰衣草",
     "beige": "暖米色",
     "pink": "珊瑚粉",
-    "purple": "極夜紫"
+    "purple": "極夜紫",
+    "navigation": "功能選單",
+    "placeholder": "保留功能工作區",
+    "expand": "展開側邊欄",
+    "collapse": "收合側邊欄",
+    "environment": "執行環境",
+    "localWorkspace": "本地工作區"
   },
   "en": {
     "stage": "Stage 02 · Design system",
@@ -66,7 +72,13 @@ const entries = {
     "lavender": "Lavender",
     "beige": "Warm beige",
     "pink": "Coral pink",
-    "purple": "Midnight purple"
+    "purple": "Midnight purple",
+    "navigation": "Navigation",
+    "placeholder": "Reserved workspace",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar",
+    "environment": "Environment",
+    "localWorkspace": "Local workspace"
   },
   "ja": {
     "stage": "Stage 02 · デザインシステム",
@@ -99,7 +111,13 @@ const entries = {
     "lavender": "ラベンダー",
     "beige": "ウォームベージュ",
     "pink": "コーラルピンク",
-    "purple": "ミッドナイトパープル"
+    "purple": "ミッドナイトパープル",
+    "navigation": "メニュー",
+    "placeholder": "予約済み作業領域",
+    "expand": "サイドバーを展開",
+    "collapse": "サイドバーを折りたたむ",
+    "environment": "環境",
+    "localWorkspace": "ローカル作業領域"
   },
   "fr": {
     "stage": "Stage 02 · Système graphique",
@@ -132,7 +150,13 @@ const entries = {
     "lavender": "Lavande",
     "beige": "Beige chaud",
     "pink": "Rose corail",
-    "purple": "Violet nuit"
+    "purple": "Violet nuit",
+    "navigation": "Navigation",
+    "placeholder": "Espace réservé",
+    "expand": "Développer le volet",
+    "collapse": "Réduire le volet",
+    "environment": "Environnement",
+    "localWorkspace": "Espace local"
   },
   "es": {
     "stage": "Stage 02 · Sistema de diseño",
@@ -165,7 +189,13 @@ const entries = {
     "lavender": "Lavanda",
     "beige": "Beige cálido",
     "pink": "Rosa coral",
-    "purple": "Púrpura nocturno"
+    "purple": "Púrpura nocturno",
+    "navigation": "Navegación",
+    "placeholder": "Área reservada",
+    "expand": "Expandir barra lateral",
+    "collapse": "Contraer barra lateral",
+    "environment": "Entorno",
+    "localWorkspace": "Área local"
   },
   "hi": {
     "stage": "Stage 02 · डिज़ाइन प्रणाली",
@@ -198,7 +228,13 @@ const entries = {
     "lavender": "लैवेंडर",
     "beige": "गर्म बेज",
     "pink": "कोरल गुलाबी",
-    "purple": "मध्यरात्रि बैंगनी"
+    "purple": "मध्यरात्रि बैंगनी",
+    "navigation": "नेविगेशन",
+    "placeholder": "आरक्षित कार्यक्षेत्र",
+    "expand": "साइडबार खोलें",
+    "collapse": "साइडबार बंद करें",
+    "environment": "परिवेश",
+    "localWorkspace": "स्थानीय कार्यक्षेत्र"
   }
 };
 export const MESSAGES = Object.freeze(Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,Object.freeze(v)])));

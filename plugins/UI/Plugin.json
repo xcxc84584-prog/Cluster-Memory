@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage03",
+  "version": "0.3.0-dev-stage04",
   "protocol": "linker/1",
-  "status": "stage03-loading-metadata-only",
+  "status": "stage04-shell-metadata-only",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -78,6 +78,26 @@
       "id": "P03.3",
       "file": "assets/loading.js",
       "operation": "initialization.connect"
+    },
+    {
+      "id": "P04.1",
+      "file": "assets/shell.js",
+      "operation": "shell.render"
+    },
+    {
+      "id": "P04.2",
+      "file": "assets/shell.js",
+      "operation": "navigation.select"
+    },
+    {
+      "id": "P04.3",
+      "file": "assets/shell.js",
+      "operation": "sidebar.toggle"
+    },
+    {
+      "id": "P04.4",
+      "file": "assets/design.js",
+      "operation": "shell.preferences"
     }
   ]
 }
