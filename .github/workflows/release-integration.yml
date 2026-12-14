@@ -70,6 +70,9 @@ jobs:
       - name: Structured error contract regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_error_contract_release.py -v
+      - name: A live CRUD contract regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_a_live_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v

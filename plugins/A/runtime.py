@@ -1,5 +1,5 @@
 """A shared metadata task runtime. No authority or filesystem access."""
-import datetime,time,hashlib,base64,binascii
+import datetime,time,hashlib,base64,binascii,getpass
 from common import require,Fault,call
 from linker.abc_wire import exact
 from linker.error_contract import envelope
@@ -35,7 +35,7 @@ def normalized(r,task,body):
         if ref["encoding"]!="binary":
             try:data.decode({"utf8":"utf-8","utf16le":"utf-16-le","utf16be":"utf-16-be"}[ref["encoding"]],errors="strict")
             except UnicodeError:raise Fault("INVALID_REQUEST","Payload does not match declared encoding",at(r,task,"AE","INVALID_REQUEST","command.data_ref.encoding"))
-    else:check(r,task,not data and "data" not in body,"INVALID_REQUEST","Unexpected payload without data reference","data")
+    else:check(r,task,not data,"INVALID_REQUEST","Unexpected payload without data reference","data")
     request={"command":cmd}
     if ref is not None:request["data"]=base64.b64encode(data).decode("ascii")
     result=dict(contract="abc-command/2",request=request,command_fingerprint=hashlib.sha256(canonical(cmd)).hexdigest(),
@@ -51,7 +51,7 @@ def VU(r):
             "ACCESS_DENIED","A preparation accepts structural requests only")
 def TrLog(r,task,phase,status,code,start):
     event=dict(timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),type="EC" if status=="success" else "ERROR",
-        plugin="A",task_id=task,ec_id=r["operation"],phase=phase,status=status,code=code,
+        plugin="A",task_id=task,ec_id=r["operation"],phase=phase,status=status,code=code,account=getpass.getuser(),ip=None,
         request_id=r["request_id"],trace_id=r["trace_id"],duration_ms=round((time.perf_counter()-start)*1000,3))
     try:call("MainCore","log.append",{"events":[event]},r["trace_id"]);return "SAVED"
     except Fault as e:return e.code

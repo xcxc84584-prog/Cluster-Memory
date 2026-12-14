@@ -48,7 +48,7 @@ ERRORS={
 "DELIVERY_CORRUPT":("Stored delivery failed integrity validation","Preserve evidence; do not ACK or retry blindly"),
 "LINKER_UNAVAILABLE":("Local Linker request failed","cm help doctor; check runtime and prior outcome"),
 }
-EXAMPLES={"init":["cm init --root PATH --diagnostic-read --activity-certificates --maintenance"],
+EXAMPLES={"a normalize":["cm a normalize --file REQUEST.json"],"a prepare":["cm a prepare --operation READ --operation-id ID --target JSON"],"init":["cm init --root PATH --diagnostic-read --activity-certificates --maintenance"],
 "g space mount":["cm g space mount --id demo --source PATH"],
 "g native read":["cm g native read --id demo --length 128"],
 "g dfcs poll":["cm g dfcs poll --mode UD --limit 4"],
@@ -59,10 +59,10 @@ EXAMPLES={"init":["cm init --root PATH --diagnostic-read --activity-certificates
 "help describe":["cm help describe g native read"]}
 def explain(code):
     require(type(code) is str and len(code)<=80,"INVALID_ARGUMENT","Error code required")
-    require(code in ERRORS,"ERROR_CODE_NOT_DOCUMENTED","No curated explanation; preserve original error and inspect command")
-    a,b=ERRORS[code]
-    from linker.error_contract import describe
-    return dict(describe(code),meaning=a,guidance=b,auto_execute=False)
+    from linker.error_contract import describe,REGISTRY
+    require(code in ERRORS or code in REGISTRY,"ERROR_CODE_NOT_DOCUMENTED","No curated explanation; preserve original error and inspect command")
+    d=describe(code);a,b=ERRORS.get(code,(d["reason"],d["remediation"]))
+    return dict(d,meaning=a,guidance=b,auto_execute=False)
 def examples(d):
     cmd=d["command"];return {"command":cmd,"revision":d["revision"],"examples":EXAMPLES.get(cmd,[]),
         "syntax":"cm "+cmd+" --help","auto_execute":False,"note":"Examples require authorized state; absence of example is not a runnable recipe"}
@@ -73,6 +73,8 @@ def errors(p):
     prefix,after=p.get("prefix",""),p.get("after","")
     require(all(type(x) is str and re.fullmatch("[A-Z0-9_]{0,80}",x) for x in (prefix,after)),
             "INVALID_ARGUMENT","Error prefix and cursor must be uppercase identifiers")
-    n=limit(p.get("limit",50));keys=sorted(k for k in ERRORS if k.startswith(prefix) and k>after)
+    from linker.error_contract import REGISTRY
+    all_codes=set(ERRORS)|set(REGISTRY)
+    n=limit(p.get("limit",50));keys=sorted(k for k in all_codes if k.startswith(prefix) and k>after)
     return dict(errors=[explain(k) for k in keys[:n]],next_after=keys[n-1] if len(keys)>n else None,
-        curated_count=len(ERRORS),coverage="curated_not_exhaustive")
+        curated_count=len(all_codes),coverage="curated_not_exhaustive")

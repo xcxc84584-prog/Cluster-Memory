@@ -9,7 +9,7 @@ class GuideParser(argparse.ArgumentParser):
         super().__init__(*args,**kwargs)
     def error(self,message):
         # Do not echo user-supplied values (they may contain secrets).
-        m=re.search(r"argument (group|action|kind|abc_action|config_action|maintenance_action|index_action|registry_action|help_action): invalid choice: '([a-z][a-z0-9-]{0,63})'",message)
+        m=re.search(r"argument (group|action|kind|a_action|abc_action|config_action|maintenance_action|index_action|registry_action|help_action): invalid choice: '([a-z][a-z0-9-]{0,63})'",message)
         if m:
             path=(self.prog.removeprefix("cm").strip()+" "+m.group(2)).strip()
             try: call("CLIHelp","describe",{"command":path})
@@ -37,6 +37,16 @@ def build_parser():
     rt=sp.add_parser('runtime'); rs=rt.add_subparsers(dest='action',required=True)
     for action in ('serve','status','stop'): rs.add_parser(action)
     ab=sp.add_parser('abc'); aba=ab.add_subparsers(dest='abc_action',required=True); e=aba.add_parser('execute'); src=e.add_mutually_exclusive_group(required=True); src.add_argument('--file'); src.add_argument('--stdin',action='store_true')
+    aprep=sp.add_parser('a',help='Prepare and normalize ABC CRUD requests; never executes')
+    aps=aprep.add_subparsers(dest='a_action',required=True)
+    an=aps.add_parser('normalize');src=an.add_mutually_exclusive_group(required=True);src.add_argument('--file');src.add_argument('--stdin',action='store_true')
+    ac=aps.add_parser('prepare')
+    ac.add_argument('--operation',choices=['CREATE','INSERT','READ','UPDATE','DELETE'],required=True)
+    ac.add_argument('--operation-id',required=True);ac.add_argument('--target',required=True,help='JSON target object')
+    ac.add_argument('--location-code',choices=['00','01','10','11']);ac.add_argument('--coordinate-version');ac.add_argument('--binding-token')
+    ac.add_argument('--expected-current-revision');ac.add_argument('--expected-iteration')
+    ac.add_argument('--data-file',help='Explicit local input file, maximum 1 MiB; never mounted or written')
+    ac.add_argument('--data-id');ac.add_argument('--encoding',choices=['utf8','utf16le','utf16be','binary'])
     sp.add_parser('status'); logs=sp.add_parser('log',help='Query TrLog or build UTC performance series')
     logs.add_argument('--limit',type=int); logs.add_argument('--before',type=int,help='Cursor from next_before')
     logs.add_argument('--event'); logs.add_argument('--plugin'); logs.add_argument('--trace-id')
@@ -151,6 +161,25 @@ def main():
                     p['items']=json.loads(raw.decode('utf-8-sig'))
                     if len(json.dumps(p,ensure_ascii=True))>1900000: raise Fault('RESOURCE_LIMIT','Batch request exceeds Linker frame budget')
             result=call('F',op,p,session=auth.session())
+        elif group=='a':
+            from linker.abc_wire import decode,MAX_FRAME
+            action=a.pop('a_action')
+            if action=='normalize':
+                if a.get('file'):
+                    with Path(a['file']).open('rb') as fh:raw=fh.read(MAX_FRAME+1)
+                else:raw=sys.stdin.buffer.read(MAX_FRAME+1)
+                result=call('A','command.normalize',decode(raw))
+            else:
+                import base64
+                p={k:v for k,v in a.items() if v is not None}
+                p['target']=decode(p['target'].encode('utf8'))
+                source=p.pop('data_file',None)
+                if source is not None:
+                    with Path(source).open('rb') as fh:raw=fh.read((1<<20)+1)
+                    if len(raw)>1<<20:raise Fault('RESOURCE_LIMIT','Inline payload exceeds 1 MiB budget')
+                    p['data']=base64.b64encode(raw).decode('ascii')
+                    p.setdefault('data_id','payload');p.setdefault('encoding','utf8')
+                result=call('A','command.prepare',p)
         elif group=='abc':
             from linker.abc_wire import decode,MAX_FRAME
             if a.get('file'):
