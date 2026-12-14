@@ -106,3 +106,50 @@ class RealGF(unittest.TestCase):
             auth.revoke()
             with self.assertRaises(Fault) as revoked:port.read(current,"tag","r5")
             self.assertEqual(revoked.exception.code,"SESSION_REVOKED")
+
+
+class MountConcurrentCache(unittest.TestCase):
+    """Deterministic interleaving; both plugins must reject stale completion."""
+    def exercise(self, cls, kind, denied=False):
+        with tempfile.TemporaryDirectory() as t:
+            from unittest.mock import patch
+            runner=Runner(kind)
+            port=MountPort(runner,fixture=True)
+            store=cls(Path(t)/(kind+"-mount-fixture.sqlite3"),port,fixture=True)
+            store.mount("s","L","source","",FMT,lookup)
+            original=port.read
+            def interleave(*args,**kwargs):
+                # Outer read captures an old snapshot; inner read publishes a newer one.
+                old=original(*args,**kwargs)
+                runner.raw=json.dumps(doc(kind,w=9)).encode()
+                runner.version="b"*64
+                with patch.object(port,"read",side_effect=original):
+                    self.assertEqual(store.read("s","L",lookup),doc(kind,w=9))
+                if denied:
+                    raise Fault("ACCESS_DENIED","late denial")
+                return old
+            with patch.object(port,"read",side_effect=interleave):
+                with self.assertRaises(Fault) as err:
+                    store.read("s","L",lookup)
+                self.assertEqual(err.exception.code,
+                                 "ACCESS_DENIED" if denied else "CACHE_CONFLICT")
+            with store.db() as db:
+                row=db.execute("SELECT identity,body FROM cache WHERE scope=? AND id=?",("s","L")).fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(json.loads(row[0])["version"],"b"*64)
+            self.assertEqual(json.loads(row[1]),doc(kind,w=9))
+
+    def test_tag_stale_completion(self):
+        self.exercise(D,"tag")
+
+    def test_grammar_stale_completion(self):
+        from plugins.E.mounted_lists import MountedLists as E
+        self.exercise(E,"grammar")
+
+    def test_tag_late_denial(self):
+        self.exercise(D,"tag",True)
+
+    def test_grammar_late_denial(self):
+        from plugins.E.mounted_lists import MountedLists as E
+        self.exercise(E,"grammar",True)
+
