@@ -4,6 +4,9 @@ from pathlib import Path
 from common import call,Fault
 import security_client as auth
 class GuideParser(argparse.ArgumentParser):
+    def __init__(self,*args,**kwargs):
+        kwargs.setdefault("allow_abbrev",False)
+        super().__init__(*args,**kwargs)
     def error(self,message):
         # Do not echo user-supplied values (they may contain secrets).
         m=re.search(r"argument (group|action|kind|abc_action|config_action|maintenance_action|index_action|registry_action|help_action): invalid choice: '([a-z][a-z0-9-]{0,63})'",message)
@@ -13,12 +16,18 @@ class GuideParser(argparse.ArgumentParser):
             except Fault as e:
                 if e.code=="COMMAND_REMOVED":raise
             raise Fault("CLI_UNKNOWN_COMMAND","Unknown command; run cm help list or cm help describe COMMAND")
-        if "required" in message: code="CLI_REQUIRED_ARGUMENT"
+        if "not allowed with argument" in message: code="CLI_ARGUMENT_CONFLICT"
+        elif "required" in message: code="CLI_REQUIRED_ARGUMENT"
         elif "unrecognized arguments" in message: code="CLI_UNKNOWN_ARGUMENT"
         elif "invalid choice" in message: code="CLI_INVALID_CHOICE"
-        elif "not allowed with argument" in message: code="CLI_ARGUMENT_CONFLICT"
         else: code="CLI_INVALID_ARGUMENT"
-        raise Fault(code,"Invalid command arguments; run cm help describe COMMAND or COMMAND --help")
+        # Expose only option names registered on this parser, never supplied values.
+        names={flag for a in self._actions for flag in a.option_strings if flag.startswith("--")}
+        detail=""
+        if code=="CLI_REQUIRED_ARGUMENT":
+            missing=sorted(names.intersection(re.findall(r"--[a-z][a-z0-9-]*",message)))
+            if missing:detail=" Missing: "+", ".join(missing)+"."
+        raise Fault(code,"Invalid command arguments."+detail+" Run cm help describe COMMAND or COMMAND --help")
 
 def build_parser():
     ap=GuideParser(prog='cm',allow_abbrev=False); sp=ap.add_subparsers(dest='group',required=True)
@@ -80,6 +89,11 @@ def build_parser():
     er=hs.add_parser('explain');er.add_argument('code')
     co=hs.add_parser('component');co.add_argument('component',choices=['A','B','C','D','E','F','G','MainCore','CLIHelp','Runtime'])
     hs.add_parser('capabilities');hs.add_parser('doctor')
+    di=hs.add_parser('diff');di.add_argument('command',nargs='+');di.add_argument('--from',dest='from_revision',required=True,type=int);di.add_argument('--to',dest='to_revision',type=int)
+    ck=hs.add_parser('check');ck.add_argument('command',nargs='+');ck.add_argument('--fingerprint',required=True)
+    re_cmd=hs.add_parser('resolve');re_cmd.add_argument('command',nargs='+')
+    hs.add_parser('snapshot')
+    es=hs.add_parser('errors');es.add_argument('--prefix',default='');es.add_argument('--after',default='');es.add_argument('--limit',type=int,default=50)
     return ap
 
 def main():
@@ -143,7 +157,7 @@ def main():
         elif group=='help':
             action=a.pop('help_action') or 'list'
             if 'command' in a:a['command']=' '.join(a['command'])
-            result=call('CLIHelp',action,a)
+            result=call('CLIHelp',action,{k:v for k,v in a.items() if v is not None})
         elif group=='maintenance':
             from linker.maintenance_client import execute
             result=execute(a['maintenance_action'],auth.session())

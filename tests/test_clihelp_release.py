@@ -54,6 +54,7 @@ class CLI(unittest.TestCase):
         from common import request
         with patch.dict(os.environ,{"CM_HOME":self.env["CM_HOME"]}):
             snapshot=dispatch(request("CLIManifest","catalog.snapshot",{}))
+            snapshot.pop("catalog_fingerprint",None) # isolated simulated older catalog
             snapshot["commands"].append(dict(command="g old",owner="G",availability="registered",arguments=[]))
             with db() as c:sync(c,snapshot)
         self.assertEqual(self.cmd("g","old",ok=False),"COMMAND_REMOVED")

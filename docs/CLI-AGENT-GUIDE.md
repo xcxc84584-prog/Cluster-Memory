@@ -18,3 +18,13 @@ Independent metadata plugin, available even before initialization. Use `python c
 List pages use next_after, history uses revision after, changes uses next_since. Inspect arguments, mutually exclusive groups, owner, advisory RWXD, requirements and availability before constructing a command. Never infer permission from metadata. The actual VU remains authoritative. ABC is owner-gated beta; A–E have no independent live CLI. F requires oneshot, Windows stream/runtime is platform-specific. Unknown errors may not yet have curated explanations. Do not automatically replay unknown outcomes, bypass owner gates, or reopen revoked sessions.
 
 Observed lifecycle is stored under CM_HOME/clihelp/catalog.sqlite3. Initial observation revision 1; changed descriptor, removal and restoration increment revision. New path = addition, old path = removal; no inferred rename or replacement. Ledger records only versions observed on this installation; it is not a Git history, signed release registry or audit security boundary. Do not share CM_HOME. Parser is introspected from actual build_parser through Linker; ownership annotations and examples are maintained metadata, not automatically proven authorization. Metadata routes explicitly use oneshot (no fallback from business pipe). The Linker CLIManifest adapter reads published Plugin.json files, not component private business data. MainCore logs discovery when initialized; otherwise audit_state reports failure/not initialized.
+
+## Version-aware discovery (release integration 06)
+```powershell
+.\cm.cmd help snapshot
+.\cm.cmd help diff g native read --from 1 --to 2
+.\cm.cmd help check g native read --fingerprint SHA256
+.\cm.cmd help resolve g native read
+.\cm.cmd help errors --prefix SESSION_ --limit 10
+```
+Snapshot fingerprint and per-command fingerprints are portable across identical installed descriptors; local revision numbers are not. Diff is conservative descriptor comparison, not semantic or ABI certification. Check is advisory, not an atomic execution guard. The release-published linker/cli_migrations.json is empty until a real reviewed migration is introduced; mappings point directly from absent paths to active paths, including on fresh installations. No automatic command rewriting. An invalid mapping or catalog fingerprint rolls back the observed ledger transaction. The snapshot is explicitly unsigned; no release key or trust provisioning yet. No imported remote catalogs. Errors remain curated, not exhaustive. Option abbreviations disabled; missing registered option names may be shown without echoing values.

@@ -21,6 +21,8 @@ def db():
             c.execute("CREATE TABLE IF NOT EXISTS command_head(path TEXT PRIMARY KEY,rev INTEGER NOT NULL,state TEXT NOT NULL,digest TEXT NOT NULL,body TEXT NOT NULL)")
             c.execute("CREATE TABLE IF NOT EXISTS command_history(seq INTEGER PRIMARY KEY AUTOINCREMENT,path TEXT NOT NULL,rev INTEGER NOT NULL,event TEXT NOT NULL,digest TEXT NOT NULL,body TEXT NOT NULL,UNIQUE(path,rev))")
             c.execute("CREATE INDEX IF NOT EXISTS command_revision ON command_history(path,rev)")
+            c.execute("CREATE TABLE IF NOT EXISTS command_replacement(old_path TEXT PRIMARY KEY,new_path TEXT NOT NULL,note TEXT NOT NULL)")
+            c.execute("CREATE TABLE IF NOT EXISTS catalog_snapshot(id INTEGER PRIMARY KEY CHECK(id=1),fingerprint TEXT NOT NULL,body TEXT NOT NULL)")
             yield c
     finally:c.close()
 def sync(c,snapshot):
@@ -34,7 +36,10 @@ def sync(c,snapshot):
         require(path not in current,"CATALOG_INVALID","Duplicate command")
         body=canonical(x).decode("ascii");current[path]=(hashlib.sha256(body.encode("ascii")).hexdigest(),body)
     require("help" in current and "init" in current,"CATALOG_INVALID","Incomplete parser catalog")
-    c.execute("BEGIN IMMEDIATE")
+    if "catalog_fingerprint" in snapshot:
+        actual=hashlib.sha256(canonical({k:v for k,v in snapshot.items() if k!="catalog_fingerprint"})).hexdigest()
+        require(actual==snapshot["catalog_fingerprint"],"CATALOG_INVALID","Snapshot fingerprint mismatch")
+    if not c.in_transaction:c.execute("BEGIN IMMEDIATE")
     heads={r[0]:r[1:] for r in c.execute("SELECT path,rev,state,digest,body FROM command_head")}
     def record(path,rev,event,state,digest,body):
         c.execute("INSERT INTO command_history(path,rev,event,digest,body) VALUES(?,?,?,?,?)",(path,rev,event,digest,body))
@@ -46,10 +51,27 @@ def sync(c,snapshot):
         elif old[2]!=digest:record(path,old[0]+1,"CHANGED","ACTIVE",digest,body)
     for path,old in sorted(heads.items()):
         if path not in current and old[1]=="ACTIVE":record(path,old[0]+1,"REMOVED","REMOVED",old[2],old[3])
+    replacements=snapshot.get("replacements",[])
+    require(type(replacements) is list and len(replacements)<=MAX_COMMANDS,"CATALOG_INVALID","Invalid replacements")
+    known=set()
+    for x in replacements:
+        require(type(x) is dict and set(x)=={"old","new","note"},"CATALOG_INVALID","Invalid replacement entry")
+        old,new=valid_path(x["old"]),valid_path(x["new"])
+        require(old not in current and new in current and old not in known and type(x["note"]) is str and 0<len(x["note"])<=512,
+                "CATALOG_INVALID","Replacement must map distinct retired path to active path")
+        known.add(old)
+    c.execute("DELETE FROM command_replacement")
+    c.executemany("INSERT INTO command_replacement VALUES(?,?,?)",((x["old"],x["new"],x["note"]) for x in replacements))
+    body={k:v for k,v in snapshot.items() if k!="catalog_fingerprint"}
+    digest=hashlib.sha256(canonical(body)).hexdigest()
+    # Store only public catalog, with one stable fingerprint shared across installations.
+    c.execute("INSERT INTO catalog_snapshot VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET fingerprint=excluded.fingerprint,body=excluded.body",(digest,canonical(body).decode("ascii")))
     return c.execute("SELECT COALESCE(MAX(seq),0) FROM command_history").fetchone()[0]
 def describe(c,path):
     valid_path(path)
     r=c.execute("SELECT rev,state,digest,body FROM command_head WHERE path=?",(path,)).fetchone()
+    replacement=c.execute("SELECT new_path FROM command_replacement WHERE old_path=?",(path,)).fetchone()
+    if replacement:raise Fault("COMMAND_REMOVED","Command retired; inspect replacement using cm help resolve "+path)
     if r is None:raise Fault("COMMAND_NOT_FOUND","Unknown command; use cm help list --prefix PREFIX")
     if r[1]=="REMOVED":raise Fault("COMMAND_REMOVED","Command removed at revision %d; run cm help history %s"%(r[0],path))
     return dict(json.loads(r[3]),revision=r[0],state=r[1],fingerprint=r[2])

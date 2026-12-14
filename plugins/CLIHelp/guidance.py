@@ -1,6 +1,21 @@
 """Curated, non-executing help text. No secret values or inferred permission grants."""
 from common import require
 ERRORS={
+"COMMAND_REVISION_NOT_FOUND":("Revision not observed on this installation","cm help history COMMAND"),
+"COMMAND_VERSION_MISMATCH":("Stored command fingerprint differs from current descriptor","cm help describe COMMAND; cm help diff COMMAND --from REV"),
+"COMPONENT_NOT_FOUND":("Component not registered","cm help capabilities"),
+"ERROR_CODE_NOT_DOCUMENTED":("Error code not yet curated","Preserve original code; inspect installed release documentation"),
+"INVALID_MAC":("Request authentication failed","Check authorized session and request integrity"),
+"INVALID_SIGNATURE":("Environment proof failed","Ask owner to inspect calibration; do not bypass"),
+"ENVIRONMENT_REVOKED":("Environment authority revoked","Ask owner; do not re-enroll automatically"),
+"CLOCK_ROLLBACK":("Authority clock moved backwards","Inspect system clock and authority state"),
+"PERMIT_EXPIRED":("Operation permit expired","Inspect operation outcome; do not blindly replay"),
+"DELIVERY_CONFLICT":("Delivery ID already bound to another request or pool","Inspect prior receipt; use unique ID only for new work"),
+"DELIVERY_NOT_FOUND":("Delivery not visible in current scope","Check session and delivery ID"),
+"DELIVERY_NOT_READY":("Delivery not received or expired","Check due time and session; ACK only after receipt"),
+"PROTOCOL_ERROR":("Linker contract or trace mismatch","Stop; inspect component versions and prior outcome"),
+"INVALID_CONFIG":("Installed configuration invalid","cm help doctor; inspect owner configuration"),
+"UNSUPPORTED_PLATFORM":("Platform unsupported for route","cm help describe COMMAND"),
 "COMMAND_REMOVED":("Command no longer exists in observed parser","cm help history COMMAND"),
 "COMMAND_NOT_FOUND":("Command is absent from catalog","cm help list --prefix PREFIX"),
 "CLI_UNKNOWN_COMMAND":("Unknown subcommand","cm help list"),
@@ -46,3 +61,13 @@ def explain(code):
 def examples(d):
     cmd=d["command"];return {"command":cmd,"revision":d["revision"],"examples":EXAMPLES.get(cmd,[]),
         "syntax":"cm "+cmd+" --help","auto_execute":False,"note":"Examples require authorized state; absence of example is not a runnable recipe"}
+
+def errors(p):
+    import re
+    from .registry import limit
+    prefix,after=p.get("prefix",""),p.get("after","")
+    require(all(type(x) is str and re.fullmatch("[A-Z0-9_]{0,80}",x) for x in (prefix,after)),
+            "INVALID_ARGUMENT","Error prefix and cursor must be uppercase identifiers")
+    n=limit(p.get("limit",50));keys=sorted(k for k in ERRORS if k.startswith(prefix) and k>after)
+    return dict(errors=[explain(k) for k in keys[:n]],next_after=keys[n-1] if len(keys)>n else None,
+        curated_count=len(ERRORS),coverage="curated_not_exhaustive")

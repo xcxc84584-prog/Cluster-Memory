@@ -61,6 +61,9 @@ jobs:
       - name: CLIHelp discovery and lifecycle regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_clihelp_release.py -v
+      - name: CLIHelp revision compatibility regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_clihelp_revision.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v

@@ -1,7 +1,8 @@
 """Linker public metadata adapter. Reads published component manifests, not private code/state."""
-import argparse,json,os
+import argparse,json,os,hashlib
 from common import ROOT,require,Fault,read_req,reply,emit
 from cm import build_parser
+from security_wire import canonical
 
 COMPONENTS=("A","B","C","D","E","F","G","MainCore","CLIHelp","Runtime")
 def component(name):
@@ -79,7 +80,14 @@ def dispatch(r):
     by={c["id"]:c for c in components}
     commands=list(walk(build_parser()))
     for c in commands:c["owner_version"]=by[c["owner"]]["version"]
-    return {"schema":"cli-catalog/1","commands":commands,"components":components}
+    # Release-published, explicit mappings only. No guesses or execution aliases.
+    try:
+        with (ROOT/"linker"/"cli_migrations.json").open(encoding="utf-8") as h:migrations=json.load(h)
+    except (OSError,ValueError) as e:raise Fault("CATALOG_UNAVAILABLE","Command migration manifest unavailable") from e
+    require(type(migrations) is dict and migrations.get("schema")=="cli-migrations/1" and type(migrations.get("replacements")) is list,
+            "CATALOG_INVALID","Invalid migration manifest")
+    body={"schema":"cli-catalog/1","commands":commands,"components":components,"replacements":migrations["replacements"]}
+    return dict(body,catalog_fingerprint=hashlib.sha256(canonical(body)).hexdigest())
 
 if __name__=="__main__":
     r=read_req();emit(reply(r,lambda:dispatch(r)))

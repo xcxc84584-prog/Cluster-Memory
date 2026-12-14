@@ -5,12 +5,16 @@ from . import registry as reg,guidance
 
 KEYS={"list":{"prefix","after","limit"},"describe":{"command"},"history":{"command","after","limit"},
       "changes":{"since","limit"},"examples":{"command"},"explain":{"code"},"component":{"component"},
-      "capabilities":set(),"doctor":set()}
+      "capabilities":set(),"doctor":set(),"diff":{"command","from_revision","to_revision"},
+      "check":{"command","fingerprint"},"resolve":{"command"},"snapshot":set(),"errors":{"prefix","after","limit"}}
 def CP(r):
     op=r["operation"];p=r["payload"]
     require(op in KEYS and set(p)<=KEYS[op],"INVALID_REQUEST","Unknown help parameter")
     mandatory={"describe":"command","history":"command","examples":"command","explain":"code","component":"component"}
+    mandatory.update(diff="command",check="command",resolve="command")
     require(op not in mandatory or mandatory[op] in p,"INVALID_REQUEST","Missing help parameter")
+    require(op!="diff" or "from_revision" in p,"INVALID_REQUEST","Missing from_revision")
+    require(op!="check" or "fingerprint" in p,"INVALID_REQUEST","Missing fingerprint")
     return p
 def VU(r):
     require(r["target"]=="CLIHelp" and r["operation"] in KEYS and "auth" not in r,
@@ -32,8 +36,10 @@ def run(r,AE,cp,vu,trlog):
     return out
 
 def catalog(r,fn):
-    snapshot=call("CLIManifest","catalog.snapshot",{},r["trace_id"])
     with reg.db() as c:
+        # Serialize observation before fetching, so a slow older snapshot cannot overwrite a newer observation.
+        c.execute("BEGIN IMMEDIATE")
+        snapshot=call("CLIManifest","catalog.snapshot",{},r["trace_id"])
         cursor=reg.sync(c,snapshot)
         # Commit observation even if describe reports a removed command.
         c.commit()

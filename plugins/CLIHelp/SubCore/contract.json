@@ -3,7 +3,7 @@
   "contract": "cli-catalog/1",
   "authority": "MainCore",
   "data_source": "Linker CLIManifest",
-  "versioning": "observed monotonic command revisions; removed tombstone",
+  "versioning": "observed monotonic command revisions; removed tombstone; explicit release replacement manifest; portable unsigned snapshot fingerprint",
   "execution": false,
   "ui": "JSON"
 }
