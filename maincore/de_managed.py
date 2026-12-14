@@ -7,7 +7,7 @@ from common import require,request,Fault
 from security_wire import mac
 from linker.abc_wire import text_id
 from linker.de_managed_declarations import load,append_event,LIMIT
-from linker.de_metadata import dispatch_managed,dispatch_instance
+from linker.de_metadata import dispatch_managed,dispatch_instance,dispatch_retrieval
 from linker.de_instance_wire import elements
 from linker.de_abc_read import read_command
 from .de_managed_binding import reserved
@@ -17,7 +17,7 @@ from linker.abc_snapshot_pipeline import SnapshotStore
 from .abc_beta import execute as abc_execute
 
 def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session_id,guard,normalized,source_guard):
-    p=r["payload"];instance=r["operation"]=="de.instance";s,f=text_id(binding[1]),text_id(binding[2])
+    p=r["payload"];instance=r["operation"]=="de.instance";query=instance and p["action"]=="instance.query";s,f=text_id(binding[1]),text_id(binding[2])
     home=root/"abc-beta"
     require(home.is_dir() and (home/"managed-unified-fixture.sqlite3").is_file()
             and (home/"authority.key").is_file(),"NOT_INITIALIZED","Owner must provision managed resource")
@@ -44,12 +44,19 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
     with c:
         c.execute("BEGIN IMMEDIATE")
         guard(c,s,f)
-        task=dispatch_instance if instance else dispatch_managed
-        result,changed=task(p,doc,normalized,r["request_id"],lambda:guard(c,s,f))
+        if query:
+            selected=dispatch_retrieval(p,doc,m["V"],normalized,r["request_id"],lambda:guard(c,s,f))
+            changed=False
+        else:
+            task=dispatch_instance if instance else dispatch_managed
+            result,changed=task(p,doc,normalized,r["request_id"],lambda:guard(c,s,f))
     # Source reads are signed ABC requests, never direct data access. The
     # owner-approved source registry fixes the byte-gap interpretation.
     proofs={}
-    if instance and p["action"]!="instance.delete":
+    if query:
+        from .de_retrieval import retrieve
+        result=retrieve(c,r,store,selected,child,source_guard,proofs)
+    elif instance and p["action"]!="instance.delete":
         body=result["body"] if p["action"]=="instance.get" else p["body"]["instance"]
         for j,e in enumerate(elements(p["plugin"],body)):
             a=e["start"];ss,ff=a["S"],a["F"]
@@ -102,6 +109,6 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
             check_proofs(db)
             with c:
                 c.execute("BEGIN IMMEDIATE");commit_guard(c,s,f)
-    # No raw data or coordinates delivered. Never claim a post-update read grant.
-    return dict(result=result,diagnostic=dict(task=p["plugin"]+("_T003" if instance else "_T002"),status="SUCCESS",
+    # Retrieval returns private verified results only after the joint final fence.
+    return dict(result=result,diagnostic=dict(task=p["plugin"]+("_T004" if query else "_T003" if instance else "_T002"),status="SUCCESS",
                 vu="CHECKED",storage="ABC_MANAGED",changed=changed))
