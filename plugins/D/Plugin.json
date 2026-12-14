@@ -21,6 +21,17 @@
       ],
       "id": "D_T002",
       "file": "tasks/D_T002.py"
+    },
+    {
+      "id": "D_T003",
+      "file": "tasks/D_T003.py",
+      "operation": "de.instance",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
     }
   ],
   "id": "D",
@@ -35,6 +46,11 @@
       "name": "de.declaration",
       "exposure": "MainCore-internal-opt-in",
       "authorization": "signed-metadata-grant"
+    },
+    {
+      "name": "de.instance",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-instance-and-target-policy"
     }
   ],
   "version": "1.0.0-dev-de-metadata",
