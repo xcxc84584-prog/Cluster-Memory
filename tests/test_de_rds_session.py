@@ -57,7 +57,8 @@ class RdsLedger(unittest.TestCase):
         with self.assertRaises(Fault):self.query(page())
     def test_duplicate_within_page_and_hash_validation(self):
         p=page()
-        p["items"].append(dict(p["items"][0],id="j"))
+        from copy import deepcopy
+        second=deepcopy(p["items"][0]);second["id"]="j";p["items"].append(second)
         out,delta=filter_delivery(p,{})
         self.assertEqual(out["rds"]["delivered_bytes"],6)
         self.assertEqual(out["rds"]["suppressed_bytes"],6)
