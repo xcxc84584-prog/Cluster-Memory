@@ -1,0 +1,15 @@
+{
+    "status":  "staged",
+    "plugin":  "D",
+    "events":  [
+                   {
+                       "CLI":  false,
+                       "tasks":  [
+                                     "D_T001"
+                                 ],
+                       "API":  false,
+                       "id":  "D-SCHEMA-01",
+                       "MCP":  false
+                   }
+               ]
+}

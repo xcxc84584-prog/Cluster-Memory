@@ -1,0 +1,98 @@
+{
+  "schema": "cluster-memory/performance-targets/1",
+  "status": "design-acceptance-targets-not-runtime-limits",
+  "applies_to": [
+    "F",
+    "G",
+    "Linker",
+    "MainCore"
+  ],
+  "source_capacity_bytes": 1099511627776,
+  "units": {
+    "throughput": "decimal bytes/s",
+    "capacity": "bytes",
+    "latency": "milliseconds"
+  },
+  "profiles": {
+    "minimum": {
+      "verified_sustained_bps": 250000000,
+      "index_build_bps": 150000000,
+      "hot_lookup_p95_ms": 1,
+      "hot_batch_10000_ms": 1000,
+      "parallel_channels": 2
+    },
+    "standard": {
+      "verified_sustained_bps": 500000000,
+      "index_build_bps": 300000000,
+      "hot_lookup_p95_ms": 0.5,
+      "hot_batch_10000_ms": 500,
+      "parallel_channels": 4
+    },
+    "high": {
+      "verified_sustained_bps": 1000000000,
+      "index_build_bps": 600000000,
+      "hot_lookup_p95_ms": 0.1,
+      "hot_batch_10000_ms": 200,
+      "parallel_channels": 8
+    }
+  },
+  "memory": {
+    "index_cache_bytes": 33554432,
+    "transfer_ring_bytes_per_channel": 16777216,
+    "aggregate_transfer_ring_budget_bytes": 134217728,
+    "worker_peak_rss_target_bytes": 134217728,
+    "aggregate_rss_target_bytes": 536870912
+  },
+  "index": {
+    "byte_checkpoint_interval": 65536,
+    "record_bytes": 32,
+    "byte_checkpoint_count_at_1tib": 16777216,
+    "byte_index_baseline_bytes": 536870912,
+    "normal_total_disk_budget_bytes": 1073741824,
+    "hard_disk_budget_bytes": 2147483648,
+    "line_checkpoints": "adaptive density; retain exact coordinates via local decode; no unconditional 256-line density promise at 1TiB",
+    "hot_lookup_scope": "immutable source revision and binding, resident index and required data; report p50,p95,p99 separately from cold and CLI"
+  },
+  "transfer": {
+    "preferred_segment_min_bytes": 268435456,
+    "segment_max_bytes": 1073741824,
+    "durable_checkpoint_target_bytes": 268435456,
+    "checkpoint_authorization_max_bytes": 134217728,
+    "checkpoint_authorization_target_seconds": 2,
+    "correctness": "independent length and SHA256, revision pinned, no partial results published",
+    "resume": "explicit renewed session if expired; verified committed segment manifest; discard unverified work; target redo <=256 MiB with verified subsegment commits; do not silently renew authorization"
+  },
+  "acceptance": {
+    "fixtures": [
+      "1 TiB sparse logical addressing (not physical throughput evidence)",
+      "256 MiB and 1 GiB physical data",
+      "16 GiB and 64 GiB physical streaming and indexing on reference hardware",
+      "1 TiB physical representative-source full run on provisioned hardware"
+    ],
+    "runs_per_profile": 3,
+    "throughput_measurement": "verified consumer bytes / elapsed wall time including per-job setup, validation, hash and final commit; report steady-state separately; no sparse or warm cache result substitutes for physical cold source evidence",
+    "index_measurement": "bytes fully decoded, validated and persisted / elapsed wall time; include flush and publication",
+    "correctness": "100% oracle agreement, ordered batch results, stale revision/binding rejected; failure/recovery injection",
+    "hardware": "reference SSD/NVMe with independently measured I/O bandwidth and CPU/RAM capacity; hardware-specific results; no minimum claim on existing low-power PC",
+    "cold_lookup_p95_ms_target": 100,
+    "persistent_end_to_end_hot_p95_ms_target": 20,
+    "cold_batch_10000_ms_target": 10000
+  },
+  "last_verified_stage5": {
+    "suite_pass": 5,
+    "suite_total": 5,
+    "elapsed_seconds": 125.404,
+    "physical_256_mib_verified_bps": 33560178.7611301,
+    "sparse_1tib_1gib_verified_bps": 67968001.63018332,
+    "sparse_1tib_1gib_bytes": 1073741824,
+    "physical_full_1tib_test": false,
+    "minimum_throughput_achieved": false,
+    "source": "DDM/v0.2.0-f-stage5-tests.txt"
+  },
+  "notes": [
+    "Targets do not change live policy or grant permissions.",
+    "One TiB full run can exceed current session TTL. Durable resume with explicit reauthorization is required.",
+    "Current F text snapshot still 1 MiB; stage5 binary range verifies bytes but does not build a large-text index.",
+    "Profile channel counts are aggregate upper design targets, not mandatory simultaneous channels for a single file."
+  ]
+}

@@ -1,0 +1,8 @@
+# DE-02 / DE-03 initial private index repository
+Status: STAGED / disabled; fixture only, no production activation.
+Files created: plugins/D/index_store.py, plugins/E/index_store.py, tests/test_de_stage02.py, DDM/DE-01/report-DE-02-03.md. No existing source or real state database changed.
+Baseline pre-change DE-01: 14 PASS (0.015s).
+Post-change remote: 25 PASS (0.258s), 14 prior + 11 new, PS task 100843e0-6f4d-4f6a-91d1-551e1d3a0fea.
+Implemented: separate SQLite WAL fixture DBs, declaration create/revise/retire/revoke, mixed coordinate instances, sparse Describe references, indexed exact and candidate reverse lookup, atomic CAS CRUD, tombstones, scoped operation receipts, bounded candidate pages, basic snapshot reads. Tests include injected rollback, database reopen, concurrent CAS (4 threads), scope separation, declaration enforcement and revocation, pagination.
+Limitations: no actual MainCore/VU/Linker runtime route, no C origin/binding proof, no cross-process fault/restart test (reopen tested), no cross-page snapshot token, no production byte quota, no true disk interval tree, no native build. Scope is fixture partition not auth identity. Retired refs currently remain editable within old instances; must restrict new bindings before activation. Reverse lookup is same-resource/version candidate only. Revoked ref suppresses whole instance pending validator policy. Source version comparison is structural only. SQLite implementation duplicated privately per plugin in this phase; refactor shared pure library without coupling before release. DE-04, RDS session, real CLI, DFCS/TrLog, full regression and TB tests remain outstanding.
+Rollback: remove only the four new files after confirming no later edits. Do not modify existing state.

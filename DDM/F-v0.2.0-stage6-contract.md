@@ -1,0 +1,22 @@
+# F v0.2.0 stage6 — resumable paged text index (development)
+Goals reference DDM/F-1TiB-performance-targets.json. Source 1 TiB maximum; 256 MiB segment, 64 KiB byte checkpoint, 32-byte records; single sequential builder. Native scan ABI v1, independent cm_f_scan.dll (does not replace prior DLLs). C++20 strict UTF8/16 decoder with <=3 bytes carry, CRLF state and uint64 position,line,column,last checkpoint. At segment boundary carry is persisted in derived local state (up to three source bytes); no full source copies. Last segment strictly checks incomplete tail. Fixed layout still uses old O(1) engine. Byte-only checkpoints avoid dense line index blowup; lookup <=65543 bytes authorized raw range.
+
+## CLI
+cm f index status --id MOUNT --format FORMAT@VERSION
+cm f index build --id MOUNT --format FORMAT@VERSION --offset NEXT --length LENGTH
+cm f index locate --id MOUNT --format FORMAT@VERSION --direction calculate --address BYTE
+cm f index locate --id MOUNT --format FORMAT@VERSION --direction reverse --coordinate JSON --binding-token TOKEN
+Bind a text function first. Each build request uses exact next_offset and min(256MiB,size-next_offset), final empty file may use length 0. No auto session renewal. Status/locate always resolve current mounted resource and current binding; complete index required for locate. New revision or rebind selects different index ID, not stale result. Existing calculate/reverse/batch snapshot path remains unchanged.
+
+## Durable store
+CM_HOME/f_paged_index.db: jobs keyed by SHA256(canonical schema,storage/resource/format/revision,size,immutable function, binding token); segment rows with first position/coordinate, packed records, record digest, source range SHA256. SQLite full synchronous rollback journal, transaction commits only verified segment after final decode, parent authorization and binding recheck; optimistic compare old state under write lock rejects concurrent duplicate commit. Resume only committed offset; no partial query publication. Indexed SQL selection of one segment blob plus bisect and local scan. 32 MiB SQLite cache per connection (not system-wide enforcement), main database page-count cap 2 GiB (journal and filesystem overhead additional); per segment payload <=131136 B. Baseline 512 MiB packed data at 1 TiB, overhead extra. No eviction/GC, old versions retained and consume shared DB cap. Disk cap may reject new build. No automatic deletion. No multi-source parallel builder, aggregate RSS budget enforcement or sustained 300 MB/s index proof yet.
+
+## Authorization
+New operations R=1000, derived metadata writes only, no source writes. MainCore exact signed build range, no JSON source data, status no stream, locate capped to 65543-byte child range; forward scope must contain signed address, reverse bounded range on signed resource. G owns source handle. Consumer callback runs only on transient bytes; no publication until independent hashes and byte counts match. Source identity uses existing metadata revision, not immutable content snapshot against hostile same-account writers. Existing same-account trust model and watchdog limitations remain.
+
+## Verification
+Windows PowerShell initially engineReady=false; attempts rejected powershell_unavailable. Subsequently recovered: Windows native build exit 0, SHA256 24d04cf2c8c65d9963742ba87b947903fbaf5683c9ad6abc9b41007c48175d8a. Dedicated suite submitted; raw evidence DDM/v0.2.0-f-stage6-tests.txt. E2E acceptance pending completed suite. Copied C++ scan algorithm plus existing decoder compiled in Linux sandbox with g++ -std=c++20 -O3 -Wall -Wextra; randomized chunk split and 1200 independent oracle forward/reverse lookups passed (400 each UTF8/UTF16LE/UTF16BE). This is portable algorithm evidence, not Windows integration or speed acceptance. Windows tests/test_f_paged.py includes 2 MiB end-to-end, simulated 64 KiB resume/failure, invalid tail and dense lines. Run after native build:
+  powershell -File plugins/F/native/build-scan.ps1
+  python -m unittest discover -s tests -p test_f_paged.py -v
+Run full regression after; no release bump. Stage5 verified 5/5, 1 TiB sparse + 1 GiB stream. Stage6 source changes not yet accepted.
+Rollback: restore modified maincore/f_delegation.py, plugins/F/__main__.py, plugins/F/range_stream.py, plugins/F/Plugin.json, cm.py, f_limits.py together from DDM/baseline-v0.2.0-f-stage6; preserve user state. New scan.cpp/build-scan.ps1/scan.py/paged.py/tests/test_f_paged.py are additive.

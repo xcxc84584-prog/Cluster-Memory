@@ -1,0 +1,13 @@
+{
+  "plugin": "B",
+  "contract": "abc-command/2",
+  "location_code": {
+    "type": "string",
+    "pattern": "^[01]{2}$",
+    "semantic_ref": "linker/abc_wire.py#LocationCode"
+  },
+  "policy_authority": "MainCore",
+  "runtime_policy": "unavailable-stage01",
+  "policy_mutation": false,
+  "ui": "reserved-only"
+}

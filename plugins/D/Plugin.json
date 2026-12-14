@@ -1,0 +1,29 @@
+{
+    "tasks":  [
+                  {
+                      "operation":  "tag.schema.validate",
+                      "components":  [
+                                         "AE",
+                                         "CP",
+                                         "VU",
+                                         "TrLog"
+                                     ],
+                      "id":  "D_T001",
+                      "file":  "tasks/D_T001.py"
+                  }
+              ],
+    "id":  "D",
+    "enabled":  false,
+    "operations":  [
+                       {
+                           "exposure":  "disabled",
+                           "authorization":  "structural-only",
+                           "name":  "tag.schema.validate"
+                       }
+                   ],
+    "version":  "1.0.0-dev-de01",
+    "subcore":  "SubCore/contract.json",
+    "status":  "staged-unverified",
+    "protocol":  "linker/1",
+    "entry":  null
+}

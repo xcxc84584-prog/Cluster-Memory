@@ -1,0 +1,60 @@
+{
+  "version": "1.0",
+  "protocol": "linker/1",
+  "platform": "windows",
+  "transports": {
+    "oneshot": {
+      "default": true,
+      "framing": "STDIO JSON"
+    },
+    "pipe": {
+      "opt_in": true,
+      "family": "AF_PIPE",
+      "max_frame_bytes": 2097152,
+      "authentication": "per-broker local transport key",
+      "fallback": "explicit only"
+    }
+  },
+  "worker_targets": [
+    "G",
+    "MainCore"
+  ],
+  "runtime_operations": {
+    "status": {
+      "cli": "cm runtime status",
+      "target": "Runtime",
+      "payload": {},
+      "result": [
+        "state",
+        "transport",
+        "pid",
+        "inflight",
+        "workers"
+      ]
+    },
+    "stop": {
+      "cli": "cm runtime stop",
+      "target": "Runtime",
+      "payload": {},
+      "precondition": "idle",
+      "error": "RUNTIME_BUSY"
+    }
+  },
+  "lifecycle": {
+    "start_cli": "cm runtime serve",
+    "foreground": true,
+    "single_broker_per_state": true,
+    "lazy_workers": true
+  },
+  "guarantees": {
+    "automatic_replay": false,
+    "direct_plugin_communication": false
+  },
+  "limitations": [
+    "trusted local OS account only",
+    "no explicit pipe ACL hardening",
+    "no binary streaming",
+    "no MCP runtime entry",
+    "no autonomous DFCS scheduler"
+  ]
+}

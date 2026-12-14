@@ -1,0 +1,108 @@
+"""Isolated DE-FG integration tests; no live state."""
+import base64,json,tempfile,unittest,os,sys,hashlib,importlib.util
+from pathlib import Path
+from common import Fault
+from linker.de_fg_mount_fixture import MountPort,cli_runner
+from linker.de_managed_list_fixture import ManagedListPort
+from test_de_fg_mount import Runner,D,doc,ref,lookup,FMT
+from linker.abc_apm_fixture import run
+import test_abc_stage_snapshot as snapshots
+
+class MountCache(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.runner=Runner();self.d=D(Path(t.name)/"tag-mount-fixture.sqlite3",MountPort(self.runner,fixture=True),fixture=True)
+        self.d.mount("s","L","source","",FMT,lookup)
+    def streams(self):return self.runner.calls.count(("g","native","stream"))
+    def test_verified_hit(self):
+        n=self.streams();self.assertEqual(self.d.read("s","L",lookup),doc());self.assertEqual(self.streams(),n)
+    def test_tampered_cache_refetched(self):
+        with self.d.db() as db:db.execute("UPDATE cache SET body=?",(b"bad",))
+        n=self.streams();self.assertEqual(self.d.read("s","L",lookup),doc());self.assertEqual(self.streams(),n+1)
+    def test_hash_change_same_metadata(self):
+        self.runner.raw=json.dumps(doc(w=7)).encode()
+        n=self.streams();self.assertEqual(self.d.read("s","L",lookup),doc(w=7));self.assertEqual(self.streams(),n+1)
+    def test_binding_change_refetch(self):
+        self.runner.token="other";n=self.streams()
+        self.d.read("s","L",lookup);self.assertEqual(self.streams(),n+1)
+
+class Managed(unittest.TestCase):
+    def setUp(self):
+        self.x=snapshots.SnapshotTests();self.x.setUp();self.addCleanup(self.x.doCleanups);self.g=self.x.g
+        self.m=self.x.seed(b=json.dumps(doc()).encode())
+        def call(req):
+            raw=req["command"];data=base64.b64decode(req.get("data",""),validate=True)
+            t=self.g.fixture_request("a","s",raw,100)
+            source=self.g.fixture_source("a","s",raw,data,"generated",100) if data else None
+            result=run(self.g,"a","s",raw,t,data,source,100,clock=lambda:100)
+            if result.get("status")=="READ":result=dict(result,data=base64.b64encode(result["data"]).decode(),encoding="base64")
+            return result
+        self.port=ManagedListPort(call,fixture=True)
+    def test_replace(self):
+        self.assertEqual(self.port.read(self.m,"tag","r0"),doc())
+        out=self.port.replace(self.m,"tag",doc(w=9),lookup,read_id="r1",write_id="w1")
+        self.assertEqual(self.port.read(out["manifest"],"tag","r2"),doc(w=9))
+        with self.assertRaises(Fault):self.port.replace(self.m,"tag",doc(w=3),lookup,read_id="r3",write_id="w3")
+    def test_invalid_declaration(self):
+        with self.assertRaises(Fault):self.port.replace(self.m,"tag",doc(w=9),lambda _:None,read_id="r1",write_id="w1")
+        self.assertEqual(self.g.inspect("S","F"),self.m)
+    def test_wrong_kind(self):
+        with self.assertRaises(Fault):self.port.read(self.m,"grammar","r0")
+
+@unittest.skipUnless(importlib.util.find_spec("cryptography"),"cryptography dependency missing")
+class RealGF(unittest.TestCase):
+    def test_real_mount(self):
+        with tempfile.TemporaryDirectory() as t:
+            b=Path(t);root=b/"allowed";root.mkdir()
+            f=root/"list.tag.json";f.write_bytes(json.dumps(doc()).encode())
+            env=dict(os.environ,CM_HOME=str(b/"state"),CM_TRANSPORT="oneshot",PYTHONUTF8="1")
+            call=cli_runner(Path(__file__).resolve().parents[1],env)
+            call("init","--root",str(root),"--diagnostic-read")
+            call("g","space","mount","--id","tags","--source",str(f))
+            call("f","function","bind","--format",FMT,"--function","utf8@1.0.0","--coordinate-version","unicode-codepoint/1")
+            port=MountPort(call,fixture=True)
+            first=port.read("tags","",FMT,"tag")
+            self.assertEqual(first["document"],doc())
+            identity={k:first[k] for k in ("storage","resource","format","binding","version","sha256")}
+            self.assertTrue(port.read("tags","",FMT,"tag",cached=(identity,first["raw"]))["cache_hit"])
+
+    def test_signed_managed_replace(self):
+        import secrets,sqlite3
+        from contextlib import closing
+        from unittest.mock import patch
+        from common import call
+        import security_client as auth
+        from linker.abc_snapshot_pipeline import SnapshotStore
+        with tempfile.TemporaryDirectory() as t,patch.dict(os.environ,{"CM_HOME":t,"CM_TRANSPORT":"oneshot","CM_GF_CONTROL":"oneshot"}):
+            call("MainCore","init",{"roots":[],"hosts":[]})
+            auth.enroll()
+            # Explicit isolated owner provisioning, identical to ABC Beta regression.
+            with closing(sqlite3.connect(Path(t)/"maincore.db")) as c,c:
+                pol=json.loads(c.execute("SELECT val FROM policy WHERE key='active'").fetchone()[0])
+                pol.update(abc_beta_enabled=True,max_rwxd="1101")
+                c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(pol),))
+            auth.open_session("1101");sess=auth.session();sid=sess["session_id"];actor=auth.identity(auth.key())[0]
+            root=Path(t)/"abc-beta";root.mkdir();key=secrets.token_bytes(32);(root/"authority.key").write_bytes(key)
+            g=SnapshotStore(root,key);g.fixture_session("S","F",actor,sid,"1101",True)
+            data=json.dumps(doc()).encode()
+            raw=dict(contract_version="abc-command/2",operation_id="seed",operation="CREATE",target=dict(kind="filename",storage="S",name="F",scope="whole"),location_code="00",coordinate_version="byte-gap/fixture",binding_token="binary/fixture",data_ref=dict(id="d",bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),encoding="binary"))
+            m=run(g,actor,sid,raw,g.fixture_request(actor,sid,raw,100),data,g.fixture_source(actor,sid,raw,data,"generated",100))["manifest"]
+            port=ManagedListPort(lambda req:call("MainCore","abc.execute",req,session=sess),fixture=True)
+            self.assertEqual(port.read(m,"tag","r0"),doc())
+            out=port.replace(m,"tag",doc(w=9),lookup,read_id="r1",write_id="w1")
+            self.assertEqual(out["status"],"COMMITTED")
+            self.assertEqual(g.inspect("S","F")["V"],out["manifest"]["V"])
+            # Signed beta imports external provenance. No automatic creator grant.
+            with self.assertRaises(Fault) as denied:
+                port.read(out["manifest"],"tag","r2")
+            self.assertEqual(denied.exception.code,"ACCESS_DENIED")
+            with self.assertRaises(Fault):port.replace(m,"tag",doc(w=3),lookup,read_id="r3",write_id="w3")
+            # Isolated test owner explicitly takes over the NEW origin, not a DE/Agent action.
+            from linker.abc_apm_fixture import fixture_takeover
+            origin=out["manifest"]["next_origin"]-1
+            fixture_takeover(g,"S","F",origin,0,out["bytes"],"1000_auto")
+            current=g.inspect("S","F")
+            self.assertEqual(port.read(current,"tag","r4"),doc(w=9))
+            auth.revoke()
+            with self.assertRaises(Fault) as revoked:port.read(current,"tag","r5")
+            self.assertEqual(revoked.exception.code,"SESSION_REVOKED")

@@ -1,0 +1,13 @@
+import subprocess,sys,json
+from common import ROOT,read_req,emit,reply,require,Fault
+ROUTES={'G':'plugins.G','MainCore':'maincore','F':'plugins.F'}
+def route(r):
+    module=ROUTES.get(r.get('target')); require(module,'TARGET_NOT_FOUND','Unknown plugin')
+    try:
+        p=subprocess.run([sys.executable,'-m',module],input=json.dumps(r),text=True,encoding='utf-8',capture_output=True,cwd=ROOT,timeout=100); result=json.loads(p.stdout)
+    except (ValueError,OSError,subprocess.TimeoutExpired): raise Fault('PLUGIN_UNAVAILABLE','Plugin process unavailable')
+    require(result.get('request_id')==r.get('request_id'),'PROTOCOL_ERROR','Plugin response mismatch'); return result
+if __name__=='__main__':
+    try:
+        r=read_req(); x=reply(r,lambda:route(r)); emit(x['result'] if x['status']=='success' else x)
+    except Exception: emit({'status':'error','code':'PROTOCOL_ERROR','message':'Invalid Linker input'})

@@ -1,0 +1,16 @@
+# ABC-04A — FG managed storage / WAL checkpoint
+2026-12-13 | focused fixture prototype, not integrated, not released
+Base: FG Stage 08, ABC-03; source mode remains read-only in live F/G.
+## Implemented
+- F managed_layout.py and managed_task.py: pure immutable extent descriptor, relative prefix list digest, origin index digest, manifest digest, overlap/size checks. This is not a persisted weighted B+tree or complete relative Unicode index.
+- G managed_store.py and managed_task.py: independent fixture SQLite DB, WAL and synchronous FULL; SHA256 verified immutable blobs, bounded reads by committed manifest, version history, head and durable operation receipts. Atomic transaction for version+head+receipt, V/I/P CAS and command digest replay/conflict. Content only; policy root and binding fixed, no policy mutation, no signed permit, no authenticated origin identity.
+- Shared linker/managed_wire.py defines fixture wire schema. linker/managed_fixture.py is a separate-process offline metadata test harness, not a live route. tests/test_abc_stage4.py (12 cases) and tests/test_abc_stage4_linker.py (one new case, not run). MainCore, live Linker, F/G Plugin.json, CLI and old source adapters unchanged; no real data state touched.
+## Test evidence
+PS task f3524917-0304-4787-9831-7a653f12aedc: ABC-01..04A 42/42 PASS, 5.735 s unittest, exit 0, queue 39 ms, shell duration 11032 ms. Original output DDM/ABC-04-focused-tests.txt (SHA256 reported by file API d6a05c985165270417d59a749dcd7c3b3621f1d85181cf6208824e58cf7f07a1). Tests include old revision reads, conflicting duplicate operation, missing blob/tamper, delete/revival rejection, policy CAS, two competing writers, actual subprocess os._exit(77) before and after commit, stored blob corruption.
+After adding offline Linker harness, PS execution returned powershell_unavailable; engineReady=false. New harness test and cumulative 43-test rerun not executed; planned manifest update not executed. No full FG legacy regression.
+## Deliberate limits
+Fixture quotas: 4 MiB single blob/read, 64 MiB total blob data, 4096 extents per manifest / records per table; these are not whole DB disk limits or final TB design. Layout is flat and commit validates referenced blobs; not logarithmic, not streaming, no C++ write adapter, no physical TB throughput. Origin IDs and manifest generation fixture assumptions, no real B approval, revocation/permit replay protection, Unicode/gap mapping, durable origin tree, GC, sealed staging ownership, recovery scan, resource isolation or autonomous DFCS. Crash tests cover process exit and SQLite WAL behavior, not power-loss or disk-full guarantee. TrLog only fixture diagnostic. Test-only direct imports are not production cross-plugin calls. Offline harness tests separate processes only, not live authorized Linker. No UI.
+## Rollback
+Only additive source/test files; old manifests not modified. Preserve existing data and FG baseline. Remove only stage-specific additions if rollback needed after reviewing user changes.
+## Next
+Run all ABC tests incl offline Linker fixture; then implement persistent weighted extent/origin tree and authenticated G staging/publish, binary data plane, relative index and bounded GC; complete ABC-04 before integration/production.

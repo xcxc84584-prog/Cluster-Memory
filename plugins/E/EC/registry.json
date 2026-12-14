@@ -1,0 +1,15 @@
+{
+    "status":  "staged",
+    "plugin":  "E",
+    "events":  [
+                   {
+                       "CLI":  false,
+                       "tasks":  [
+                                     "E_T001"
+                                 ],
+                       "API":  false,
+                       "id":  "E-SCHEMA-01",
+                       "MCP":  false
+                   }
+               ]
+}

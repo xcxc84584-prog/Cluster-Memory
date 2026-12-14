@@ -1,0 +1,83 @@
+"""MainCore authority: environment calibration and request-bound sessions."""
+import json,time,secrets,hashlib,re
+from common import require,Fault
+from security_wire import canonical,valid_mac,mask,unsigned
+from . import f_delegation as fd
+def schema(c):
+    c.executescript("""
+CREATE TABLE IF NOT EXISTS environments(eid TEXT PRIMARY KEY,pub TEXT NOT NULL,tecc TEXT NOT NULL,principal TEXT NOT NULL,revoked INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS challenges(nonce TEXT PRIMARY KEY,eid TEXT NOT NULL,rwxd TEXT NOT NULL,expires REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY,eid TEXT NOT NULL,secret TEXT NOT NULL,rwxd TEXT NOT NULL,expires REAL NOT NULL,policy_version INTEGER NOT NULL,revoked INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS accepted_requests(sid TEXT NOT NULL,rid TEXT NOT NULL,trace TEXT NOT NULL,operation TEXT NOT NULL,expires REAL NOT NULL,PRIMARY KEY(sid,rid));
+""")
+def hexstr(v,n):
+    require(isinstance(v,str) and re.fullmatch('[0-9a-f]{'+str(n)+'}',v),'INVALID_AUTH','Invalid authentication value'); return v
+def environment(c,eid,pol):
+    row=c.execute('SELECT pub,tecc,revoked,principal FROM environments WHERE eid=?',(eid,)).fetchone()
+    require(row and row[3]==pol['principal'],'AUTH_REQUIRED','Environment not enrolled')
+    require(not row[2],'ENVIRONMENT_REVOKED','Environment revoked'); return row
+def session(c,sid,pol):
+    row=c.execute('SELECT eid,secret,rwxd,expires,policy_version,revoked FROM sessions WHERE sid=?',(sid,)).fetchone()
+    require(row,'AUTH_REQUIRED','Unknown session'); require(not row[5],'SESSION_REVOKED','Session revoked')
+    require(row[3]>time.time(),'SESSION_EXPIRED','Session expired'); require(row[4]==pol['policy_version'],'POLICY_CHANGED','Policy version changed')
+    env=environment(c,row[0],pol); return row,env
+def handle(c,op,p,pol):
+    schema(c); c.execute('BEGIN IMMEDIATE'); now=time.time(); fd.schema(c)
+    c.execute('DELETE FROM challenges WHERE expires<=?',(now,)); c.execute('DELETE FROM accepted_requests WHERE expires<=?',(now,))
+    if op=='auth.enroll':
+        eid=hexstr(p.get('environment_id'),64); pub=hexstr(p.get('public_key'),64)
+        require(hashlib.sha256(bytes.fromhex(pub)).hexdigest()==eid,'INVALID_AUTH','Public key fingerprint mismatch')
+        existing=c.execute('SELECT eid FROM environments WHERE principal=?',(pol['principal'],)).fetchall()
+        require(not existing or any(x[0]==eid for x in existing),'ENROLLMENT_DENIED','Only one environment per local state; administrator reset required')
+        c.execute('INSERT OR IGNORE INTO environments(eid,pub,tecc,principal) VALUES(?,?,?,?)',(eid,pub,secrets.token_hex(16),pol['principal']))
+        e=environment(c,eid,pol); return {'environment_id':eid,'tecc':e[1],'algorithm':'Ed25519'}
+    if op=='auth.challenge':
+        eid=hexstr(p.get('environment_id'),64); environment(c,eid,pol); rwxd=p.get('rwxd')
+        require(mask(rwxd)&~mask(pol.get('max_rwxd','1110'))==0,'ACCESS_DENIED','Requested permissions exceed policy')
+        require(c.execute('SELECT COUNT(*) FROM challenges').fetchone()[0]<128,'RESOURCE_LIMIT','Too many pending challenges')
+        nonce=secrets.token_hex(32); c.execute('INSERT INTO challenges VALUES(?,?,?,?)',(nonce,eid,rwxd,now+pol.get('challenge_ttl',60))); return {'challenge':nonce}
+    if op=='auth.open':
+        eid=hexstr(p.get('environment_id'),64); nonce=hexstr(p.get('challenge'),64); rwxd=p.get('rwxd'); sig=hexstr(p.get('signature'),128)
+        e=environment(c,eid,pol); row=c.execute('SELECT eid,rwxd,expires FROM challenges WHERE nonce=?',(nonce,)).fetchone()
+        require(row and row[0]==eid and row[1]==rwxd and row[2]>now,'INVALID_CHALLENGE','Challenge invalid or consumed')
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+            Ed25519PublicKey.from_public_bytes(bytes.fromhex(e[0])).verify(bytes.fromhex(sig),canonical({'environment_id':eid,'challenge':nonce,'rwxd':rwxd}))
+        except ImportError: raise Fault('CRYPTO_REQUIRED','cryptography required')
+        except Exception: raise Fault('INVALID_SIGNATURE','Environment proof failed')
+        c.execute('DELETE FROM challenges WHERE nonce=?',(nonce,))
+        sid=secrets.token_hex(16); secret=secrets.token_hex(32); expires=now+pol.get('session_ttl',3600)
+        c.execute('INSERT INTO sessions(sid,eid,secret,rwxd,expires,policy_version) VALUES(?,?,?,?,?,?)',(sid,eid,secret,rwxd,expires,pol['policy_version']))
+        return {'session_id':sid,'secret':secret,'rwxd':rwxd,'tecc':e[1],'expires':expires,'policy_version':pol['policy_version']}
+    if op=='auth.validate':
+        r=p.get('request'); require(isinstance(r,dict) and r.get('target') in ('G','F') and r.get('protocol')=='linker/1' and isinstance(r.get('payload'),dict),'INVALID_AUTH','Invalid protected request')
+        a=r.get('auth'); require(isinstance(a,dict),'AUTH_REQUIRED','Protected request needs a session')
+        sid=hexstr(a.get('session_id'),32); row,e=session(c,sid,pol)
+        require(valid_mac(row[1],{'session_id':sid,'request':unsigned(r)},a.get('tag')),'INVALID_MAC','Request authentication failed')
+        rid=hexstr(r.get('request_id'),32); trace=hexstr(r.get('trace_id'),32); operation=r.get('operation'); require(isinstance(operation,str) and len(operation)<100,'INVALID_AUTH','Invalid operation')
+        require(not c.execute('SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?',(sid,rid)).fetchone(),'REPLAY_DENIED','Request already accepted')
+        expiry=min(row[3],now+(pol.get('stream_request_ttl',1800) if operation=='native.stream' else pol.get('request_ttl',120)))
+        granted=row[2]
+        if r['target']=='F':
+            fd.parent_admit(c,r,sid,row,expiry); granted=format(fd.need_for(operation),'04b')
+        elif operation in (fd.G_OP,fd.STREAM_OP) or 'delegation' in r:
+            expiry=min(expiry,fd.child_admit(c,r,sid)); granted='1000'
+        c.execute('INSERT INTO accepted_requests VALUES(?,?,?,?,?)',(sid,rid,trace,operation,row[3]))
+        return {'session_id':sid,'tecc':e[1],'rwxd':granted,'expires':expiry,'policy_version':row[4]}
+    sid=hexstr(p.get('session_id'),32)
+    if op=='auth.revoke':
+        row=c.execute('SELECT eid FROM sessions WHERE sid=?',(sid,)).fetchone(); require(row,'AUTH_REQUIRED','Unknown session')
+        if p.get('environment') is True:
+            c.execute('UPDATE environments SET revoked=1 WHERE eid=?',(row[0],)); c.execute('UPDATE sessions SET revoked=1 WHERE eid=?',(row[0],))
+        else: c.execute('UPDATE sessions SET revoked=1 WHERE sid=?',(sid,))
+        return {'revoked':True,'environment':p.get('environment') is True}
+    row,e=session(c,sid,pol)
+    if op=='auth.delegate': return fd.issue(c,p,sid,row)
+    if op=='auth.status': return {'session_id':sid,'rwxd':row[2],'tecc':e[1],'expires':row[3],'policy_version':row[4]}
+    if op=='auth.check':
+        rid=hexstr(p.get('request_id'),32); trace=hexstr(p.get('trace_id'),32)
+        record=c.execute('SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?',(sid,rid)).fetchone()
+        require(record and record[0]==trace and record[1]==p.get('operation'),'ACCESS_DENIED','Request scope mismatch')
+        needed=mask(p.get('rwxd')); require(needed&mask(row[2])==needed,'ACCESS_DENIED','Delegated permission insufficient'); fd.check_scope(c,sid,rid,trace,needed)
+        return {'rwxd':format(needed,'04b'),'tecc':e[1],'policy_version':row[4]}
+    raise Fault('UNSUPPORTED_OPERATION','Unknown authentication operation')

@@ -1,0 +1,72 @@
+{
+  "protocol": "linker/1",
+  "transport": "local-process-stdio",
+  "request_required": [
+    "protocol",
+    "request_id",
+    "trace_id",
+    "target",
+    "operation",
+    "payload"
+  ],
+  "response_required": [
+    "protocol",
+    "request_id",
+    "trace_id",
+    "status",
+    "code"
+  ],
+  "operations": [
+    "format.declare",
+    "format.list",
+    "format.inspect",
+    "space.mount",
+    "space.probe",
+    "space.list",
+    "space.inspect",
+    "space.unmount",
+    "space.test",
+    "native.list",
+    "native.read",
+    "dfcs.poll",
+    "dfcs.ack",
+    "dfcs.stats",
+    "native.stream"
+  ],
+  "stream": {
+    "transport": "binary-stdio-linker",
+    "max_chunk_bytes": 4194304,
+    "frames": [
+      "H",
+      "D",
+      "T",
+      "E"
+    ],
+    "source": "local",
+    "delivery": "DD",
+    "output": "new-file-only",
+    "data_planes": [
+      "pipe",
+      "handle"
+    ],
+    "handle": "Linker forwards inherited temporary-file stdout handle; framed metadata on stderr",
+    "engines": {
+      "python": [
+        "pipe",
+        "handle"
+      ],
+      "cpp20": [
+        "handle"
+      ],
+      "cpp20-pipeline": [
+        "handle"
+      ]
+    },
+    "native_abi": 1,
+    "pipeline": {
+      "buffers_default": 3,
+      "buffers_max": 4,
+      "profile": "nanoseconds; overlapping stages"
+    }
+  }
+}

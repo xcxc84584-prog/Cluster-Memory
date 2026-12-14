@@ -1,0 +1,4 @@
+FORMAT_SCHEMA=1
+PLUGIN_ID='G'
+CONTRACT='linker/1'
+VERSION='0.1.6-alpha-win1'

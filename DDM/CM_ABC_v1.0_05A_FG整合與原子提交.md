@@ -1,0 +1,14 @@
+# Cluster Memory ABC 實作規格 v1.0 / 05A FG 事務與 Linker
+規範草案｜基線 FG Stage 8；現有原生 Pipe、持久化控制面、F schema1/2、1 TiB 幾何與 1 GiB range 均須相容。既有 G read-only 不代表已支援 mutation。
+
+## 1. FG 新增契約
+F：resource.resolve / coordinate.boundary / extent.snapshot / extent.stage / index.stage / manifest.inspect / manifest.commit；G：resource.describe / range.stream / blob.stage / blob.seal / blob.abort / blob.read。全部經 Linker 且僅接受 MainCore/B 委派 scope。F 管邏輯 layout、不可變版本 root、origin 反向索引、B 狀態及 C 映射的存儲契約；G 管實體資料、append-only blobs、持久化及傳輸。FG 不決定 CRUD 或 permission semantics。來源分 managed（可變邏輯文件）與 external read-only（可查，不可改）；未具可驗證的 immutable base snapshot 的外部資料不得作精確歷史承諾。第一階段僅本地 managed adapter 可寫，遠端、Git、SQLite、HTTPS 等仍 read-only，新增寫 adapter 需專項協議。不可用任意外部文件原地覆寫方式冒充 COW。
+每個版本 manifest=(S,F,V,I,P,root,index_root,origin_root,policy_root,blob_refs,operation_id,parentV,digest)。邏輯版本與 physical compaction generation 分離。所有 blob 先 seal（長度/hash/encoding/flush），索引和 mapping 先 stage，未發布引用不可被外部 READ。FG 透過單一權威 manifest pointer/CAS 發布，B 版本狀態及權限根同次可見；不可假設多 DB 自動原子。新增資料不覆蓋舊 blob；WAL/事務記錄及 crash-recovery 清單由 FG 保存。G 垃圾回收只清理無 manifest/lease/pinned anchor 引用且經保留策略允許的 blob，不能令有效白名單歷史失真。實體容量超額須預留寫入/compaction/日誌空間，不得先發布再報 quota。
+## 2. 事件鏈及提交
+A normalize→B identity/metadata permit→C locate.plan→B exact footprint authorize→C apply→F/G stage→B prepare_commit→FG commit CAS→B/A result。每步 Linker request/trace/operation 相關；先授權 metadata 再定位，C 不輸出預檢文本。簽定 plan_digest、payload_digest、S/F、V/I/P、range/gap 及 expiry；C 無法自行更改 permit。B 管理狀態但 FG 是已提交事實權威。FG commit 必須在同一序列化事務內驗證當前 manifest V/I/P 與一次性 commit permit、nonce，且與 revoke/policy 更新採同一資源 CAS/鎖順序；禁止 check-then-publish 的競爭窗口。B 權限撤銷若先於線性化點，提交失敗；若提交先成功，撤銷不追溯修改。跨資料庫實作需有明確 WAL recovery 和唯一線性化點，不能部分可見。
+READ snapshot pin 版本，一致讀取；P 改變需在輸出及 checkpoint 檢查。寫作業同資源序列化提交，可平行規劃，CAS conflict 不自動 rebase；不同資源有界並行，鎖按 canonical S/F 排序。多文件原子事務未納入 v1。
+operation_id+command_digest durable 冪等：同 ID 同 digest 回已有狀態，異 digest 拒絕；若 timeout unknown 查 status，禁止自動重放。staging 可恢復僅已驗證分段，最終完整提交才增 I；取消/逾期 abort 未發布工作，已提交結果不回滾。故障恢復先驗證 manifest/WAL/blob checksum；commit 後回應遺失回 COMMITTED；commit 前 crash 保持舊 root。不得重用舊 permit。
+## 3. Linker 效能與隔離
+控制面採既有 linker/1、MainCore HMAC/委派；新增 A/B/C persistent workers、獨立 control executors、bounded queue、deadline、cancel/status、拒絕重放與 BUSY，避免 B→C→B 同步循環。資料面重用 Stage8 raw binary pipe、借用 buffer、native pool；共享記憶體只是後續可選 transport，須有等價的能力綁定、ring seq/generation、read-only borrow、完整性及崩潰回收。控制/資料通道分離，A/B 不拷貝 bulk payload；C 只借用緩衝或傳遞經核准的 range plan。控制 frame ≤2 MiB；H/T/E ≤64 KiB；chunk≤4 MiB；每 channel ring≤16 MiB；最多8 channel aggregate≤128 MiB。G 讀寫/雜湊、F 局部 index、C 計算及 FG 提交有界重疊。Native C++20 64-bit；避免整檔讀入、每字 ID、每次完整索引重建、逐字跨 Linker、O(N) 後綴位移。批次 window coalescing 只能在已授權區間內，禁止為了預讀越權。
+
+續見 05B：TB 級效能、資源與驗收。

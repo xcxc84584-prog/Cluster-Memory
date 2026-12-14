@@ -1,0 +1,15 @@
+{
+    "status":  "staged",
+    "plugin":  "RDS",
+    "events":  [
+                   {
+                       "CLI":  false,
+                       "tasks":  [
+                                     "RDS_T001"
+                                 ],
+                       "API":  false,
+                       "id":  "RDS-SCHEMA-01",
+                       "MCP":  false
+                   }
+               ]
+}

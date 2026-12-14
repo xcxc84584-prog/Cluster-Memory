@@ -1,0 +1,78 @@
+{
+  "id": "B",
+  "version": "1.0.0-dev-abc02",
+  "protocol": "linker/1",
+  "command_contract": "abc-command/2",
+  "status": "focused-tested-not-integrated",
+  "enabled": false,
+  "entry": null,
+  "tasks": [
+    {
+      "id": "B_T001",
+      "file": "tasks/B_T001.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "version.inspect"
+    },
+    {
+      "id": "B_T002",
+      "file": "tasks/B_T002.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "version.propose"
+    },
+    {
+      "id": "B_T003",
+      "file": "tasks/B_T003.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "permission.evaluate"
+    },
+    {
+      "id": "B_T004",
+      "file": "tasks/B_T004.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "ui.reserved"
+    }
+  ],
+  "subcore": "SubCore/contract.json",
+  "operations": [
+    {
+      "name": "version.inspect",
+      "exposure": "disabled",
+      "authorization": "fail-closed"
+    },
+    {
+      "name": "version.propose",
+      "exposure": "disabled",
+      "authorization": "pure-contract-only"
+    },
+    {
+      "name": "permission.evaluate",
+      "exposure": "disabled",
+      "authorization": "pure-contract-only"
+    },
+    {
+      "name": "ui.reserved",
+      "exposure": "disabled",
+      "authorization": "pure-contract-only"
+    }
+  ]
+}

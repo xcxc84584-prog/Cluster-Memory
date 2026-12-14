@@ -1,0 +1,48 @@
+{
+  "id": "C",
+  "version": "1.0.0-dev-abc03",
+  "protocol": "linker/1",
+  "command_contract": "abc-command/2",
+  "status": "focused-tested-not-integrated",
+  "enabled": false,
+  "entry": null,
+  "tasks": [
+    {
+      "id": "C_T001",
+      "file": "tasks/C_T001.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "locate.plan"
+    },
+    {
+      "id": "C_T002",
+      "file": "tasks/C_T002.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "fixture.plan"
+    }
+  ],
+  "subcore": "SubCore/contract.json",
+  "operations": [
+    {
+      "name": "locate.plan",
+      "exposure": "disabled",
+      "authorization": "fail-closed"
+    },
+    {
+      "name": "fixture.plan",
+      "exposure": "disabled",
+      "authorization": "fixture-only"
+    }
+  ],
+  "native_abi": 1,
+  "native_sha256": "e29d6c2c47c3b4fe071393324dde8407c169159f1ebc5569390a9bbad50d56d5"
+}

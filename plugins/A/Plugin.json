@@ -1,0 +1,30 @@
+{
+  "id": "A",
+  "version": "1.0.0-dev-abc01",
+  "protocol": "linker/1",
+  "command_contract": "abc-command/2",
+  "status": "staged-unverified",
+  "enabled": false,
+  "entry": null,
+  "tasks": [
+    {
+      "id": "A_T001",
+      "file": "tasks/A_T001.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "command.normalize"
+    }
+  ],
+  "subcore": "SubCore/contract.json",
+  "operations": [
+    {
+      "name": "command.normalize",
+      "exposure": "disabled",
+      "authorization": "structural-only"
+    }
+  ]
+}

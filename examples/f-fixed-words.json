@@ -1,0 +1,8 @@
+{
+  "id": "fixed-words@1.0.0",
+  "kind": "fixed",
+  "coordinate_version": "fixed-word/1",
+  "row_bytes": 128,
+  "word_bytes": 2,
+  "reverse": true
+}

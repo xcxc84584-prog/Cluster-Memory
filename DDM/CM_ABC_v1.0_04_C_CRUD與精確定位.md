@@ -1,0 +1,25 @@
+# Cluster Memory ABC 實作規格 v1.0 / 04 C 定位器
+C1 Create/Insert、C2 Delete、C3 Read/Locate、C4 Update、C5 Offset & Survival、C6 Range & Reconstruction。C 為純 CRUD 算法黑箱：不自主決定授權、不持有私有持久化 DB、不開來源路徑；FG 經 Linker 提供存儲視圖、座標轉換、區段結構與資料流。C++20 原生計算核心；外部接口與 ABI 分離。
+
+## 1. 統一原子修改
+對 byte 序列 T，M(p,d,I)=T[0:p]⊕I⊕T[p+d:N]，Δ=|I|-d。
+CREATE 只用於新資源；INSERT d=0；DELETE I=empty；UPDATE d>0 且新資料明示；READ 不改狀態。所有運算 checked u64，0≤p≤N，0≤d≤N-p，新 N≤1 TiB；Unicode scalar/CRLF 邊界必須合法，UTF8/16 嚴格解碼，不隱式 normalize。A/B scope 不取代 C 算法結構驗證。C.plan 無副作用，取得 F 的 metadata/boundary/extent view，產生 exact read/write/delete/gap footprint、old root、new size、delta、plan_digest；B 授權後 C.apply 根據同一 plan 計算 mutation descriptor 交 FG 暫存，任何不一致拒絕。
+對舊 Byte x：x<p 映到 x；p≤x<p+d → NULL；x≥p+d → x+Δ。區間端點獨立表示 gap，不能以 byte NULL 規則處理 EOF。多區間同一舊版本基準，排序無重疊；可用從後往前或一次 sweep 計算，插入同 gap 多項需明確順序，不接受歧義。所有操作先整批規劃、驗證再提交。
+## 2. 存續映射
+C 輸出 immutable edit event=(opid,oldV,newV,p,d,a,oldRoot,newRoot,origin splits,delta,content digest)。真正來源身份不是內容 hash，而是 (resource F, origin_id, original byte offset)。初始文件一個 origin，新增每次新 origin，替換等同刪原+插新，即使內容/長度相同也不恢復原身份；明確的原位移動操作未納入 v1。刪除後重新插入同文字不得復活舊身份；歷史回滾亦用明確 lineage 規則，預設不復活已失效身份/權限。
+F 管理持久化 weighted extent B+Tree 或等價結構：leaf=(origin_id,origin_offset,length,blob_ref,blob_offset,local_index_ref)，internal=累計 byte/scalar/line summary、prefix state、孩子 reference；C 計算 split/splice/merge/mapping descriptor，F 驗證及落盤。FG 管理反向 origin index 與版本 root；不為每 byte 建立 ID，不搬移整個後綴。反向索引必須可透過 stable leaf identity 及 tree rank 找現位，不可維護每個後綴絕對 offset；若使用反向樹索引，需明確版本一致性。相鄰同 origin 且連續映射可合併；compaction 改 physical layout 不改 origin identity。刪除以 tombstone/區段存續結果保留證據，不能以歷史缺失當全刪。保存可追蹤基線 root 或可驗證的 compaction summary；未保留版本回 HISTORY_EXPIRED/MAPPING_UNAVAILABLE。不可靜默丟棄有效授權 anchor 需要的映射。
+
+## 3. 定位模式
+Filename→FG canonical resolve→resource id、current revision、start boundary、size、whole-range；同名拒絕，空文件 start=EOF。五元 (S,F,L,W,V) 交 F 完成精確 scalar/boundary↔byte。
+DIRECT：以給定 L/W 在明示的當前版本定位，不套用舊偏移，越界 OUT_OF_BOUNDS，禁默默截斷。
+PRECISE：在 anchorV root 解析原始區間成 origins，求與當前存續 origin extents 交集，以當前 tree rank 轉為 byte intervals，再由 F 轉回座標。完整證據且原始非空區間全部消失 → status=NULL/code=RANGE_DELETED/text=null；部分存續 → PARTIAL（OK 附狀態）；未知歷史 → MAPPING_UNAVAILABLE；空 range 可返回 OK 空文本，不等於 NULL。歷史 V 與 current V/I 分別固定；F binding 不匹配拒絕。點 anchor 被刪回 NULL；gap anchor 另有 left/right affinity，兩側均消失且無可信邊界映射 → MAPPING_UNAVAILABLE 或確證 deleted（不可猜測）。
+ENVELOPE：取第一至最後存續片段外包區間，包含中間新文本；預設 READ。SURVIVORS：僅依當前順序返回存續片段；原始分離區間可保持獨立、禁止跨不相關區間合併。精確修改須明確選範圍策略、計算確切 footprint，B 逐片授權；替換多非連續片段必須有逐片 data_ref 或明確拒絕歧義。B 白名單只能使用 SURVIVORS，不把新內容納入。
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 205" width="100%"><rect width="600" height="205" fill="#f8fafc" rx="8"/><g font-family="sans-serif" fill="#172554" font-size="13"><text x="15" y="20">V0 : original selected [CDEF]</text><text x="15" y="83">V1 : insert XY, delete DE</text><text x="15" y="156">Survivors: C, F / Envelope: CXYF</text><text x="15" y="181">If C and F both deleted: NULL (proved)</text></g><g fill="#e2e8f0" stroke="#64748b"><rect x="15" y="30" width="95" height="30"/><rect x="395" y="30" width="190" height="30"/><rect x="15" y="93" width="95" height="30"/><rect x="395" y="93" width="190" height="30"/></g><g fill="#ddd6fe" stroke="#7c3aed"><rect x="110" y="30" width="285" height="30"/><rect x="110" y="93" width="70" height="30"/><rect x="325" y="93" width="70" height="30"/></g><rect x="180" y="93" width="145" height="30" fill="#dcfce7" stroke="#16a34a"/><g font-family="sans-serif" text-anchor="middle" fill="#172554"><text x="62" y="50">AB</text><text x="252" y="50">CDEF</text><text x="490" y="50">GHIJ</text><text x="62" y="113">AB</text><text x="145" y="113">C</text><text x="252" y="113">XY</text><text x="360" y="113">F</text><text x="490" y="113">GHIJ</text></g></svg>
+
+## 4. 文本還原及索引
+C6 輸出 ordered range plan，FG 分段讀取，C 組合資料流，不必 materialize 全部。原始 bytes 完整保留；需要文本時按 F binding 嚴格串流解碼，跨 chunk carry≤3 Byte，CRLF 狀態保留。每 segment 核對 revision、binding、range、byte count、SHA256；全量原子結果需暫存於 G 並 seal 後發布，不向外暴露 provisional text；超大流可明示 verified-segment protocol，每片已驗證但整 job 未完成，終止有完整 manifest，不冒充全量成功。C 不自行寫 export 檔案。查詢 output scope 經 B 校驗；元資料預檢不得輸出文字。
+F 新增相對 checkpoint/index summary：每 extent 本地座標、byte/line/scalar prefix、頭尾 CR/LF 狀態、尾列；依序合併，CR+LF 邊界少計一行；在合法 scalar 切點上重用未改區段。現有 F Schema2 絕對網格索引仍支援不可變來源，不能直接修改舊 blob 充作新 revision。局部改動只重建變更區段及必要鄰接邊界，F 計算全局 prefix；未完成索引返回 INDEX_NOT_READY，不全掃 TB 當作熱定位。
+## 5. 複雜度與測試
+令 n=extent 數、k=實際受影響/輸出片段數、b=輸出或新增 bytes。定位目標 O(log n)，單 splice O(log n+k)（若反向索引逐片更新則如實記 O(k log n)），批次按排序 sweep；還原 O(log n+k+b)，多片段定位最壞依碎片數，不能保證任意 k 的固定延遲。offset map 不逐次 replay 全部歷史；以 checkpoint/持久化根查詢。碎片/版本/輸出區間超預算回 RESOURCE_LIMIT 或分頁 token（綁 V/I/P），不降級精度。
+測試：ASCII oracle、UTF8/16 LE/BE、CRLF/EOF/空檔、1 TiB 幾何、首插/尾插/全刪/部分刪/等長替換/碎片、多次與跨版本修改、同名/重建、rollback/GC、direct/precise、NULL 與 mapping unavailable、batch overlap、隨機序列與簡單參考字串逐 byte/origin 對照；注入各階段錯誤，確認沒有未授權或半提交結果。

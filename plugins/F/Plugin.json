@@ -1,0 +1,115 @@
+{
+  "id": "F",
+  "version": "0.2.0-dev-stage8",
+  "status": "development-stage8-focused-verified",
+  "components": [
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5"
+  ],
+  "protocol": "linker/1",
+  "coordinate_protocol": "f-coordinate/1",
+  "native_abi": 1,
+  "source_mode": "read-only",
+  "linker_enabled": true,
+  "transports": [
+    "oneshot"
+  ],
+  "operations": [
+    "calculate",
+    "reverse",
+    "function.list",
+    "function.inspect",
+    "function.validate",
+    "function.declare",
+    "function.bind",
+    "function.unbind",
+    "function.remove",
+    "binding.list",
+    "batch",
+    "range.verify",
+    "index.build",
+    "index.status",
+    "index.locate"
+  ],
+  "delegated_target": "G/resource.snapshot",
+  "persistent_registry": true,
+  "registry_limits": {
+    "functions_including_retired": 256,
+    "bindings": 512
+  },
+  "index_abi": 1,
+  "batch_limits": {
+    "items": 10000,
+    "workers": 2,
+    "index_reserved_bytes": 33554432,
+    "integrated_text_bytes": 1048576
+  },
+  "index_scope": "request-local",
+  "range_protocol": {
+    "operation": "G/resource.stream",
+    "source_max_bytes": 1099511627776,
+    "segment_max_bytes": 1073741824,
+    "preferred_segment_min_bytes": 268435456,
+    "chunk_bytes": 4194304,
+    "target_min_bps": 250000000,
+    "target_max_bps": 1000000000,
+    "transport": "raw-handle",
+    "engine": "auto-native-pipe-or-python-readinto",
+    "verified_index_integration": true,
+    "native_threshold_bytes": 1048576,
+    "native_pipe_sha256": "d2463df4bf1f91be7b6f1b81c79dfce7043e4870ace8788e76c967f89314ef43"
+  },
+  "paged_index": {
+    "schema": 2,
+    "scan_abi": 1,
+    "segment_bytes": 268435456,
+    "checkpoint_bytes": 65536,
+    "record_bytes": 32,
+    "lookup_window_bytes": 65543,
+    "sqlite_cache_kib": 4096,
+    "sqlite_main_db_max_bytes": 2147483648,
+    "source_max_bytes": 1099511627776,
+    "verification": "stage6-e2e-pass-stage7-native-and-paged-regression-pass",
+    "portable_algorithm_oracle_checks": 1200,
+    "native_sha256": "24d04cf2c8c65d9963742ba87b947903fbaf5683c9ad6abc9b41007c48175d8a",
+    "legacy_schema": 1,
+    "parallel_scan_abi": 1,
+    "parallel_scan_sha256": "95b46723f3bc4ea2f6fe694849dc264bbd8606312b92e517fe00ec18568233ff",
+    "scan_workers_max": 8,
+    "scan_workers_default_max": 4,
+    "parallel_config": "CM_F_SCAN_WORKERS",
+    "checkpoint_strategy": "absolute-grid-scalar-aligned",
+    "lookup_boundary": "next-checkpoint-or-eof",
+    "legacy_resume": true,
+    "stage7_tests": {
+      "specialized_pass": 5,
+      "regression_pass": 5,
+      "full_system_regression": false
+    },
+    "pool_scan_abi": 1,
+    "pool_scan_sha256": "bb7f782f2f1eba1a2b5dfdaf735d9c61191513f3c227265b3bf98793455f9e8b",
+    "index_admission_slots": 8,
+    "configured_global_cache_kib": 32768,
+    "borrowed_receiver_headroom_bytes": 3,
+    "pool_lifetime": "single-build-segment",
+    "stage8_tests": {
+      "gf_core_pass": 4,
+      "control_pass": 1,
+      "parallel_regression_pass": 5,
+      "range_regression": 5,
+      "full_system_regression": false,
+      "total_pass": 15
+    }
+  },
+  "gf_control": {
+    "config": "CM_GF_CONTROL",
+    "default": "oneshot",
+    "optional": "pipe",
+    "target": "MainCore",
+    "requires_running_broker": true,
+    "automatic_replay": false
+  }
+}

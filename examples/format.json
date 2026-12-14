@@ -1,0 +1,10 @@
+{
+  "id": "agent-text",
+  "version": "1.0.0",
+  "schema_version": 1,
+  "adapter": "local",
+  "layout": "text",
+  "operations": [
+    "read"
+  ]
+}
