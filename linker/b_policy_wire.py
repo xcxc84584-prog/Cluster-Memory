@@ -3,7 +3,7 @@ import re
 from common import require
 from security_wire import canonical
 CONTRACT="b-owner-policy/1"
-TARGETS=("G","F","D","E","MainCore","*")
+TARGETS=("G","F","D","E","C","MainCore","*")
 MAX_RULES=256
 def hex_value(v,n):
     require(type(v) is str and re.fullmatch("[0-9a-f]{%d}"%n,v),"INVALID_REQUEST","Invalid hexadecimal field")
