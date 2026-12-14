@@ -76,6 +76,9 @@ jobs:
       - name: B owner route policy regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_b_owner_policy_release.py -v
+      - name: C scoped point locator regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_c_locator_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v

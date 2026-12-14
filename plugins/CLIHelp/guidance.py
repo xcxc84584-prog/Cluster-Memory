@@ -48,7 +48,7 @@ ERRORS={
 "DELIVERY_CORRUPT":("Stored delivery failed integrity validation","Preserve evidence; do not ACK or retry blindly"),
 "LINKER_UNAVAILABLE":("Local Linker request failed","cm help doctor; check runtime and prior outcome"),
 }
-EXAMPLES={"a normalize":["cm a normalize --file REQUEST.json"],"a prepare":["cm a prepare --operation READ --operation-id ID --target JSON"],"init":["cm init --root PATH --diagnostic-read --activity-certificates --maintenance"],
+EXAMPLES={"c calculate":["cm c calculate --id demo --format builtin-local@1.0.0 --coordinate-version unicode-codepoint/1 --address 0"],"c reverse":["cm c reverse --id demo --format builtin-local@1.0.0 --coordinate-version unicode-codepoint/1 --binding-token TOKEN --coordinate JSON"],"a normalize":["cm a normalize --file REQUEST.json"],"a prepare":["cm a prepare --operation READ --operation-id ID --target JSON"],"init":["cm init --root PATH --diagnostic-read --activity-certificates --maintenance"],
 "g space mount":["cm g space mount --id demo --source PATH"],
 "g native read":["cm g native read --id demo --length 128"],
 "g dfcs poll":["cm g dfcs poll --mode UD --limit 4"],
