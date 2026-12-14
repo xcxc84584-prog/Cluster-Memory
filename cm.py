@@ -32,6 +32,7 @@ class GuideParser(argparse.ArgumentParser):
 def build_parser():
     ap=GuideParser(prog='cm',allow_abbrev=False); sp=ap.add_subparsers(dest='group',required=True)
     i=sp.add_parser('init'); i.add_argument('--root',action='append',default=[]); i.add_argument('--host',action='append',default=[]); i.add_argument('--diagnostic-read',action='store_true'); i.add_argument('--activity-certificates',action='store_true',help='Owner initialization: activity-based certificates with bounded idle and absolute lifetime'); i.add_argument('--maintenance',action='store_true',help='Owner initialization: allow bounded internal expired-data maintenance')
+    i.add_argument('--owner-policy-public-key',help='Owner initialization: external Ed25519 public key only; no private key')
     i.add_argument('--external-lists',action='store_true',help='Owner initialization: scoped external List inspection')
     au=sp.add_parser('auth'); aa=au.add_subparsers(dest='action',required=True); aa.add_parser('enroll'); o=aa.add_parser('open'); o.add_argument('--rwxd',default='1110'); aa.add_parser('status'); rv=aa.add_parser('revoke'); rv.add_argument('--environment',action='store_true')
     rt=sp.add_parser('runtime'); rs=rt.add_subparsers(dest='action',required=True)
@@ -124,7 +125,7 @@ def main():
         a=vars(ap.parse_args(argv)); group=a.pop('group')
         if mode=='raw' and not (group=='g' and a.get('kind')=='native' and a.get('action')=='read' and a.get('delivery')=='DD'): raise Fault('INVALID_REQUEST','Raw output requires native read')
         if group=='init':
-            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists']}); auth.enroll(); result['session']=auth.open_session()
+            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists'],'owner_policy_public_key':a['owner_policy_public_key']}); auth.enroll(); result['session']=auth.open_session()
         elif group=='auth':
             action=a['action']; result=auth.enroll() if action=='enroll' else auth.open_session(a['rwxd']) if action=='open' else auth.status() if action=='status' else auth.revoke(a['environment'])
         elif group=='runtime':

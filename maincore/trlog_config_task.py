@@ -7,7 +7,7 @@ from security_wire import mask
 from .security import schema
 from . import session_activity_task as activity
 from .abc_admission import authenticate
-from . import trlog_store as store
+from . import trlog_store as store,b_policy
 
 def CP(p):
     require(set(p)=={"key","value"} and type(p["key"]) is str and p["key"] in store.BOUNDS,
@@ -24,6 +24,7 @@ def AE(c,r,pol):
     pol=dict(pol,**live)
     sid,rid,trace,row,env=authenticate(c,r,pol)
     require(mask(row[2]) & mask(pol["max_rwxd"]) & 4 == 4, "ACCESS_DENIED", "Configuration requires W")
+    b_policy.effective(pol,"MainCore","log.config.set",mask(row[2])&mask(pol["max_rwxd"]),4,r)
     require(not c.execute("SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone(),
             "REPLAY_DENIED", "Request already accepted")
     require(c.execute("SELECT count(*) FROM accepted_requests WHERE sid=?",(sid,)).fetchone()[0]<4096,

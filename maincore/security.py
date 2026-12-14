@@ -5,6 +5,7 @@ from security_wire import canonical,valid_mac,mask,unsigned
 from . import f_delegation as fd
 from . import session_activity_task as activity
 from . import de_delegation as de
+from . import b_policy
 def schema(c):
     for statement in """
 CREATE TABLE IF NOT EXISTS environments(eid TEXT PRIMARY KEY,pub TEXT NOT NULL,tecc TEXT NOT NULL,principal TEXT NOT NULL,revoked INTEGER DEFAULT 0);
@@ -46,6 +47,7 @@ def handle(c,op,p,pol):
     if op=='auth.open':
         eid=hexstr(p.get('environment_id'),64); nonce=hexstr(p.get('challenge'),64); rwxd=p.get('rwxd'); sig=hexstr(p.get('signature'),128)
         e=environment(c,eid,pol); row=c.execute('SELECT eid,rwxd,expires FROM challenges WHERE nonce=?',(nonce,)).fetchone()
+        require(mask(rwxd)&~mask(pol['max_rwxd'])==0,'ACCESS_DENIED','Requested permissions exceed current policy')
         require(row and row[0]==eid and row[1]==rwxd and row[2]>now,'INVALID_CHALLENGE','Challenge invalid or consumed')
         try:
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -81,6 +83,14 @@ def handle(c,op,p,pol):
             fd.parent_admit(c,r,sid,row,expiry); granted=format(fd.need_for(operation),'04b')
         elif operation in (fd.G_OP,fd.STREAM_OP) or 'delegation' in r:
             expiry=min(expiry,fd.child_admit(c,r,sid)); granted='1000'
+        if pol.get("b_owner_public_key"):
+            target=r["target"]
+            need=activity.G_NEED.get(operation) if target=="G" else (8 if target in ("D","E") or operation=="de.binding" else fd.need_for(operation))
+            require(need is not None,"UNSUPPORTED_OPERATION","Unknown protected operation")
+            cap=mask(granted)&mask(pol["max_rwxd"])
+            allowed=b_policy.effective(pol,target,operation,cap,need,r)
+            granted=format(allowed,"04b")
+            b_policy.receipt(c,pol,sid,rid,trace,target,operation,allowed)
         activity.consume(c,sid)
         c.execute('INSERT INTO accepted_requests VALUES(?,?,?,?,?)',(sid,rid,trace,operation,row[3]))
         return {'session_id':sid,'tecc':e[1],'rwxd':granted,'expires':expiry,'policy_version':row[4]}
@@ -101,6 +111,6 @@ def handle(c,op,p,pol):
         require(record and record[0]==trace and record[1]==p.get('operation'),'ACCESS_DENIED','Request scope mismatch')
         if record[1] in ('maintenance.tick','maintenance.status'):
             require(pol.get('maintenance_enabled') is True,'FEATURE_DISABLED','Maintenance disabled by authority')
-        needed=mask(p.get('rwxd')); require(needed&mask(row[2])&mask(pol['max_rwxd'])==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed); de.check(c,sid,rid,trace,needed,row,pol,record[1])
+        needed=mask(p.get('rwxd')); require(needed&mask(row[2])&mask(pol['max_rwxd'])==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed); de.check(c,sid,rid,trace,needed,row,pol,record[1]); b_policy.checkpoint(c,pol,sid,rid,trace,record[1],needed,dict(target='MainCore',operation='auth.check',request_id=rid,trace_id=trace))
         return {'rwxd':format(needed,'04b'),'tecc':e[1],'policy_version':row[4]}
     raise Fault('UNSUPPORTED_OPERATION','Unknown authentication operation')

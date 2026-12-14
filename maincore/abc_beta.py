@@ -14,6 +14,7 @@ from linker.abc_snapshot_pipeline import SnapshotStore,Pipeline
 from security_wire import mask
 from .security import schema,session
 from . import session_activity_task as activity
+from . import b_policy
 from .abc_admission import authenticate
 NEED={"CREATE":4,"INSERT":4,"READ":8,"UPDATE":5,"DELETE":1}
 LIMIT=1<<20
@@ -53,6 +54,7 @@ def execute(c,r,pol,root,authority_db):
         sid,rid,trace,row,env=authenticate(c,r,live)
         cap=mask(row[2])&mask(live["max_rwxd"])&0b1101
         require(cap&need==need,"ACCESS_DENIED","MainCore session ceiling")
+        b_policy.effective(live,"MainCore","abc.execute",cap,need,r)
         actor=row[0]
         require(not c.execute("SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone(),"REPLAY_DENIED","Request already accepted")
         require(c.execute("SELECT count(*) FROM accepted_requests WHERE sid=?",(sid,)).fetchone()[0]<SESSION_REQUEST_LIMIT,"RESOURCE_LIMIT","Session request quota")
@@ -70,6 +72,7 @@ def execute(c,r,pol,root,authority_db):
         accepted=cc.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()
         require(accepted==(trace,r["operation"]),"ACCESS_DENIED","Authority receipt missing")
         require(rr[0]==actor and ee[1]==env[1] and mask(rr[2])&mask(live["max_rwxd"])&0b1101&need==need,"ACCESS_DENIED","Authority changed")
+        b_policy.effective(live,"MainCore","abc.execute",mask(rr[2])&mask(live["max_rwxd"])&0b1101,need,r)
         require(time.time()<expires,"PERMIT_EXPIRED","Authority deadline")
     @contextmanager
     def fence():
@@ -99,6 +102,7 @@ def execute(c,r,pol,root,authority_db):
     with Pipeline(store,root,parallel=1,capacity=2,per_key=2,cache=False) as pipe:
         result=pipe.submit(actor,sid,raw,token,data,proof).result()
     if result.get("status")=="READ":
+        with fence():pass
         require(len(result["data"])<=LIMIT,"RESOURCE_LIMIT","Beta response budget")
         result=dict(result,data=base64.b64encode(result["data"]).decode("ascii"),encoding="base64")
     return result

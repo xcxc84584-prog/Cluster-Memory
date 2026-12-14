@@ -2,7 +2,7 @@
 import json,sqlite3,getpass
 from pathlib import Path
 from .security import handle as auth_handle
-from . import trlog_store
+from . import trlog_store,b_policy
 from common import state_dir,read_req,reply,emit,require,Fault
 DEFAULT={'max_read_bytes':65536,'max_list':100,'timeout':10,'max_concurrency':1,'buffer_limit':1048576,'ud_interval_ms':0,'policy_version':1,'max_rwxd':'1110','session_ttl':3600,'challenge_ttl':60,'request_ttl':120,'dfcs_capacity':1048576,'dfcs_max_entries':256,'dfcs_ud_interval':2,'dfcs_max_delay':3600,'dfcs_batch':4,'dfcs_history_ttl':3600,'stream_max_bytes':17179869184,'stream_chunk_bytes':4194304,'stream_slots':2,'stream_pipeline_buffers':3,'stream_check_bytes':134217728,'stream_check_seconds':2,'stream_request_ttl':1800}
 def db():
@@ -17,10 +17,12 @@ def dispatch(r):
                 require(not row,'ALREADY_INITIALIZED','Initialization is one-time')
                 roots=[str(Path(x).resolve(strict=True)) for x in p.get('roots',[])]; require(all(Path(x).is_dir() for x in roots),'INVALID_ROOT','Roots must be directories')
                 hosts=p.get('hosts',[]); require(all(isinstance(h,str) and h and '/' not in h and '@' not in h for h in hosts),'INVALID_HOST','Use hostname or IP only')
-                pol=dict(DEFAULT,roots=roots,hosts=[h.lower() for h in hosts],principal=getpass.getuser(),diagnostic=bool(p.get('diagnostic',False)),activity_certificates=p.get('activity_certificates') is True,maintenance_enabled=p.get('maintenance_enabled') is True,external_lists_enabled=p.get('external_lists_enabled') is True)
+                pol=dict(DEFAULT,roots=roots,hosts=[h.lower() for h in hosts],principal=getpass.getuser(),diagnostic=bool(p.get('diagnostic',False)),activity_certificates=p.get('activity_certificates') is True,maintenance_enabled=p.get('maintenance_enabled') is True,external_lists_enabled=p.get('external_lists_enabled') is True,**b_policy.init(p.get('owner_policy_public_key')))
                 c.execute("INSERT INTO policy VALUES('active',?)",(json.dumps(pol),)); return {'initialized':True,'policy':pol}
             require(row,'NOT_INITIALIZED','Run cm init with authorized roots/hosts')
             pol=dict(DEFAULT,**json.loads(row[0])); require(pol['principal']==getpass.getuser(),'ACCESS_DENIED','Local principal mismatch')
+            if op.startswith('b.ui.'):
+                return b_policy.owner(c,r,pol)
             if op=='abc.execute':
                 from .abc_beta import execute
                 return execute(c,r,pol,state_dir(),db)
