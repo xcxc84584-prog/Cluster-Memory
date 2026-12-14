@@ -10,7 +10,7 @@ from linker.de_metadata import dispatch
 from linker.de_abc_policy import command as normalize_command,authorize
 from .security import schema
 from .abc_admission import authenticate
-from .de_managed_binding import schema as binding_schema,binding
+from .de_managed_binding import schema as binding_schema,binding,target_schema,check_target
 
 def grant_schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS de_metadata_grant(
@@ -20,10 +20,16 @@ def grant_schema(c):
 
 def execute(c,r,pol,root,authority_db=None):
     require(pol.get("de_beta_enabled") is True,"FEATURE_DISABLED","DE beta disabled")
-    require((r.get("target"),r.get("operation"))==("MainCore","de.declaration"),"ACCESS_DENIED","DE route")
+    require(r.get("target")=="MainCore" and r.get("operation") in ("de.declaration","de.instance"),"ACCESS_DENIED","DE route")
+    instance=r["operation"]=="de.instance"
     require(type(r.get("auth")) is dict,"AUTH_REQUIRED","DE signed request required")
-    p=r["payload"];need=validate(p)
-    schema(c);grant_schema(c);binding_schema(c);c.commit()
+    p=r["payload"]
+    if instance:
+        from linker.de_instance_wire import validate as instance_validate
+        require(pol.get("de_instance_enabled") is True,"FEATURE_DISABLED","Managed instance disabled")
+        need=instance_validate(p)
+    else:need=validate(p)
+    schema(c);grant_schema(c);binding_schema(c);target_schema(c);c.commit()
     started=time.monotonic()
     def authority(conn):
         current=conn.execute("SELECT val FROM policy WHERE key='active'").fetchone()
@@ -34,7 +40,9 @@ def execute(c,r,pol,root,authority_db=None):
         grant=conn.execute("SELECT policy_version,declaration_rwxd,instance_rwxd FROM de_metadata_grant WHERE eid=? AND tecc=? AND plugin=? AND scope=?",(row[0],env[1],p["plugin"],p["scope"])).fetchone()
         require(grant is not None and grant[0]==live["policy_version"],"ACCESS_DENIED","DE metadata scope not granted")
         cap=mask(row[2])&mask(live["max_rwxd"])&0b1101
-        authorize(grant[1],need,cap)
+        authorize(grant[2] if instance else grant[1],need,cap)
+        if instance:
+            require(live.get("de_instance_enabled") is True and live.get("de_managed_only") is True,"FEATURE_DISABLED","Managed instance disabled")
         bound=binding(conn,row[0],env[1],p["plugin"],p["scope"])
         managed=live.get("de_managed_only") is True
         require((bound is None and not managed) or
@@ -43,7 +51,7 @@ def execute(c,r,pol,root,authority_db=None):
         return sid,rid,trace,row[0],env[1],grant,row[3],bound
     def audit(kind,code,task=None):
         ts=datetime.datetime.now(datetime.timezone.utc).isoformat()
-        c.execute("INSERT INTO logs(ts,event,body) VALUES(?,?,?)",(ts,kind,json.dumps(dict(type=kind,timestamp=ts,account=pol["principal"],operation="de.declaration",plugin=p["plugin"],action=p["action"],status=code,task=task,elapsed_ms=round((time.monotonic()-started)*1000,3),request_id=rid,trace_id=trace,rwxd=f"{need:04b}"))))
+        c.execute("INSERT INTO logs(ts,event,body) VALUES(?,?,?)",(ts,kind,json.dumps(dict(type=kind,timestamp=ts,account=pol["principal"],operation=r["operation"],plugin=p["plugin"],action=p["action"],status=code,task=task,elapsed_ms=round((time.monotonic()-started)*1000,3),request_id=rid,trace_id=trace,rwxd=f"{need:04b}"))))
     sid=rid=trace=None
     try:
         # Commit admission separately: process failure is not automatic replay.
@@ -68,6 +76,10 @@ def execute(c,r,pol,root,authority_db=None):
             def guard(conn,s,f):
                 verify_parent(conn)
                 require((s,f)==(bound[1],bound[2]),"ACCESS_DENIED","DE child resource mismatch")
+            def source_guard(conn,s,f):
+                verify_parent(conn)
+                require(instance,"ACCESS_DENIED","Instance route only")
+                check_target(conn,eid,tecc,p["plugin"],p["scope"],pol["policy_version"],s,f)
             with c:
                 c.execute("BEGIN IMMEDIATE")
                 guard(c,bound[1],bound[2])
@@ -75,10 +87,11 @@ def execute(c,r,pol,root,authority_db=None):
                 secret=row[1]
             # No MainCore writer lock while executing the child ABC pipeline.
             result=run(c,r,pol,root,authority_db,binding=bound,private_scope=private_scope,
-                       session_secret=secret,session_id=sid,guard=guard,normalized=normalized)
+                       session_secret=secret,session_id=sid,guard=guard,normalized=normalized,source_guard=source_guard)
             with c:
                 audit("VU_NORMAL","SUCCESS",result["diagnostic"]["task"])
             return result
+        require(not instance,"NOT_INITIALIZED","Instance requires managed resource")
         with c:
             c.execute("BEGIN IMMEDIATE")
             def fence():verify_parent(c)
