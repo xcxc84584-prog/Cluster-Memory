@@ -12,11 +12,12 @@ def main():
     ab=sp.add_parser('abc'); aba=ab.add_subparsers(dest='abc_action',required=True); e=aba.add_parser('execute'); src=e.add_mutually_exclusive_group(required=True); src.add_argument('--file'); src.add_argument('--stdin',action='store_true')
     for kind in ('tag','grammar'):
         de=sp.add_parser(kind); groups=de.add_subparsers(dest='de_group',required=True)
-        for group,ops in (('declaration',('create','list','revise','deactivate')),('instance',('create','get','update','delete','query','maintain'))):
+        for group,ops in (('declaration',('create','list','revise','deactivate')),('instance',('create','get','update','delete','query','maintain')),('rds',('begin','ack','rollback','end'))):
             actions=groups.add_parser(group).add_subparsers(dest='de_action',required=True)
             for action in ops:
                 item=actions.add_parser(action); item.add_argument('--scope',required=True)
-                source=item.add_mutually_exclusive_group(required=action!='list'); source.add_argument('--file'); source.add_argument('--stdin',action='store_true')
+                source=item.add_mutually_exclusive_group(required=action not in ('list','begin')); source.add_argument('--file'); source.add_argument('--stdin',action='store_true')
+                if action=='query': item.add_argument('--dedup',metavar='RDS_SESSION')
     sp.add_parser('status'); logs=sp.add_parser('log'); logs.add_argument('--limit',type=int,default=20)
     fp=sp.add_parser('f'); fpa=fp.add_subparsers(dest='action',required=True)
     for action in ('calculate','reverse','batch'):
@@ -114,9 +115,13 @@ def main():
             else: raw=b'{}'
             if len(raw)>limit: raise Fault('RESOURCE_LIMIT','Declaration JSON exceeds 65536 bytes')
             payload=dict(plugin='D' if group=='tag' else 'E',scope=a['scope'],action=a['de_action'],body=decode(raw))
-            if a['de_group']=='instance':
+            if a['de_group'] in ('instance','rds'):
                 from linker.de_instance_wire import validate as instance_validate
-                payload['action']='instance.'+payload['action'];instance_validate(payload)
+                payload['action']=('instance.rds.' if a['de_group']=='rds' else 'instance.')+payload['action']
+                if a.get('dedup'):
+                    if type(payload['body']) is not dict or 'rds_session' in payload['body']: raise Fault('INVALID_REQUEST','Specify RDS session only once')
+                    payload['body']['rds_session']=a['dedup']
+                instance_validate(payload)
                 result=call('MainCore','de.instance',payload,session=auth.session())
             else:
                 validate(payload)
