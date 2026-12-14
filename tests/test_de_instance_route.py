@@ -57,6 +57,7 @@ class InstanceRoute(unittest.TestCase):
             p["de_rds_enabled"]=True
             p["de_dfcs_enabled"]=True
             p["de_watch_enabled"]=True
+            p["de_owner_binding_enabled"]=True
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             target_schema(c)
             c.execute("INSERT INTO de_instance_target VALUES(?,?,?,?,?,?,?)",
@@ -381,3 +382,55 @@ class InstanceRoute(unittest.TestCase):
         self.assertEqual(self.call("watch.stats",{})["states"],{"REPAIRED":1})
         self.approve_latest(None)
         self.assertEqual(len(self.call("get",dict(id="i"))["body"]["data"]),2)
+
+    def owner_bind_body(self,action,m,plugin=None,scope="s"):
+        now=int(time.time())
+        return dict(contract="de-owner-binding/1",deployment="instance-test",key_epoch=1,
+                    action=action,eid=self.eid,tecc=self.m.tecc,plugin=plugin or self.plugin,scope=scope,
+                    policy_version=1,S=m["S"],F=m["F"],V=m["V"],I=m["I"],P=m["P"],
+                    nonce=secrets.token_hex(16),issued=now,expires=now+30)
+    def apply_binding(self,b,signature=None,**kw):
+        from maincore.de_owner_binding import execute
+        from linker.de_owner_binding_wire import DOMAIN
+        from maincore.__main__ import db
+        return execute(self.g,db,b,signature or self.owner.sign(DOMAIN+canonical(b)).hex(),**kw)
+    def test_owner_binding_register_source_and_replay(self):
+        self.prepare("D")
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
+            c.execute("DELETE FROM de_instance_target")
+        self.fault("ACCESS_DENIED",self.call,"create",self.body())
+        b=self.owner_bind_body("register_source",self.src)
+        self.assertEqual(self.apply_binding(b)["status"],"COMMITTED")
+        self.fault("REPLAY",self.apply_binding,b)
+        self.assertEqual(self.call("create",self.body())["generation"],1)
+    def test_owner_binding_existing_metadata_no_new_grant(self):
+        self.prepare("D")
+        from linker.managed_wire import digest
+        private_scope=digest([self.eid,self.m.tecc,"other"])
+        data=encode(empty("E",private_scope))
+        self.g.fixture_session("S2","F2",self.eid,self.sid,"1101",True)
+        cmd=dict(contract_version="abc-command/2",operation_id="seed-other-meta",operation="CREATE",
+                 target=dict(kind="filename",storage="S2",name="F2",scope="whole"),
+                 location_code="00",coordinate_version="byte-gap/fixture",binding_token="binary/fixture",
+                 data_ref=dict(id="d",bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),encoding="binary"))
+        m=run(self.g,self.eid,self.sid,cmd,self.g.fixture_request(self.eid,self.sid,cmd,100),data,
+              self.g.fixture_source(self.eid,self.sid,cmd,data,"generated",100))["manifest"]
+        b=self.owner_bind_body("bind_metadata",m,"E","other")
+        self.fault("ACCESS_DENIED",self.apply_binding,b)
+        self.x.grant("E","other","1000_auto","0000_auto")
+        self.assertEqual(self.apply_binding(b)["status"],"COMMITTED")
+        self.assertEqual(self.x.go(plugin="E",scope="other")["items"],[])
+        self.fault("ACCESS_DENIED",self.apply_binding,self.owner_bind_body("register_source",m))
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
+            c.execute("DELETE FROM de_managed_binding WHERE s='S2'")
+        self.fault("BINDING_CONFLICT",self.apply_binding,dict(b,nonce=secrets.token_hex(16)))
+    def test_owner_binding_signature_stale_and_expiry(self):
+        self.prepare("D")
+        from linker.de_owner_binding_wire import DOMAIN
+        b=self.owner_bind_body("register_source",self.src)
+        self.fault("INVALID_SIGNATURE",self.apply_binding,b,self.owner.sign(DOMAIN+canonical(dict(b,scope="wrong"))).hex())
+        self.fault("VERSION_CONFLICT",self.apply_binding,dict(b,P=b["P"]+1))
+        from maincore.de_owner_binding import execute
+        from maincore.__main__ import db
+        expired=dict(b,issued=100,expires=130)
+        self.x.fault("PERMIT_EXPIRED",execute,self.g,db,expired,self.owner.sign(DOMAIN+canonical(expired)).hex(),clock=lambda:130)
