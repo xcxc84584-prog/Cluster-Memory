@@ -22,3 +22,15 @@ def command(m,op,operation_id):
                 location_code="00",coordinate_version=CV,binding_token=BINDING,
                 expected_current_revision=v,expected_iteration=u64(i))
 
+
+def insert(m,pos,operation_id,data):
+    import hashlib
+    from plugins.A.tasks.A_T001 import execute as normalize
+    s,f,v,i,n=snapshot(m)
+    require(type(pos) is int and 0<=pos<=n,"OUT_OF_BOUNDS","Insertion gap")
+    require(type(data) is bytes and 0<len(data)<=LIMIT-n,"RESOURCE_LIMIT","Managed insertion budget")
+    cmd=command(m,"INSERT",operation_id)
+    point=dict(S=s,F=f,L=1,W=pos+1,V=v)
+    cmd["target"]=dict(kind="coordinate_range",start=point,end=dict(point))
+    cmd["data_ref"]=dict(id="de-event",bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),encoding="binary")
+    return normalize(cmd)["command"]
