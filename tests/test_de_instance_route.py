@@ -56,6 +56,7 @@ class InstanceRoute(unittest.TestCase):
             p["de_maintenance_enabled"]=True
             p["de_rds_enabled"]=True
             p["de_dfcs_enabled"]=True
+            p["de_watch_enabled"]=True
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             target_schema(c)
             c.execute("INSERT INTO de_instance_target VALUES(?,?,?,?,?,?,?)",
@@ -350,3 +351,33 @@ class InstanceRoute(unittest.TestCase):
         self.call("dfcs.ack",dict(id="ud",receipt=again["dfcs"]["receipt"]))
         b=self.flow_body("bad","GT");b["request"]["body"]["rds_session"]="a"*32
         self.fault("INVALID_REQUEST",self.call,"dfcs.submit",b)
+
+    def test_watch_scan_keep_and_revoke(self):
+        self.prepare("D");self.call("create",self.body());self.approve_latest(None)
+        self.assertEqual(self.call("watch.scan",{})["enqueued"],1)
+        self.assertEqual(self.call("watch.scan",{})["enqueued"],0)
+        self.assertEqual(self.call("watch.run",{})["state"],"KEEP")
+        self.assertEqual(self.call("watch.run",{})["state"],"IDLE")
+        fixture_takeover(self.g,"source","data",self.src["next_origin"]-1,0,8,"0000_auto")
+        self.assertEqual(self.call("watch.scan",{})["enqueued"],1)
+        self.assertEqual(self.call("watch.run",{})["state"],"RETRY")
+        self.assertEqual(self.call("watch.stats",{})["states"],{"RETRY":1})
+        self.x.grant("D","s","1101_auto","1000_auto")
+        self.fault("ACCESS_DENIED",self.call,"watch.scan",{})
+    def test_watch_repair_source_change(self):
+        self.prepare("D");b=self.body();self.call("create",b)
+        doc=empty("D",self.m.scope);st=State(doc)
+        st.apply("create",self.x.create_body());st.apply("instance.create",b)
+        self.approve_latest(doc,"update",dict(b,operation_id="placeholder",expected=1))
+        self.assertEqual(self.call("watch.scan",{})["enqueued"],1)
+        self.assertEqual(self.call("watch.run",{})["state"],"KEEP")
+        from linker.abc_managed_resource import insert
+        cmd=insert(self.src,1,"watch-split",b"X")
+        run(self.g,self.eid,self.sid,cmd,self.g.fixture_request(self.eid,self.sid,cmd,100),b"X",
+            self.g.fixture_source(self.eid,self.sid,cmd,b"X","generated",100))
+        self.assertEqual(self.call("watch.scan",{})["enqueued"],1)
+        out=self.call("watch.run",{})
+        self.assertEqual((out["state"],out["generation"]),("REPAIRED",2))
+        self.assertEqual(self.call("watch.stats",{})["states"],{"REPAIRED":1})
+        self.approve_latest(None)
+        self.assertEqual(len(self.call("get",dict(id="i"))["body"]["data"]),2)
