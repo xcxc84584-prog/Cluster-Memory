@@ -53,6 +53,11 @@ def metadata_command(p):
     op=p["operation"];t=p["target"]
     require(op in ("CREATE","READ","UPDATE","DELETE"),"UNSUPPORTED_OPERATION","Metadata declaration CRUD only")
     base=("kind","plugin","scope")
+    if t.get("kind")=="metadata_instance_query":
+        exact(t,base+("query_digest",))
+        require(op=="READ" and t["plugin"] in ("D","E") and "data_ref" not in p,"INVALID_REQUEST","Metadata query target")
+        return dict(contract_version=CONTRACT,operation_id=text_id(p["operation_id"]),operation=op,
+                    target=dict(kind=t["kind"],plugin=t["plugin"],scope=text_id(t["scope"]),query_digest=revision(t["query_digest"])))
     instance=t.get("kind")=="metadata_instance"
     fields=({"CREATE":("id",),"READ":("id",),"UPDATE":("id","expected_generation"),"DELETE":("id","expected_generation")} if instance else {"CREATE":("id",),"READ":("limit",),"UPDATE":("id","expected_revision"),"DELETE":("id","expected_revision","state")})
     exact(t,base+fields[op],("after",) if op=="READ" and not instance else ())
@@ -84,7 +89,7 @@ def metadata_command(p):
     return out
 
 def AE(p):
-    if type(p["target"]) is dict and p["target"].get("kind") in ("metadata_declaration","metadata_instance"):
+    if type(p["target"]) is dict and p["target"].get("kind") in ("metadata_declaration","metadata_instance","metadata_instance_query"):
         return metadata_command(p)
     op=p["operation"]
     require(op not in MUTATIONS or "location_code" in p,"INVALID_LOCATION_CODE","Mutation requires explicit location code")
