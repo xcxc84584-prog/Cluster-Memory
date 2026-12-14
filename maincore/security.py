@@ -66,7 +66,12 @@ def handle(c,op,p,pol):
         require(not c.execute('SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?',(sid,rid)).fetchone(),'REPLAY_DENIED','Request already accepted')
         expiry=min(row[3],now+(pol.get('stream_request_ttl',1800) if operation=='native.stream' else pol.get('request_ttl',120)))
         granted=row[2]
-        if r['target']=='G': activity.validate_g(c,sid,r,row,pol)
+        if r['target']=='G':
+            if operation in ('maintenance.tick','maintenance.status'):
+                require(pol.get('maintenance_enabled') is True,'FEATURE_DISABLED','Owner must enable maintenance during initialization')
+                require(mask(row[2])&mask(pol['max_rwxd'])&6==6,'ACCESS_DENIED','Maintenance requires W and X')
+                require(not r['payload'],'INVALID_REQUEST','Maintenance route takes no parameters')
+            activity.validate_g(c,sid,r,row,pol)
         if r['target']=='F':
             fd.parent_admit(c,r,sid,row,expiry); granted=format(fd.need_for(operation),'04b')
         elif operation in (fd.G_OP,fd.STREAM_OP) or 'delegation' in r:
@@ -88,6 +93,8 @@ def handle(c,op,p,pol):
         rid=hexstr(p.get('request_id'),32); trace=hexstr(p.get('trace_id'),32)
         record=c.execute('SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?',(sid,rid)).fetchone()
         require(record and record[0]==trace and record[1]==p.get('operation'),'ACCESS_DENIED','Request scope mismatch')
+        if record[1] in ('maintenance.tick','maintenance.status'):
+            require(pol.get('maintenance_enabled') is True,'FEATURE_DISABLED','Maintenance disabled by authority')
         needed=mask(p.get('rwxd')); require(needed&mask(row[2])&mask(pol['max_rwxd'])==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed)
         return {'rwxd':format(needed,'04b'),'tecc':e[1],'policy_version':row[4]}
     raise Fault('UNSUPPORTED_OPERATION','Unknown authentication operation')

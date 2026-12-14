@@ -2,8 +2,8 @@
 import json
 from common import require
 
-DEFAULTS = {"page_size": 20, "stats_scan": 1000}
-BOUNDS = {"page_size": (1, 200), "stats_scan": (1, 5000)}
+DEFAULTS = {"page_size": 20, "stats_scan": 1000, "maintenance_interval_seconds": 60, "maintenance_batch": 64}
+BOUNDS = {"page_size": (1, 200), "stats_scan": (1, 5000), "maintenance_interval_seconds": (15, 3600), "maintenance_batch": (1, 256)}
 SCAN_MAX = 5000
 REPLY_BYTES = 1_000_000
 
@@ -12,7 +12,8 @@ def schema(c):
     c.execute("CREATE INDEX IF NOT EXISTS logs_event_id ON logs(event,id)")
 
 def config(c):
-    return dict(DEFAULTS, **dict(c.execute("SELECT key,value FROM trlog_config WHERE key IN ('page_size','stats_scan')")))
+    values=dict(c.execute("SELECT key,value FROM trlog_config"))
+    return dict(DEFAULTS, **{k:v for k,v in values.items() if k in BOUNDS and type(v) is int and BOUNDS[k][0]<=v<=BOUNDS[k][1]})
 
 def append(c, events):
     require(type(events) is list and len(events) <= 256, "RESOURCE_LIMIT", "At most 256 events per batch")

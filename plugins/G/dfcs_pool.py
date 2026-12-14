@@ -44,10 +44,23 @@ def schema(db):
     if "data_sha256" not in {r[1] for r in db.execute("PRAGMA table_info(dfcs_delivery)")}:
         db.execute("ALTER TABLE dfcs_delivery ADD COLUMN data_sha256 TEXT")
     db.execute("CREATE INDEX IF NOT EXISTS dfcs_pool_due ON dfcs_delivery(sid,tecc,policy,rwxd,mode,state,due,seq)")
+    db.execute("CREATE INDEX IF NOT EXISTS dfcs_expiry ON dfcs_delivery(state,expires,seq)")
 
 def reclaim(db,now,history):
     db.execute("UPDATE dfcs_delivery SET state='expired',data=NULL WHERE expires<=? AND state IN ('pending','delivered')",(now,))
     db.execute("DELETE FROM dfcs_delivery WHERE state IN ('acked','expired') AND expires+?<=?",(history,now))
+
+def reclaim_batch(db,now,history,batch):
+    """Only terminal/expired queue data, never an unexpired pending delivery."""
+    require(db.in_transaction and type(batch) is int and 1<=batch<=256,
+            "INVALID_TRANSACTION","Bounded serialized reclamation required")
+    rows=db.execute("SELECT seq,stored_size FROM dfcs_delivery WHERE state IN ('pending','delivered') AND expires<=? ORDER BY expires,seq LIMIT ?",(now,batch)).fetchall()
+    db.executemany("UPDATE dfcs_delivery SET state='expired',data=NULL WHERE seq=? AND expires<=? AND state IN ('pending','delivered')",((r[0],now) for r in rows))
+    remaining=batch-len(rows)
+    old=db.execute("SELECT seq FROM dfcs_delivery WHERE state IN ('acked','expired') AND expires<=? ORDER BY expires,seq LIMIT ?",(now-history,remaining)).fetchall()
+    db.executemany("DELETE FROM dfcs_delivery WHERE seq=? AND state IN ('acked','expired') AND expires<=?",((r[0],now-history) for r in old))
+    return {"expired":len(rows),"receipts_removed":len(old),"payload_bytes_reclaimed":sum(r[1] for r in rows),
+            "batch_limited":len(rows)+len(old)==batch}
 
 def pack(result,mode):
     raw=canonical(result)

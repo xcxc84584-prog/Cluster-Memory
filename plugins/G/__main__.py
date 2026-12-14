@@ -1,7 +1,7 @@
 import json,importlib
 from common import read_req,reply,emit,require
 from .runtime import Context
-CHAINS={'format.declare':['G1_T001','G1_T002'],'format.list':['G1_T003'],'format.inspect':['G1_T004'],'space.mount':['G2_T001','G2_T002','G2_T003'],'space.probe':['G2_T001','G2_T002'],'space.list':['G2_T004'],'space.inspect':['G2_T005'],'space.unmount':['G2_T006'],'space.test':['G2_T007'],'native.list':['G2_T008'],'native.read':['G2_T009','GDFCS_T001'],'resource.snapshot':['G2_T011'],'dfcs.poll':['GDFCS_T002'],'dfcs.ack':['GDFCS_T003'],'dfcs.stats':['GDFCS_T004']}
+CHAINS={'format.declare':['G1_T001','G1_T002'],'format.list':['G1_T003'],'format.inspect':['G1_T004'],'space.mount':['G2_T001','G2_T002','G2_T003'],'space.probe':['G2_T001','G2_T002'],'space.list':['G2_T004'],'space.inspect':['G2_T005'],'space.unmount':['G2_T006'],'space.test':['G2_T007'],'native.list':['G2_T008'],'native.read':['G2_T009','GDFCS_T001'],'resource.snapshot':['G2_T011'],'dfcs.poll':['GDFCS_T002'],'dfcs.ack':['GDFCS_T003'],'dfcs.stats':['GDFCS_T004'],'maintenance.tick':['GMAINT_T001'],'maintenance.status':['GMAINT_T002']}
 def dispatch(r):
     c=Context(r); op=r['operation']; p=r['payload']; c.log('USER',None,operation=op); c.log('EC',None,status='started')
     try:

@@ -52,6 +52,12 @@ jobs:
       - name: DFCS legacy CLI regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_dfcs.py -v
+      - name: Autonomous maintenance regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_maintenance_release.py -v
+      - name: DE scheduled retry regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_de_scheduled_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v

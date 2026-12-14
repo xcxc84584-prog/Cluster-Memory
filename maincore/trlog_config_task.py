@@ -11,7 +11,7 @@ from . import trlog_store as store
 
 def CP(p):
     require(set(p)=={"key","value"} and type(p["key"]) is str and p["key"] in store.BOUNDS,
-            "CONFIG_NOT_ALLOWED", "Only page_size and stats_scan can be adjusted")
+            "CONFIG_NOT_ALLOWED", "Only registered non-security parameters can be adjusted")
     lo,hi = store.BOUNDS[p["key"]]
     require(type(p["value"]) is int and lo <= p["value"] <= hi, "INVALID_ARGUMENT", f"value must be {lo}..{hi}")
     return p["key"],p["value"]
