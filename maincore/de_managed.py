@@ -9,7 +9,7 @@ from linker.abc_wire import text_id
 from linker.de_managed_declarations import load,encode,LIMIT
 from linker.de_metadata import dispatch_managed
 from linker.managed_wire import digest
-from linker.de_managed_list_fixture import command
+from linker.abc_managed_resource import command
 from linker.abc_snapshot_pipeline import SnapshotStore
 from .abc_beta import execute as abc_execute
 
