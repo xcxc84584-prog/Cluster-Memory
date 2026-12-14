@@ -101,3 +101,15 @@ class ManagedRoute(unittest.TestCase):
             c.execute("DELETE FROM de_managed_binding")
         self.fault("NOT_INITIALIZED",self.x.go)
         self.assertFalse((self.root/"de-metadata"/"D-declarations.sqlite3").exists())
+
+    def test_parent_revocation_before_child_write(self):
+        from unittest.mock import patch
+        from maincore.abc_beta import execute as actual
+        def interleave(conn,req,*args,**kwargs):
+            if req["payload"]["command"]["operation"]=="UPDATE":
+                with closing(sqlite3.connect(self.root/"maincore.db")) as db,db:
+                    db.execute("DELETE FROM de_metadata_grant WHERE plugin='D'")
+            return actual(conn,req,*args,**kwargs)
+        with patch("maincore.de_managed.abc_execute",side_effect=interleave):
+            self.fault("ACCESS_DENIED",self.x.go,"create",self.x.create_body())
+        self.assertEqual(self.g.inspect("S","F"),self.m)
