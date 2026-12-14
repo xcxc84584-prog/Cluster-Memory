@@ -98,6 +98,7 @@ def execute(c,r,pol,root,authority_db=None):
                 with c:
                     c.execute("BEGIN IMMEDIATE");verify_parent(c)
                     result=rds_execute(c,rds_owner,p["action"],p["body"],expiry)
+                    verify_parent(c)
                     audit("VU_NORMAL","SUCCESS","RDS_T003")
                     return dict(result=result,diagnostic=dict(task="RDS_T003",status="SUCCESS",vu="CHECKED"))
         normalized=normalize_command(p,rid)
