@@ -7,7 +7,7 @@ from common import require,request,Fault
 from security_wire import mac
 from linker.abc_wire import text_id
 from linker.de_managed_declarations import load,append_event,LIMIT
-from linker.de_metadata import dispatch_managed,dispatch_instance,dispatch_retrieval
+from linker.de_metadata import dispatch_managed,dispatch_instance,dispatch_retrieval,dispatch_maintenance
 from linker.de_instance_wire import elements
 from linker.de_abc_read import read_command
 from .de_managed_binding import reserved
@@ -17,7 +17,7 @@ from linker.abc_snapshot_pipeline import SnapshotStore
 from .abc_beta import execute as abc_execute
 
 def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session_id,guard,normalized,source_guard):
-    p=r["payload"];instance=r["operation"]=="de.instance";query=instance and p["action"]=="instance.query";s,f=text_id(binding[1]),text_id(binding[2])
+    p=r["payload"];instance=r["operation"]=="de.instance";query=instance and p["action"]=="instance.query";maintain=instance and p["action"]=="instance.maintain";s,f=text_id(binding[1]),text_id(binding[2])
     home=root/"abc-beta"
     require(home.is_dir() and (home/"managed-unified-fixture.sqlite3").is_file()
             and (home/"authority.key").is_file(),"NOT_INITIALIZED","Owner must provision managed resource")
@@ -41,10 +41,22 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
     except (KeyError,ValueError,TypeError,binascii.Error):raise Fault("PROTOCOL_ERROR","Managed declaration encoding") from None
     require(len(raw)==m["size"],"INTEGRITY_ERROR","Managed declaration read length")
     doc=load(raw,p["plugin"],private_scope)
+    from linker.de_abc_policy import command as metadata_command
+    if maintain:
+        from . import de_maintenance as tickets
+        ticket_key=(s,f,p["plugin"],private_scope,p["body"]["id"])
+        generation=int(p["body"]["expected"]);ticket=r["request_id"]
+        ticket_args=(ticket_key,generation,ticket,m["V"])
     with c:
         c.execute("BEGIN IMMEDIATE")
         guard(c,s,f)
-        if query:
+        if maintain:
+            get=dict(plugin=p["plugin"],scope=p["scope"],action="instance.get",body=dict(id=p["body"]["id"]))
+            old,_=dispatch_instance(get,doc,metadata_command(get,ticket),ticket,lambda:guard(c,s,f))
+            require(old["generation"]==generation,"GENERATION_CONFLICT","Maintenance generation changed")
+            tickets.begin(c,*ticket_args)
+            selected=dict(items=[old],next=None);changed=False
+        elif query:
             selected=dispatch_retrieval(p,doc,m["V"],normalized,r["request_id"],lambda:guard(c,s,f))
             changed=False
         else:
@@ -53,7 +65,31 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
     # Source reads are signed ABC requests, never direct data access. The
     # owner-approved source registry fixes the byte-gap interpretation.
     proofs={}
-    if query:
+    maintenance_state=None
+    if maintain:
+        from .de_retrieval import retrieve
+        try:
+            verified=retrieve(c,r,store,selected,child,source_guard,proofs,maintenance=True)["items"][0]
+            with c:
+                c.execute("BEGIN IMMEDIATE")
+                guard(c,s,f);tickets.check(c,*ticket_args)
+                new=dispatch_maintenance(p,old,verified,normalized,ticket,lambda:guard(c,s,f))
+                if new==old["body"]:
+                    result=dict(id=old["id"],generation=generation,state="KEEP");maintenance_state="KEEP"
+                else:
+                    update=dict(plugin=p["plugin"],scope=p["scope"],action="instance.update",
+                                body=dict(id=old["id"],expected=generation,operation_id=p["body"]["operation_id"],instance=new))
+                    result,changed=dispatch_instance(update,doc,metadata_command(update,ticket),ticket,lambda:guard(c,s,f))
+                    require(changed,"OPERATION_CONFLICT","Maintenance operation already applied")
+                    result=dict(result,state="REPAIRED");maintenance_state="REPAIRED"
+        except Fault as exc:
+            # A denial or unavailable anchor never proves deletion. Persist
+            # only an advisory state, no coordinates, data or permission.
+            with c:
+                c.execute("BEGIN IMMEDIATE");guard(c,s,f)
+                tickets.finish(c,*ticket_args,"QUARANTINED" if exc.code=="MAPPING_QUARANTINED" else "RETRY",exc.code)
+            raise
+    elif query:
         from .de_retrieval import retrieve
         result=retrieve(c,r,store,selected,child,source_guard,proofs)
     elif instance and p["action"]!="instance.delete":
@@ -84,6 +120,7 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
                     "VERSION_CONFLICT","Instance source proof expired")
     def commit_guard(conn,ss,ff):
         guard(conn,ss,ff)
+        if maintain:tickets.check(conn,*ticket_args)
         for ts,tf in proofs:source_guard(conn,ts,tf)
     def write_fence(db):
         check_proofs(db)
@@ -109,6 +146,13 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
             check_proofs(db)
             with c:
                 c.execute("BEGIN IMMEDIATE");commit_guard(c,s,f)
+                if maintain:tickets.finish(c,*ticket_args,"KEEP","VERIFIED")
+    if maintain and changed:
+        # Advisory completion after authoritative FG commit. Crash here
+        # leaves PENDING; the next signed tick must reload generation.
+        with c:
+            try:tickets.finish(c,*ticket_args,"REPAIRED","VERIFIED")
+            except Fault:pass
     # Retrieval returns private verified results only after the joint final fence.
-    return dict(result=result,diagnostic=dict(task=p["plugin"]+("_T004" if query else "_T003" if instance else "_T002"),status="SUCCESS",
+    return dict(result=result,diagnostic=dict(task=p["plugin"]+("_T005" if maintain else "_T004" if query else "_T003" if instance else "_T002"),status="SUCCESS",
                 vu="CHECKED",storage="ABC_MANAGED",changed=changed))
