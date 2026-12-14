@@ -13,3 +13,10 @@ def dispatch(p,scope,root,fence,normalized,request_id):
     task=REGISTRY.get(p["plugin"])
     require(task is not None,"TARGET_NOT_FOUND","DE route unavailable")
     return task(p,scope,root,fence)
+
+def dispatch_managed(p,doc,normalized,request_id,fence):
+    from plugins.D.tasks.D_T002 import execute_managed as d
+    from plugins.E.tasks.E_T002 import execute_managed as e
+    validate(p)
+    require(normalized==command(p,request_id),"HASH_MISMATCH","Managed A command binding")
+    return {"D":d,"E":e}[p["plugin"]](p,doc,fence)
