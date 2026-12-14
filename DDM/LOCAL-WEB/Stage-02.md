@@ -15,3 +15,5 @@ EC UI-PREFERENCES-01: choose → validate → derive → apply → persist. CP u
 
 ## CI follow-up
 Run 49352302451 Ubuntu build and all 6 Node tests passed; browser provisioning failed because Playwright 1.52.0 does not support ubuntu26.04-x64. Windows matrix job was cancelled by fail-fast. Pin browser job to ubuntu-24.04 and disable fail-fast; actual browser rerun pending.
+
+Run 49353379495: Windows passed; Ubuntu browser provisioning passed, then browser test timed out waiting for settings. Test-only file allowlist excluded digits in i18n.js. Correct pathname parsing and filename allowlist; rerun pending.

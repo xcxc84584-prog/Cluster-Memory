@@ -12,3 +12,5 @@ EC UI-INITIALIZATION-01: connect → validate snapshot → apply verified events
 - Chromium CI: 320×680, 680×320, 1280×800; actual unavailable error with zero progress/no Retry, injected test-only event adapter, logo center unaffected by 15%/failure status, premature Ready ignored, 99% before final Ready. Test adapters not shipped.
 - PR2 browser regression explicitly requests offline design view; core and resource verification remain enabled.
 - Tests configured; not yet run on the submitted commit. No claim of live initialization integration or Windows clean deployment. Full retry transport and trusted backend event source deferred to stages 11/12/16.
+
+Follow-up: PR2 Windows succeeded; Ubuntu browser harness timed out because its filename regex rejected i18n.js. Both test-only servers now parse pathname (including explicit design preview query) and accept digits. No runtime routes changed. Rerun pending.
