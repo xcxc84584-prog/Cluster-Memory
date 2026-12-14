@@ -21,7 +21,7 @@ LIMIT=1<<20
 SESSION_REQUEST_LIMIT=4096
 class AuthorityStore(SnapshotStore):
     def __init__(self,root,key):
-        self.fence=None
+        self.fence=None;self.fg_guard=None
         super().__init__(root,key)
     @contextmanager
     def db(self,write=False):
@@ -30,8 +30,9 @@ class AuthorityStore(SnapshotStore):
         with ExitStack() as hold:
             with super().db(write) as c:
                 yield c
+                if write and self.fg_guard is not None:self.fg_guard(c)
                 if write and self.fence is not None:hold.enter_context(self.fence())
-def execute(c,r,pol,root,authority_db,*,_de_guard=None):
+def execute(c,r,pol,root,authority_db,*,_de_guard=None,_fg_guard=None):
     require(pol.get("abc_beta_enabled") is True,"FEATURE_DISABLED","ABC beta not enabled by owner")
     require((r.get("target"),r.get("operation"))==("MainCore","abc.execute"),"ACCESS_DENIED","ABC beta route")
     require(type(r.get("auth")) is dict,"AUTH_REQUIRED","ABC signed session required")
@@ -93,7 +94,7 @@ def execute(c,r,pol,root,authority_db,*,_de_guard=None):
     if ref is not None:
         require(op in ("CREATE","INSERT","UPDATE") and number(ref["bytes"])==len(data) and ref["sha256"]==hashlib.sha256(data).hexdigest(),"HASH_MISMATCH","Beta payload binding")
     else:require(not data,"INVALID_REQUEST","Unexpected payload")
-    store.fence=fence;store._snapshot_read_limit=LIMIT
+    store.fence=fence;store.fg_guard=_fg_guard;store._snapshot_read_limit=LIMIT
     now=int(time.time());expires=min(expires,now+30)
     token=store.fixture_request(actor,sid,raw,now)
     # Never let a caller self-attest generated provenance.
