@@ -64,6 +64,27 @@ class APMStore(EpochGuard):
             self._audit(c,s,f,"OWNER_APPROVAL","owner",p,body)
             verify_owner(body,signature,authority,clock)
             return dict(status="COMMITTED",S=s,F=f,V=m["V"],I=m["I"],P=p,origin=o,permission=body["permission"])
+    def owner_gap(self,body,signature,verify_gap,clock):
+        """Trusted owner only; grant one exact current-version insertion gap."""
+        from linker.apm_owner_wire import validate_gap
+        require(type(body) is dict,"INVALID_REQUEST","Owner gap object")
+        body=dict(body);validate_gap(body,signature)
+        s,f,pos=body["S"],body["F"],number(body["position"])
+        with self.db(True) as c:
+            authority=c.execute("SELECT deployment,epoch,pubkey,active FROM apm_owner_authority WHERE slot=1").fetchone()
+            verify_gap(body,signature,authority,clock)
+            require(not c.execute("SELECT 1 FROM apm_owner_receipt WHERE nonce=?",(body["nonce"],)).fetchone(),"REPLAY","Owner approval consumed")
+            m=self._get(c,s,f)
+            require(m is not None and (m["V"],m["I"],m["P"])==(body["V"],number(body["I"]),number(body["P"])),
+                    "VERSION_CONFLICT","Owner gap manifest CAS")
+            require(m["size"]<=1<<20 and 0<=pos<=m["size"],"OUT_OF_BOUNDS","Owner gap position")
+            c.execute("INSERT INTO apm_gap VALUES(?,?,?,?,?) ON CONFLICT(s,f,v,pos) DO UPDATE SET permission=excluded.permission",
+                      (s,f,m["V"],pos,body["permission"]))
+            p=self._epoch(c,s,f)
+            c.execute("INSERT INTO apm_owner_receipt VALUES(?,?,?,?)",(body["nonce"],digest(body),p,body["expires"]))
+            self._audit(c,s,f,"OWNER_GAP","owner",p,body)
+            verify_gap(body,signature,authority,clock)
+            return dict(status="COMMITTED",S=s,F=f,V=m["V"],I=m["I"],P=p,position=pos,permission=body["permission"])
     def edit(self,*a,**kw):require(False,"UNSUPPORTED_OPERATION","Use APM fixture EC")
     def read(self,*a,**kw):require(False,"UNSUPPORTED_OPERATION","Use APM fixture EC")
     def guarded_read(self,*a,**kw):require(False,"UNSUPPORTED_OPERATION","Use APM fixture EC")
