@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: de-baseline-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -17,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [de, abc-beta, abc-rc3]
+        suite: [de, abc-beta, abc-rc3, abc-contracts]
     steps:
       - uses: actions/checkout@v4
         with:
