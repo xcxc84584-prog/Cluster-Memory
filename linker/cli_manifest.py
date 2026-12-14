@@ -14,7 +14,7 @@ def component(name):
     except (OSError,ValueError) as e:raise Fault("CATALOG_UNAVAILABLE","Component manifest unavailable: "+name) from e
     require(p.get("id")==name and type(p.get("version")) is str,"CATALOG_INVALID","Component manifest identity/version")
     return {"id":name,"version":p["version"],"status":p.get("status","registered"),
-            "direct_cli":name not in ("A","B","C","D","E"),
+            "direct_cli":name not in ("A","B","C"),
             "source":"published Plugin.json"}
 
 # Explicit CLI-to-EC metadata, maintained with dispatch contracts. Advisory, never a grant.
@@ -34,6 +34,10 @@ def metadata(path):
         if tail=="native stream":d["requires"].append("Windows")
     elif group=="f":
         d.update(owner="F",operation=tail.replace(" ",".").replace("range-verify","range.verify"),rwxd="1100" if tail in F_WRITE else "1000",requires=["signed_session","oneshot"])
+    elif group in ("d","e"):
+        require(tail=="list inspect","CATALOG_INVALID","Unknown List command metadata")
+        d.update(owner=group.upper(),operation="list.inspect",rwxd="1000",availability="owner-gated-structural-inspection",
+                 requires=["signed_session","owner_external_lists","oneshot","mounted_local_file","explicit_utf8_binding"])
     elif group=="abc":
         d.update(operation="abc.execute",availability="owner-gated-beta",requires=["signed_session","owner_beta_provisioning","resource_APM"],components=["A","B","C","F","G"])
     elif group=="maintenance":

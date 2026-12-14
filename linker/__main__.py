@@ -1,6 +1,6 @@
 import subprocess,sys,json,os
 from common import ROOT,read_req,emit,reply,require,Fault
-ROUTES={'G':'plugins.G','MainCore':'maincore','F':'plugins.F','CLIHelp':'plugins.CLIHelp','CLIManifest':'linker.cli_manifest'}
+ROUTES={'G':'plugins.G','MainCore':'maincore','F':'plugins.F','D':'plugins.D','E':'plugins.E','CLIHelp':'plugins.CLIHelp','CLIManifest':'linker.cli_manifest'}
 def route(r):
     module=ROUTES.get(r.get('target')); require(module,'TARGET_NOT_FOUND','Unknown plugin')
     try:

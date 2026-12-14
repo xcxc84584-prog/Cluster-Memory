@@ -1,29 +1,45 @@
 {
-    "tasks":  [
-                  {
-                      "operation":  "tag.schema.validate",
-                      "components":  [
-                                         "AE",
-                                         "CP",
-                                         "VU",
-                                         "TrLog"
-                                     ],
-                      "id":  "D_T001",
-                      "file":  "tasks/D_T001.py"
-                  }
-              ],
-    "id":  "D",
-    "enabled":  false,
-    "operations":  [
-                       {
-                           "exposure":  "disabled",
-                           "authorization":  "structural-only",
-                           "name":  "tag.schema.validate"
-                       }
-                   ],
-    "version":  "1.0.0-dev-de01",
-    "subcore":  "SubCore/contract.json",
-    "status":  "staged-unverified",
-    "protocol":  "linker/1",
-    "entry":  null
+  "tasks": [
+    {
+      "operation": "tag.schema.validate",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "id": "D_T001",
+      "file": "tasks/D_T001.py"
+    },
+    {
+      "operation": "list.inspect",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "id": "D_T002",
+      "file": "tasks/D_T002.py"
+    }
+  ],
+  "id": "D",
+  "enabled": true,
+  "operations": [
+    {
+      "exposure": "disabled",
+      "authorization": "structural-only",
+      "name": "tag.schema.validate"
+    },
+    {
+      "exposure": "CLI/oneshot",
+      "authorization": "owner-gated-signed-R",
+      "name": "list.inspect"
+    }
+  ],
+  "version": "1.0.0-dev-release07",
+  "subcore": "SubCore/contract.json",
+  "status": "owner-gated-structural-inspection",
+  "protocol": "linker/1",
+  "entry": "plugins.D"
 }

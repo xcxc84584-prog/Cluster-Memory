@@ -32,6 +32,7 @@ class GuideParser(argparse.ArgumentParser):
 def build_parser():
     ap=GuideParser(prog='cm',allow_abbrev=False); sp=ap.add_subparsers(dest='group',required=True)
     i=sp.add_parser('init'); i.add_argument('--root',action='append',default=[]); i.add_argument('--host',action='append',default=[]); i.add_argument('--diagnostic-read',action='store_true'); i.add_argument('--activity-certificates',action='store_true',help='Owner initialization: activity-based certificates with bounded idle and absolute lifetime'); i.add_argument('--maintenance',action='store_true',help='Owner initialization: allow bounded internal expired-data maintenance')
+    i.add_argument('--external-lists',action='store_true',help='Owner initialization: scoped external List inspection')
     au=sp.add_parser('auth'); aa=au.add_subparsers(dest='action',required=True); aa.add_parser('enroll'); o=aa.add_parser('open'); o.add_argument('--rwxd',default='1110'); aa.add_parser('status'); rv=aa.add_parser('revoke'); rv.add_argument('--environment',action='store_true')
     rt=sp.add_parser('runtime'); rs=rt.add_subparsers(dest='action',required=True)
     for action in ('serve','status','stop'): rs.add_parser(action)
@@ -79,6 +80,12 @@ def build_parser():
         if action=='read': d.add_argument('--resource',default=''); d.add_argument('--offset',type=int,default=0); d.add_argument('--length',type=int,default=4096); d.add_argument('--delivery',choices=['DD','UD','GT'],default='DD'); d.add_argument('--delivery-id'); d.add_argument('--delay',type=int,default=0)
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')
     df=gs.add_parser('dfcs'); ds=df.add_subparsers(dest='action',required=True); ds.add_parser('stats'); po=ds.add_parser('poll'); po.add_argument('--mode',choices=['UD','GT'],default='UD'); po.add_argument('--limit',type=int,default=1); ack=ds.add_parser('ack'); ack.add_argument('--delivery-id',required=True)
+    for component in ('d','e'):
+        dep=sp.add_parser(component,help='Authorized external List inspection')
+        ds=dep.add_subparsers(dest='de_kind',required=True)
+        ls=ds.add_parser('list').add_subparsers(dest='de_action',required=True)
+        ins=ls.add_parser('inspect');ins.add_argument('--id',required=True);ins.add_argument('--resource',default='');ins.add_argument('--format',required=True)
+        ins.add_argument('--expected-sha256');ins.add_argument('--expected-binding')
     h=sp.add_parser('help',help='Agent command discovery and version history')
     hs=h.add_subparsers(dest='help_action')
     l=hs.add_parser('list'); l.add_argument('--prefix',default=''); l.add_argument('--after',default=''); l.add_argument('--limit',type=int,default=50)
@@ -107,7 +114,7 @@ def main():
         a=vars(ap.parse_args(argv)); group=a.pop('group')
         if mode=='raw' and not (group=='g' and a.get('kind')=='native' and a.get('action')=='read' and a.get('delivery')=='DD'): raise Fault('INVALID_REQUEST','Raw output requires native read')
         if group=='init':
-            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance']}); auth.enroll(); result['session']=auth.open_session()
+            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists']}); auth.enroll(); result['session']=auth.open_session()
         elif group=='auth':
             action=a['action']; result=auth.enroll() if action=='enroll' else auth.open_session(a['rwxd']) if action=='open' else auth.status() if action=='status' else auth.revoke(a['environment'])
         elif group=='runtime':
@@ -154,6 +161,12 @@ def main():
         elif group=='log':
             op='log.stats' if a.pop('stats') else 'log.list'
             result=call('MainCore',op,{k:v for k,v in a.items() if v is not None})
+        elif group in ('d','e'):
+            import os
+            if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','External List inspection requires oneshot')
+            p={k:v for k,v in a.items() if k not in ('de_kind','de_action','id','format') and v is not None}
+            p.update(storage_id=a['id'],format_ref=a['format'])
+            result=call(group.upper(),'list.inspect',p,session=auth.session())
         elif group=='help':
             action=a.pop('help_action') or 'list'
             if 'command' in a:a['command']=' '.join(a['command'])

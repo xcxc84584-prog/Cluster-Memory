@@ -1,8 +1,8 @@
 {
-    "policy_authority":  "MainCore",
-    "plugin":  "D",
-    "runtime_policy":  "unavailable-de01",
-    "contract":  "de-index/1",
-    "policy_mutation":  false,
-    "ui":  "reserved-only"
+  "policy_authority": "MainCore",
+  "plugin": "D",
+  "runtime_policy": "owner-gated-read-only-structural-inspection",
+  "contract": "de-index/1",
+  "policy_mutation": false,
+  "ui": "reserved-only"
 }

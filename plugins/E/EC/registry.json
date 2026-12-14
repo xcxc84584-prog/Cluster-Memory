@@ -1,15 +1,29 @@
 {
-    "status":  "staged",
-    "plugin":  "E",
-    "events":  [
-                   {
-                       "CLI":  false,
-                       "tasks":  [
-                                     "E_T001"
-                                 ],
-                       "API":  false,
-                       "id":  "E-SCHEMA-01",
-                       "MCP":  false
-                   }
-               ]
+  "status": "partial-live-inspection",
+  "plugin": "E",
+  "events": [
+    {
+      "CLI": false,
+      "tasks": [
+        "E_T001"
+      ],
+      "API": false,
+      "id": "E-SCHEMA-01",
+      "MCP": false
+    },
+    {
+      "id": "E-LIST-INSPECT-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "E_T002"
+      ],
+      "dependencies": [
+        "MainCore",
+        "F",
+        "G"
+      ]
+    }
+  ]
 }
