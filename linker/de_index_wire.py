@@ -3,12 +3,16 @@ from common import require
 from linker.abc_wire import exact,text_id
 from linker.de_wire import tag_instance,grammar_instance,element,declaration_ref
 from security_wire import canonical
-OPS={"declare":4,"revise":5,"retire":1,"declarations":8,"put":4,"update":5,"delete":1,"get":8,"query":8}
+OPS={"declare":4,"revise":5,"retire":1,"declarations":8,"put":4,"update":5,"delete":1,"get":8,"query":8,"retrieve":8}
 def positive(v):
     require(type(v) is int and 1<=v<2**53,"INVALID_REQUEST","Expected positive safe version");return v
 def validate(plugin,op,p):
     require(plugin in ("D","E") and op in OPS,"UNSUPPORTED_OPERATION","Unknown index operation")
     require(type(p) is dict,"INVALID_REQUEST","Index request must be an object")
+    if op=="retrieve":
+        q=validate(plugin,"query",p)
+        require(q["limit"]<=4,"RESOURCE_LIMIT","Retrieval page limit is 1..4")
+        return q
     fields={
         "declare":("operation_id","id","name","description"),
         "revise":("operation_id","id","expected_revision","description"),

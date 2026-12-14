@@ -91,9 +91,14 @@
       "name": "index.query",
       "exposure": "CLI/oneshot",
       "authorization": "signed-private-environment"
+    },
+    {
+      "name": "index.retrieve",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-index-and-managed-resource-R"
     }
   ],
-  "version": "1.0.0-dev-release16",
+  "version": "1.0.0-dev-release17",
   "subcore": "SubCore/contract.json",
   "status": "owner-gated-private-index",
   "protocol": "linker/1",

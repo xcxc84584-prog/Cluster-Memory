@@ -4,7 +4,7 @@ Trusted offline fixture. Linearization is final commit, not transport delivery.
 import hashlib,time
 from common import require
 from linker.abc_wire import exact
-from linker.managed_wire import digest,MAX_BLOB
+from linker.managed_wire import digest,MAX_BLOB,number
 from linker.abc_multi_wire import ranges
 from linker.abc_permit_fixture import verify
 from .managed_cached_port import CachedPort
@@ -22,6 +22,7 @@ class SnapshotRead:
             nonce=verify(self._fixture_key,token,claims,clock());self._nonce(c,nonce)
             require(not c.execute("SELECT 1 FROM apm_stage WHERE op=?",(oid,)).fetchone(),"OPERATION_CONFLICT","Operation reserved by stage")
             m=self._get(c,s,f);require(m is not None,"MAPPING_UNAVAILABLE","Resource missing")
+            require(command.get("expected_current_revision")==m["V"] and "expected_iteration" in command and number(command["expected_iteration"])==m["I"],"VERSION_CONFLICT","READ expected head revision or iteration differs")
             a=self._get(c,s,f,t["start"]["V"])
             port=CachedPort(c,getattr(self,"_node_cache_entries",512),getattr(self,"_node_cache_budget",2<<20),readonly=True) if cache_nodes else Port(c,readonly=True)
             tree=tree_factory(port)

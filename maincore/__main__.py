@@ -28,6 +28,9 @@ def dispatch(r):
                 return b_policy.owner(c,r,pol)
             if op=='de.index.execute':
                 from .de_index import dispatch as index_dispatch
+                if r['payload'].get('request',{}).get('operation')=='index.retrieve':
+                    from .de_retrieve import dispatch as retrieve
+                    return retrieve(c,r,state_dir(),db)
                 return index_dispatch(c,r)
             if op=='abc.calibrate':
                 from .managed_calibration import dispatch as calibrate

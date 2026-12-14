@@ -110,7 +110,7 @@ def build_parser():
         ins=ls.add_parser('inspect');ins.add_argument('--id',required=True);ins.add_argument('--resource',default='');ins.add_argument('--format',required=True)
         ins.add_argument('--expected-sha256');ins.add_argument('--expected-binding')
         ix=ds.add_parser('index').add_subparsers(dest='de_action',required=True)
-        for action in ('declare','revise','retire','declarations','put','update','delete','get','query'):
+        for action in ('declare','revise','retire','declarations','put','update','delete','get','query','retrieve'):
             sub=ix.add_parser(action);src=sub.add_mutually_exclusive_group(required=True);src.add_argument('--file');src.add_argument('--stdin',action='store_true')
     h=sp.add_parser('help',help='Agent command discovery and version history')
     hs=h.add_subparsers(dest='help_action')
