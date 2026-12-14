@@ -15,6 +15,8 @@ def validate(p):
     exact(p,("plugin","scope","action","body"))
     require(p["plugin"] in ("D","E"),"INVALID_REQUEST","DE plugin")
     text_id(p["scope"]);a=p["action"];b=p["body"]
+    from linker.de_watch_wire import ACTIONS as WATCH_ACTIONS,validate as watch_validate
+    if a in WATCH_ACTIONS:return watch_validate(a,b)
     from linker.de_dfcs_wire import ACTIONS as DFCS_ACTIONS,validate as flow_validate
     if a in DFCS_ACTIONS:
         need=flow_validate(a,b)
