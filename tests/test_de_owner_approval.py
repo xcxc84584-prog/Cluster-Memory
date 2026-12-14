@@ -1,0 +1,92 @@
+"""Owner EC regression: isolated fixture state, not real administrator provisioning."""
+import secrets
+import unittest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from common import Fault
+from linker.abc_apm_fixture import run
+from linker.apm_owner import apply
+from linker.apm_owner_wire import DOMAIN
+from security_wire import canonical
+import test_abc_stage_snapshot as snapshots
+
+class OwnerApproval(unittest.TestCase):
+    def setUp(self):
+        self.x=snapshots.SnapshotTests()
+        self.x.setUp();self.addCleanup(self.x.doCleanups)
+        self.g=self.x.g
+        m=self.x.seed()
+        payload=b"new-data"
+        raw=self.x.raw(m,"UPDATE",0,8,payload)
+        token=self.g.fixture_request("a","s",raw,100)
+        source=self.g.fixture_source("a","s",raw,payload,"external",100)
+        self.m=run(self.g,"a","s",raw,token,payload,source,100)["manifest"]
+        self.o=self.m["next_origin"]-1
+        self.key=Ed25519PrivateKey.generate()
+        self.provision()
+    def provision(self):
+        public=self.key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)
+        with self.g.db(True) as c:
+            c.execute("INSERT INTO apm_owner_authority VALUES(1,?,?,?,1)",("isolated-test",1,public))
+    def body(self,**changes):
+        m=self.g.inspect("S","F")
+        b=dict(contract="owner-approval/1",deployment="isolated-test",key_epoch=1,
+               S="S",F="F",V=m["V"],I=m["I"],P=m["P"],origin=self.o,
+               start=0,end=8,permission="1000_auto",nonce=secrets.token_hex(16),
+               issued=100,expires=130)
+        b.update(changes);return b
+    def sign(self,b,key=None):
+        return (key or self.key).sign(DOMAIN+canonical(b)).hex()
+    def call(self,b,signature=None,clock=lambda:100):
+        return apply(self.g,b,signature or self.sign(b),clock=clock)
+    def fault(self,code,fn,*args,**kwargs):
+        with self.assertRaises(Fault) as err:fn(*args,**kwargs)
+        self.assertEqual(err.exception.code,code)
+    def read(self):
+        return self.x.snap(self.x.raw(self.g.inspect("S","F"),"READ",0,8))
+    def test_approve_revoke(self):
+        self.fault("ACCESS_DENIED",self.read)
+        out=self.call(self.body());self.assertEqual(out["P"],self.m["P"]+1)
+        self.assertEqual(self.read()["data"],b"new-data")
+        self.call(self.body(permission="0000_auto"))
+        self.fault("ACCESS_DENIED",self.read)
+    def test_signature_tamper_and_wrong_key(self):
+        b=self.body();sig=self.sign(b)
+        self.fault("INVALID_SIGNATURE",self.call,dict(b,end=7),sig)
+        self.fault("INVALID_SIGNATURE",self.call,b,self.sign(b,Ed25519PrivateKey.generate()))
+        self.assertEqual(self.g.inspect("S","F"),self.m)
+    def test_wrong_deployment_key_epoch_and_disabled(self):
+        self.fault("ACCESS_DENIED",self.call,self.body(deployment="other"))
+        self.fault("ACCESS_DENIED",self.call,self.body(key_epoch=2))
+        with self.g.db(True) as c:c.execute("UPDATE apm_owner_authority SET active=0 WHERE slot=1")
+        self.fault("ACCESS_DENIED",self.call,self.body())
+    def test_missing_authority(self):
+        with self.g.db(True) as c:c.execute("DELETE FROM apm_owner_authority")
+        self.fault("NOT_INITIALIZED",self.call,self.body())
+    def test_replay_stale_cas(self):
+        b=self.body();other=self.body();self.call(b)
+        self.fault("REPLAY",self.call,b)
+        self.fault("VERSION_CONFLICT",self.call,other)
+    def test_time_and_late_rollback(self):
+        self.fault("PERMIT_EXPIRED",self.call,self.body(),clock=lambda:99)
+        self.fault("PERMIT_EXPIRED",self.call,self.body(),clock=lambda:130)
+        b=self.body();ticks=iter((100,130))
+        self.fault("PERMIT_EXPIRED",self.call,b,clock=lambda:next(ticks))
+        self.assertEqual(self.g.inspect("S","F"),self.m)
+        with self.g.db() as c:
+            self.assertIsNone(c.execute("SELECT 1 FROM apm_owner_receipt WHERE nonce=?",(b["nonce"],)).fetchone())
+        self.fault("ACCESS_DENIED",self.read)
+        self.call(b)
+    def test_scope_and_permission(self):
+        self.fault("ACCESS_DENIED",self.call,self.body(permission="1101_auto"))
+        self.fault("ACCESS_DENIED",self.call,self.body(origin=1))
+        self.fault("OUT_OF_BOUNDS",self.call,self.body(end=9))
+        self.call(self.body(end=4))
+        self.fault("ACCESS_DENIED",self.read)
+    def test_revoke_during_snapshot(self):
+        self.call(self.body())
+        r=self.x.raw(self.g.inspect("S","F"),"READ",0,8)
+        def hook(phase):
+            if phase=="snapshot_authorized":self.call(self.body(permission="0000_auto"))
+        self.fault("VERSION_CONFLICT",self.x.snap,r,hook=hook)
+        self.fault("ACCESS_DENIED",self.read)
