@@ -15,8 +15,12 @@ VU telemetry, not a general load/security certification. Full regression
 and secret scanning remain required before release.
 
 Baseline workflow commit c34d2ffa5151252349c9e545dc57e6aef6abdc9f:
-Actions run 49216916291 observed in_progress, no results available.
-Do not represent historical pass counts as fresh evidence.
+Actions run 49216916291 completed successfully; all three job logs verified.
+- DE: 71/71 PASS, 0 failures/errors/skips, 27.846 s test runtime (job 151409372487). RealGF.test_signed_managed_replace passed.
+- ABC Beta: 4/4 PASS, 0 failures/errors/skips, 5.042 s (job 151409372409).
+- ABC RC3: 5/5 PASS, 0 failures/errors/skips, 2.668 s (job 151409372215).
+These counts apply to the pre-cache-fix baseline only; patched runs remain unverified.
+Evidence: https://github.com/xcxc84584-prog/Cluster-Memory/actions/runs/49216916291
 
 ## Concurrent cache correction
 
