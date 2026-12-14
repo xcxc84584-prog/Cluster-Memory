@@ -1,5 +1,5 @@
-"""Private staged SQLite index repository. Offline test fixtures only.
-No authorization, C identity evidence, production routing or live result delivery.
+"""Private SQLite index repository. Authorized declaration mode is opt-in.
+Instances and C identity evidence remain isolated fixtures only.
 """
 import hashlib,json,sqlite3
 from contextlib import contextmanager
@@ -83,6 +83,11 @@ class IndexStore:
                     require(old[0]==sig,"OPERATION_CONFLICT","Operation ID reused")
                     result=json.loads(old[1])
                 else:
+                    if self.declaration_fence is not None:
+                        from linker.de_metadata_wire import MAX_RECEIPTS,MAX_DECLARATIONS
+                        require(db.execute("SELECT count(*) FROM receipt").fetchone()[0]<MAX_RECEIPTS,"RESOURCE_LIMIT","Declaration receipt budget")
+                        if action in ("declare","revise"):
+                            require(db.execute("SELECT count(*) FROM declaration").fetchone()[0]<MAX_DECLARATIONS,"RESOURCE_LIMIT","Declaration revision budget")
                     result=fn(db)
                     db.execute("INSERT INTO receipt VALUES(?,?,?,?)",(scope,op,sig,canon(result)))
                 if self.declaration_fence is not None:self.declaration_fence()
