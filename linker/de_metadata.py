@@ -28,3 +28,14 @@ def dispatch_instance(p,doc,normalized,request_id,fence):
     check(p)
     require(normalized==command(p,request_id),"HASH_MISMATCH","Managed A instance command binding")
     return {"D":d,"E":e}[p["plugin"]](p,doc,fence)
+
+def dispatch_retrieval(p,doc,version,normalized,request_id,fence):
+    from plugins.D.tasks.D_T004 import execute as d
+    from plugins.E.tasks.E_T004 import execute as e
+    require(normalized==command(p,request_id),"HASH_MISMATCH","Managed retrieval command binding")
+    return {"D":d,"E":e}[p["plugin"]](p,doc,version,fence)
+
+def classify_survivors(plugin,anchor,current,ranges,*,key=False):
+    from plugins.D.tasks.D_T004 import validate_survivors as d
+    from plugins.E.tasks.E_T004 import validate_survivors as e
+    return {"D":d,"E":e}[plugin](anchor,current,ranges,key=key)
