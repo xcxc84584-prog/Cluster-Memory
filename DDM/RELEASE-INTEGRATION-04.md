@@ -1,0 +1,13 @@
+# Release integration 04 — maintenance scheduler
+Base 6a3841a262df1f80a7e793a9dc42d81a563e39e8; PR #2. Previous run 49243845562: Windows and Ubuntu both completed successfully, 10 regression steps per platform, with Windows-native builds and platform-specific skips as documented.
+
+## Implemented EC
+Owner initialization: `cm init --root PATH --activity-certificates --maintenance`. Existing installations are unchanged; migration/owner UI not implemented. `cm maintenance tick/status/serve` -> signed Linker -> MainCore owner opt-in and 0110 (W+X) -> GMAINT_T001/T002 CP/VU -> G private schedule -> bounded DFCS expiry GC -> final VU -> SQLite commit -> TrLog. No caller-supplied path, cutoff, job code, or permission. System expiry housekeeping, not arbitrary user DELETE; user content/FG revisions never removed. G prior lazy expiry behavior remains. A single transaction serializes due check, reclamation and latest schedule receipt across processes; restart reads persisted due time; no distributed lease needed for this local transaction. Last run clock rollback fails closed. Final VU not a linearizable cross-database commit fence. Logs flush using existing G mechanism; durable latest schedule result is not a full audit outbox.
+
+`cm maintenance serve` is a foreground loop; pinned signed session, no automatic enrollment, renewal, escalation, or replay on uncertain failure. Ctrl+C stops. It is autonomous while running, not an installed OS service or perpetual daemon. Stop on session expiry/revoke/error. Non-security CLI tuning via existing W-authorized config: maintenance_interval_seconds 15..3600 default 60; maintenance_batch 1..256 default 64. Max batch applies to combined expired payload and receipt operations; retention remains original policy. Logical bytes reclaimed, not file shrink. No VACUUM. Current schedule reads config at tick, changes are not instant wakeups.
+
+## D/E
+Private fixture scheduled_tick uses due cursor, exponential retry backoff, persistent next_due, ticket/generation/attempt/deadline CAS and event reset. Unknown evidence remains quarantined. Legacy manual tick preserved. No live C evidence provider/owner authorization yet; do not wire fixture into production or claim D/E autonomous data repair. FG collector stays private and dry-run by default; production owner and root pinning gates unresolved. No arbitrary FG GC route or fixture takeover.
+
+## Open
+ABCDE production task coverage, all DFCS business adapters, D/E authoritative events/provider, FG production maintenance and bounded incremental mark/sweep, service identity, zero-environment installer, TB benchmarks, external List release, full test suite and security review. CI records actual results; this change does not approve release or alter main.

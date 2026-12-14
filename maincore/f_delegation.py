@@ -33,10 +33,10 @@ def schema(c):
 def digest(r):
     return hashlib.sha256(canonical(unsigned(r))).hexdigest()
 
-def parent_admit(c,r,sid,row,expiry):
+def parent_admit(c,r,sid,row,expiry,delegated=False):
     p=r["payload"]
     op=r["operation"]; need=need_for(op)
-    require(op in ALL_F_OPS and "delegation" not in r,
+    require(op in ALL_F_OPS and ("delegation" not in r or (delegated and op in ("calculate","reverse"))),
             "ACCESS_DENIED","Unsupported F operation")
     require(mask(row[2]) & need == need,"ACCESS_DENIED","F permission insufficient")
     if op in REG_READ+REG_WRITE:

@@ -7,7 +7,8 @@
     "semantic_ref": "linker/abc_wire.py#LocationCode"
   },
   "policy_authority": "MainCore",
-  "runtime_policy": "unavailable-stage01",
+  "runtime_policy": "owner-gated-read-only-point-location",
   "policy_mutation": false,
-  "ui": "reserved-only"
+  "ui": "reserved-only",
+  "coordinates": "S,F,L,W,V; explicit F coordinate version and binding token"
 }

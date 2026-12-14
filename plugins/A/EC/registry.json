@@ -1,0 +1,30 @@
+{
+  "plugin": "A",
+  "status": "live-structural-preparation",
+  "events": [
+    {
+      "id": "A-COMMAND-NORMALIZE-02",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "A_T002"
+      ],
+      "dependencies": [
+        "MainCore"
+      ]
+    },
+    {
+      "id": "A-COMMAND-PREPARE-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "A_T003"
+      ],
+      "dependencies": [
+        "MainCore"
+      ]
+    }
+  ]
+}

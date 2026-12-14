@@ -1,5 +1,6 @@
 """C multi-span DELETE plan; no mutation or authorization."""
 from common import require
+from linker.managed_coordinate import binding
 from linker.abc_wire import exact,location
 from linker.managed_wire import number,digest
 from linker.abc_multi_wire import ranges
@@ -8,7 +9,7 @@ def CP(p):
     exact(p,("command","anchor","current","old_extents","current_extents"))
     c,a,m=p["command"],p["anchor"],p["current"]
     require(c["operation"]=="DELETE" and c.get("location_code")=="11","UNSUPPORTED_OPERATION","Multi-span DELETE requires 11")
-    require(c.get("coordinate_version")=="byte-gap/fixture" and c.get("binding_token")=="binary/fixture","UNSUPPORTED_TARGET","Fixture binding")
+    require(binding(c),"UNSUPPORTED_TARGET","Fixture binding")
     require(c["target"]["kind"]=="coordinate_range","UNSUPPORTED_TARGET","Range required")
     for x in (c["target"]["start"],c["target"]["end"]):
         require(x["S"]==a["S"]==m["S"] and x["F"]==a["F"]==m["F"] and x["V"]==a["V"] and number(x["L"])==1,"INVALID_REQUEST","Coordinate identity")

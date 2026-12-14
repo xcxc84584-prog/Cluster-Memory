@@ -1,0 +1,18 @@
+# Release integration 03 — scoped DFCS data plane
+Base 11d7a03f2959004fd2081031f301dfe68a4ef581; PR #2, not a release approval.
+
+## Previous CI
+Run 49242876308: Windows and Ubuntu jobs success. Seven named regression steps each; Linux real GF stream explicitly platform-skipped; seven Windows native build scripts passed.
+
+## EC and tasks
+Existing GDFCS_T001/2/3/4 retain their own AE/CP/VU/TrLog. G-private dfcs_pool is a storage helper, not a public command or grant issuer. CLI/MCP adapter can continue existing Linker G operations native.read, dfcs.poll/ack/stats. No new permission-setting or arbitrary payload command. Existing G read snapshot remains R (1000). DD directly returns after VU; UD stores lossless zlib snapshots; GT independent records due in sequence order; poll -> revalidate -> delivered -> ACK. No auto replay, no change to GT meaning.
+
+- Pool identity = (session, TECC, policy version, exact Task RWXD). VU returns permission, never use a user-provided mask. 0000 refuses ordinary access. SQL receipt, payload, candidate, state update, ACK all use exact partition. Duplicate delivery ID across different pools of same session is a conflict without revealing the other receipt. New scope cannot inherit old deliveries. No cross-pool relabel/transfer interface; future cross-pool transfers require independent VU and no escalation.
+- Generic storage supports 15 nonzero masks in isolated tests, with 0000 denial. This is not 15 production business adapters; only G diagnostic R has real production delivery routing. A/B/C/D/E/F integration still open. Stats list 16 categories and hide counts of masks not covered by the current session; accessible means session ceiling, not permission to invoke a business route. No preallocation of 16 physical caches.
+- Indexed due scan returns descriptors before reading blobs, bounded response budget 1,000,000 bytes and max raw per entry 999,488 bytes, chosen for 2 MiB Linker control frame. Existing capacity/entries remain authority policy; large payloads require existing authorized stream, not JSON queue.
+- SHA-256 of raw canonical payload for new rows; bounded decompression and strict frame completeness. This detects accidental data corruption, not an attacker with direct DB write access. Legacy rows retain NULL digest and length/parse checks; no claim of historical integrity. Transactional additive schema migration. Global stored-byte quota still applies.
+- Activity certificate: enqueue due must precede current idle and absolute deadline; require >=2 remaining admissions at submission, not a reservation or guarantee of eventual ACK. Every delivery and ACK requires live VU, no renewal by status or checkpoints. MainCore auth.check intersects live max_rwxd. Recheck after materialization before marking; not a linearizable cross-process commit fence, tiny post-check race remains. Dormant/revoked/policy-changed session denied; old bytes reclaimed at absolute expiry (lazy). No new session migration or revival.
+- No autonomous scheduling/physical compaction or global per-pool TB throughput certification. Actual test results recorded separately; no permissions relaxed, no test-only limits removed. 
+
+## Verification
+New pool tests: all 15 exact SQL partitions, cross-scope and 0000 denial, attenuation, GT ordering, corrupt/compressed frames, legacy migration. Synthetic grants only for storage contract tests, not real authority-issued all-mask grants. Activity tests execute real CLI including valid signed session, enqueue/poll/ACK, idle/budget and revoke/policy ceiling. Legacy DFCS test suite added to CI. No user data used.

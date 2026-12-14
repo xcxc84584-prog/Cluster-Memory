@@ -1,16 +1,64 @@
 """PowerShell-friendly CLI; all requests use Linker."""
-import argparse,json,sys
+import argparse,json,sys,re
 from pathlib import Path
 from common import call,Fault
 import security_client as auth
-def main():
-    ap=argparse.ArgumentParser(prog='cm'); sp=ap.add_subparsers(dest='group',required=True)
-    i=sp.add_parser('init'); i.add_argument('--root',action='append',default=[]); i.add_argument('--host',action='append',default=[]); i.add_argument('--diagnostic-read',action='store_true')
+class GuideParser(argparse.ArgumentParser):
+    def __init__(self,*args,**kwargs):
+        kwargs.setdefault("allow_abbrev",False)
+        super().__init__(*args,**kwargs)
+    def error(self,message):
+        # Do not echo user-supplied values (they may contain secrets).
+        m=re.search(r"argument (group|action|kind|a_action|c_action|abc_action|config_action|maintenance_action|index_action|registry_action|help_action): invalid choice: '([a-z][a-z0-9-]{0,63})'",message)
+        if m:
+            path=(self.prog.removeprefix("cm").strip()+" "+m.group(2)).strip()
+            try: call("CLIHelp","describe",{"command":path})
+            except Fault as e:
+                if e.code=="COMMAND_REMOVED":raise
+            raise Fault("CLI_UNKNOWN_COMMAND","Unknown command; run cm help list or cm help describe COMMAND")
+        if "not allowed with argument" in message: code="CLI_ARGUMENT_CONFLICT"
+        elif "required" in message: code="CLI_REQUIRED_ARGUMENT"
+        elif "unrecognized arguments" in message: code="CLI_UNKNOWN_ARGUMENT"
+        elif "invalid choice" in message: code="CLI_INVALID_CHOICE"
+        else: code="CLI_INVALID_ARGUMENT"
+        # Expose only option names registered on this parser, never supplied values.
+        names={flag for a in self._actions for flag in a.option_strings if flag.startswith("--")}
+        detail=""
+        if code=="CLI_REQUIRED_ARGUMENT":
+            missing=sorted(names.intersection(re.findall(r"--[a-z][a-z0-9-]*",message)))
+            if missing:detail=" Missing: "+", ".join(missing)+"."
+        raise Fault(code,"Invalid command arguments."+detail+" Run cm help describe COMMAND or COMMAND --help")
+
+def build_parser():
+    ap=GuideParser(prog='cm',allow_abbrev=False); sp=ap.add_subparsers(dest='group',required=True)
+    i=sp.add_parser('init'); i.add_argument('--root',action='append',default=[]); i.add_argument('--host',action='append',default=[]); i.add_argument('--diagnostic-read',action='store_true'); i.add_argument('--activity-certificates',action='store_true',help='Owner initialization: activity-based certificates with bounded idle and absolute lifetime'); i.add_argument('--maintenance',action='store_true',help='Owner initialization: allow bounded internal expired-data maintenance')
+    i.add_argument('--owner-policy-public-key',help='Owner initialization: external Ed25519 public key only; no private key')
+    i.add_argument('--index-management',action='store_true',help='Owner initialization: private D/E index CRUD')
+    i.add_argument('--locator',action='store_true',help='Owner initialization: scoped C locator')
+    i.add_argument('--external-lists',action='store_true',help='Owner initialization: scoped external List inspection')
     au=sp.add_parser('auth'); aa=au.add_subparsers(dest='action',required=True); aa.add_parser('enroll'); o=aa.add_parser('open'); o.add_argument('--rwxd',default='1110'); aa.add_parser('status'); rv=aa.add_parser('revoke'); rv.add_argument('--environment',action='store_true')
     rt=sp.add_parser('runtime'); rs=rt.add_subparsers(dest='action',required=True)
     for action in ('serve','status','stop'): rs.add_parser(action)
     ab=sp.add_parser('abc'); aba=ab.add_subparsers(dest='abc_action',required=True); e=aba.add_parser('execute'); src=e.add_mutually_exclusive_group(required=True); src.add_argument('--file'); src.add_argument('--stdin',action='store_true')
-    sp.add_parser('status'); logs=sp.add_parser('log'); logs.add_argument('--limit',type=int,default=20)
+    aprep=sp.add_parser('a',help='Prepare and normalize ABC CRUD requests; never executes')
+    aps=aprep.add_subparsers(dest='a_action',required=True)
+    an=aps.add_parser('normalize');src=an.add_mutually_exclusive_group(required=True);src.add_argument('--file');src.add_argument('--stdin',action='store_true')
+    ac=aps.add_parser('prepare')
+    ac.add_argument('--operation',choices=['CREATE','INSERT','READ','UPDATE','DELETE'],required=True)
+    ac.add_argument('--operation-id',required=True);ac.add_argument('--target',required=True,help='JSON target object')
+    ac.add_argument('--location-code',choices=['00','01','10','11']);ac.add_argument('--coordinate-version');ac.add_argument('--binding-token')
+    ac.add_argument('--expected-current-revision');ac.add_argument('--expected-iteration')
+    ac.add_argument('--data-file',help='Explicit local input file, maximum 1 MiB; never mounted or written')
+    ac.add_argument('--data-id');ac.add_argument('--encoding',choices=['utf8','utf16le','utf16be','binary'])
+    sp.add_parser('status'); logs=sp.add_parser('log',help='Query TrLog or build UTC performance series')
+    logs.add_argument('--limit',type=int); logs.add_argument('--before',type=int,help='Cursor from next_before')
+    logs.add_argument('--event'); logs.add_argument('--plugin'); logs.add_argument('--trace-id')
+    logs.add_argument('--stats',action='store_true'); logs.add_argument('--bucket-seconds',type=int)
+    cfg=sp.add_parser('config',help='Non-security settings only'); ca=cfg.add_subparsers(dest='config_action',required=True)
+    ca.add_parser('list'); cs=ca.add_parser('set'); cs.add_argument('key',choices=['page_size','stats_scan','maintenance_interval_seconds','maintenance_batch']); cs.add_argument('value',type=int)
+    mt=sp.add_parser('maintenance',help='Owner-authorized maintenance; foreground scheduler')
+    ma=mt.add_subparsers(dest='maintenance_action',required=True)
+    ma.add_parser('status'); ma.add_parser('tick'); ma.add_parser('serve'); ma.add_parser('index-tick')
     fp=sp.add_parser('f'); fpa=fp.add_subparsers(dest='action',required=True)
     for action in ('calculate','reverse','batch'):
         fop=fpa.add_parser(action); fop.add_argument('--id',required=True); fop.add_argument('--resource',default=''); fop.add_argument('--format',required=True); fop.add_argument('--template',choices=['utf8','utf16le','utf16be','fixed']); fop.add_argument('--coordinate-version'); fop.add_argument('--binding-token'); fop.add_argument('--row-bytes',type=int); fop.add_argument('--word-bytes',type=int)
@@ -45,16 +93,54 @@ def main():
         if action=='read': d.add_argument('--resource',default=''); d.add_argument('--offset',type=int,default=0); d.add_argument('--length',type=int,default=4096); d.add_argument('--delivery',choices=['DD','UD','GT'],default='DD'); d.add_argument('--delivery-id'); d.add_argument('--delay',type=int,default=0)
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')
     df=gs.add_parser('dfcs'); ds=df.add_subparsers(dest='action',required=True); ds.add_parser('stats'); po=ds.add_parser('poll'); po.add_argument('--mode',choices=['UD','GT'],default='UD'); po.add_argument('--limit',type=int,default=1); ack=ds.add_parser('ack'); ack.add_argument('--delivery-id',required=True)
+    cp=sp.add_parser('c',help='Locate a point in an authorized mounted resource')
+    cs=cp.add_subparsers(dest='c_action',required=True)
+    for action in ('calculate','reverse'):
+        co=cs.add_parser(action);co.add_argument('--id',required=True);co.add_argument('--resource',default='')
+        co.add_argument('--format',required=True);co.add_argument('--coordinate-version',required=True)
+        co.add_argument('--binding-token',required=action=='reverse');co.add_argument('--expected-revision')
+        if action=='calculate':co.add_argument('--address',type=int,required=True)
+        else:co.add_argument('--coordinate',required=True,help='JSON point with S,F,L,W,V')
+    cal=cs.add_parser('calibrate');cal.add_argument('--storage',required=True);cal.add_argument('--resource',required=True)
+    cal.add_argument('--expected-revision');cal.add_argument('--start',type=int);cal.add_argument('--end',type=int)
+    for component in ('d','e'):
+        dep=sp.add_parser(component,help='Authorized external List inspection')
+        ds=dep.add_subparsers(dest='de_kind',required=True)
+        ls=ds.add_parser('list').add_subparsers(dest='de_action',required=True)
+        ins=ls.add_parser('inspect');ins.add_argument('--id',required=True);ins.add_argument('--resource',default='');ins.add_argument('--format',required=True)
+        ins.add_argument('--expected-sha256');ins.add_argument('--expected-binding')
+        ix=ds.add_parser('index').add_subparsers(dest='de_action',required=True)
+        for action in ('declare','revise','retire','declarations','put','update','delete','get','query','retrieve'):
+            sub=ix.add_parser(action);src=sub.add_mutually_exclusive_group(required=True);src.add_argument('--file');src.add_argument('--stdin',action='store_true')
+    h=sp.add_parser('help',help='Agent command discovery and version history')
+    hs=h.add_subparsers(dest='help_action')
+    l=hs.add_parser('list'); l.add_argument('--prefix',default=''); l.add_argument('--after',default=''); l.add_argument('--limit',type=int,default=50)
+    for action in ('describe','history','examples'):
+        d=hs.add_parser(action); d.add_argument('command',nargs='+')
+        if action=='history':d.add_argument('--after',type=int,default=0);d.add_argument('--limit',type=int,default=50)
+    ch=hs.add_parser('changes'); ch.add_argument('--since',type=int,default=0);ch.add_argument('--limit',type=int,default=50)
+    er=hs.add_parser('explain');er.add_argument('code')
+    co=hs.add_parser('component');co.add_argument('component',choices=['A','B','C','D','E','F','G','MainCore','CLIHelp','Runtime'])
+    hs.add_parser('capabilities');hs.add_parser('doctor')
+    di=hs.add_parser('diff');di.add_argument('command',nargs='+');di.add_argument('--from',dest='from_revision',required=True,type=int);di.add_argument('--to',dest='to_revision',type=int)
+    ck=hs.add_parser('check');ck.add_argument('command',nargs='+');ck.add_argument('--fingerprint',required=True)
+    re_cmd=hs.add_parser('resolve');re_cmd.add_argument('command',nargs='+')
+    hs.add_parser('snapshot')
+    es=hs.add_parser('errors');es.add_argument('--prefix',default='');es.add_argument('--after',default='');es.add_argument('--limit',type=int,default=50)
+    return ap
+
+def main():
+    ap=build_parser()
     argv=sys.argv[1:]; mode='json'
     if '--output' in argv:
         n=argv.index('--output'); mode=argv[n+1] if n+1<len(argv) else ''; del argv[n:n+2]
     if '--json' in argv: argv.remove('--json'); mode='json'
-    if mode not in ('json','compact','raw'): ap.error('output must be json, compact or raw')
-    a=vars(ap.parse_args(argv)); group=a.pop('group')
     try:
+        if mode not in ('json','compact','raw'): raise Fault("CLI_INVALID_CHOICE","output must be json, compact or raw")
+        a=vars(ap.parse_args(argv)); group=a.pop('group')
         if mode=='raw' and not (group=='g' and a.get('kind')=='native' and a.get('action')=='read' and a.get('delivery')=='DD'): raise Fault('INVALID_REQUEST','Raw output requires native read')
         if group=='init':
-            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read']}); auth.enroll(); result['session']=auth.open_session()
+            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists'],'owner_policy_public_key':a['owner_policy_public_key'],'locator_enabled':a['locator'],'index_management_enabled':a['index_management']}); auth.enroll(); result['session']=auth.open_session()
         elif group=='auth':
             action=a['action']; result=auth.enroll() if action=='enroll' else auth.open_session(a['rwxd']) if action=='open' else auth.status() if action=='status' else auth.revoke(a['environment'])
         elif group=='runtime':
@@ -91,6 +177,25 @@ def main():
                     p['items']=json.loads(raw.decode('utf-8-sig'))
                     if len(json.dumps(p,ensure_ascii=True))>1900000: raise Fault('RESOURCE_LIMIT','Batch request exceeds Linker frame budget')
             result=call('F',op,p,session=auth.session())
+        elif group=='a':
+            from linker.abc_wire import decode,MAX_FRAME
+            action=a.pop('a_action')
+            if action=='normalize':
+                if a.get('file'):
+                    with Path(a['file']).open('rb') as fh:raw=fh.read(MAX_FRAME+1)
+                else:raw=sys.stdin.buffer.read(MAX_FRAME+1)
+                result=call('A','command.normalize',decode(raw))
+            else:
+                import base64
+                p={k:v for k,v in a.items() if v is not None}
+                p['target']=decode(p['target'].encode('utf8'))
+                source=p.pop('data_file',None)
+                if source is not None:
+                    with Path(source).open('rb') as fh:raw=fh.read((1<<20)+1)
+                    if len(raw)>1<<20:raise Fault('RESOURCE_LIMIT','Inline payload exceeds 1 MiB budget')
+                    p['data']=base64.b64encode(raw).decode('ascii')
+                    p.setdefault('data_id','payload');p.setdefault('encoding','utf8')
+                result=call('A','command.prepare',p)
         elif group=='abc':
             from linker.abc_wire import decode,MAX_FRAME
             if a.get('file'):
@@ -98,7 +203,46 @@ def main():
             else:raw=sys.stdin.buffer.read(MAX_FRAME+1)
             result=call('MainCore','abc.execute',decode(raw),session=auth.session())
         elif group=='status': result=call('MainCore','status',{})
-        elif group=='log': result=call('MainCore','log.list',a)
+        elif group=='log':
+            op='log.stats' if a.pop('stats') else 'log.list'
+            result=call('MainCore',op,{k:v for k,v in a.items() if v is not None})
+        elif group=='c':
+            import os
+            from linker.abc_wire import decode
+            if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','C locator requires oneshot')
+            action=a.pop('c_action')
+            if action=='calibrate':
+                p={k:v for k,v in a.items() if k not in ('storage','resource') and v is not None}
+                p.update(S=a['storage'],F=a['resource'])
+                result=call('C','managed.calibrate',p,session=auth.session())
+            else:
+                p={k:v for k,v in a.items() if k not in ('id','format') and v is not None}
+                p.update(storage_id=a['id'],format_ref=a['format'])
+                if action=='reverse':p['coordinate']=decode(p['coordinate'].encode('utf8'))
+                result=call('C','locate.'+action,p,session=auth.session())
+        elif group in ('d','e'):
+            import os
+            if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','External List inspection requires oneshot')
+            if a['de_kind']=='index':
+                from linker.abc_wire import decode,MAX_FRAME
+                if a.get('file'):
+                    with Path(a['file']).open('rb') as fh:raw=fh.read(MAX_FRAME+1)
+                else:raw=sys.stdin.buffer.read(MAX_FRAME+1)
+                result=call(group.upper(),'index.'+a['de_action'],decode(raw),session=auth.session())
+            else:
+                p={k:v for k,v in a.items() if k not in ('de_kind','de_action','id','format') and v is not None}
+                p.update(storage_id=a['id'],format_ref=a['format'])
+                result=call(group.upper(),'list.inspect',p,session=auth.session())
+        elif group=='help':
+            action=a.pop('help_action') or 'list'
+            if 'command' in a:a['command']=' '.join(a['command'])
+            result=call('CLIHelp',action,{k:v for k,v in a.items() if v is not None})
+        elif group=='maintenance':
+            from linker.maintenance_client import execute
+            result=execute(a['maintenance_action'],auth.session())
+        elif group=='config':
+            action=a.pop('config_action')
+            result=call('MainCore','log.config.get',{}) if action=='list' else call('MainCore','log.config.set',a,session=auth.session())
         else:
             op=a.pop('kind')+'.'+a.pop('action'); p={k:v for k,v in a.items() if v is not None}
             if 'id' in p: p['storage_id']=p.pop('id')
@@ -112,5 +256,8 @@ def main():
         else: print(json.dumps({'status':'success','result':result},ensure_ascii=True,indent=2 if mode=='json' else None,separators=None if mode=='json' else (',',':')))
         return 0
     except (Fault,ValueError,OSError) as e:
-        print(json.dumps({'status':'error','code':getattr(e,'code','INVALID_REQUEST'),'message':str(e) if isinstance(e,Fault) else 'Invalid input'},ensure_ascii=True),file=sys.stderr if mode=='raw' else sys.stdout); return 1
+        from linker.error_contract import envelope
+        code=getattr(e,'code','INVALID_REQUEST')
+        print(json.dumps({'status':'error','code':code,'message':str(e) if isinstance(e,Fault) else 'Invalid input',
+            'error':getattr(e,'detail',None) or envelope(code,{'target':'CLI','operation':'parse-or-dispatch'})},ensure_ascii=True),file=sys.stderr if mode=='raw' else sys.stdout); return 1
 if __name__=='__main__': sys.exit(main())
