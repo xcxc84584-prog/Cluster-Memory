@@ -14,7 +14,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITES = {
-    "de": ("test_de_*.py", 132),
+    "de": ("test_de_*.py", 139),
     "abc-contracts": ("test_abc_stage[12].py", 22),
     "abc-beta": ("test_abc_stage_beta.py", 4),
     "abc-rc3": ("test_abc_stage_rc3.py", 5),
