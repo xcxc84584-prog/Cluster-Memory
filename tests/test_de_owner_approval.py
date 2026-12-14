@@ -108,3 +108,17 @@ class OwnerApproval(unittest.TestCase):
         self.fault("INVALID_REQUEST",apply,self.g,list(b.items()),self.sign(b))
         extra=dict(b,actor="forged")
         self.fault("INVALID_REQUEST",self.call,extra)
+
+    def test_gc_preserves_authority_and_receipts(self):
+        from plugins.G.managed_maintenance import collect
+        b=self.body();self.call(b)
+        with self.g.db() as c:
+            authority=c.execute("SELECT * FROM apm_owner_authority").fetchall()
+            receipts=c.execute("SELECT * FROM apm_owner_receipt").fetchall()
+        collect(self.g,True)
+        with self.g.db(True) as c:
+            self.assertEqual(c.execute("SELECT * FROM apm_owner_authority").fetchall(),authority)
+            self.assertEqual(c.execute("SELECT * FROM apm_owner_receipt").fetchall(),receipts)
+            c.execute("CREATE TABLE unknown_owner_extension(id INTEGER)")
+        self.fault("INVALID_CONFIG",collect,self.g,True)
+        self.fault("REPLAY",self.call,b)
