@@ -7,6 +7,7 @@ from security_wire import mask
 from linker.managed_wire import digest
 from linker.de_metadata_wire import validate
 from linker.de_metadata import dispatch
+from linker.de_abc_policy import command as normalize_command,authorize
 from .security import schema
 from .abc_admission import authenticate
 
@@ -31,8 +32,8 @@ def execute(c,r,pol,root):
         sid,rid,trace,row,env=authenticate(c,r,live)
         grant=c.execute("SELECT policy_version,declaration_rwxd,instance_rwxd FROM de_metadata_grant WHERE eid=? AND tecc=? AND plugin=? AND scope=?",(row[0],env[1],p["plugin"],p["scope"])).fetchone()
         require(grant is not None and grant[0]==live["policy_version"],"ACCESS_DENIED","DE metadata scope not granted")
-        cap=mask(row[2])&mask(live["max_rwxd"])&mask(grant[1])&0b1101
-        require(cap&need==need,"ACCESS_DENIED","Declaration permission insufficient")
+        cap=mask(row[2])&mask(live["max_rwxd"])&0b1101
+        authorize(grant[1],need,cap)
         return sid,rid,trace,row[0],env[1],grant,row[3]
     def audit(kind,code,task=None):
         ts=datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -59,7 +60,8 @@ def execute(c,r,pol,root):
             private_scope=digest([eid,tecc,p["scope"]])
             target=root/"de-metadata"
             target.mkdir(mode=0o700,exist_ok=True)
-            result=dispatch(p,private_scope,target,fence)
+            normalized=normalize_command(p,rid)
+            result=dispatch(p,private_scope,target,fence,normalized,rid)
             audit("VU_NORMAL","SUCCESS",result["diagnostic"]["task"])
             return result
     except Fault as exc:
