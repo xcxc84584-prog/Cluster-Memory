@@ -25,7 +25,7 @@ def dispatch(r):
                 return execute(c,r,pol,state_dir(),db)
             if op=='de.declaration':
                 from .de_metadata import execute
-                return execute(c,r,pol,state_dir())
+                return execute(c,r,pol,state_dir(),db)
             if op.startswith('auth.'):
                 try:
                     result=auth_handle(c,op,p,pol)
