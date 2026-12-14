@@ -6,8 +6,9 @@ import {resolve,basename} from "node:path";
 const dist=resolve("plugins/UI/dist");
 const mime={js:"text/javascript",css:"text/css",html:"text/html",svg:"image/svg+xml"};
 const server=createServer(async(req,res)=>{
-  const name=req.url==="/"? "index.html":req.url.slice(1);
-  if(!/^[a-z.-]+$/.test(name)||basename(name)!==name){res.writeHead(404).end();return;}
+  const pathname=new URL(req.url,"http://127.0.0.1").pathname;
+  const name=pathname==="/"? "index.html":pathname.slice(1);
+  if(!/^[a-z0-9.-]+$/.test(name)||basename(name)!==name){res.writeHead(404).end();return;}
   try{const data=await readFile(resolve(dist,name));res.writeHead(200,{"Content-Type":mime[name.split(".").pop()]||"application/octet-stream"}).end(data);}
   catch{res.writeHead(404).end();}
 });
