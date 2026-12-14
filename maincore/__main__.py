@@ -25,7 +25,20 @@ def dispatch(r):
                 return b_policy.owner(c,r,pol)
             if op=='abc.execute':
                 from .abc_beta import execute
-                return execute(c,r,pol,state_dir(),db)
+                try:
+                    return execute(c,r,pol,state_dir(),db)
+                except Fault as exc:
+                    c.rollback()
+                    loc=(exc.detail or {}).get("location",{})
+                    if exc.code=="SEGMENT_NOT_AUTHORIZED" or loc.get("operation")=="segment.evaluate":
+                        try:
+                            trlog_store.append(c,[dict(timestamp=__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+                                type="VU_WARNING",plugin="B",task_id="B_T007",ec_id="abc.execute",phase="VU",
+                                status="denied",code=exc.code,account=pol["principal"],ip=None,
+                                request_id=r["request_id"],trace_id=r["trace_id"])])
+                            c.commit()
+                        except (Fault,sqlite3.Error):c.rollback()
+                    raise
             if op.startswith('auth.'):
                 try:
                     result=auth_handle(c,op,p,pol)

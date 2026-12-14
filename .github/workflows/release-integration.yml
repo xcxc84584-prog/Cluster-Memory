@@ -79,6 +79,9 @@ jobs:
       - name: C scoped point locator regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_c_locator_release.py -v
+      - name: B managed segment policy regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_b_segment_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v
