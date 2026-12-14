@@ -21,8 +21,13 @@ LIMIT=1<<20
 SESSION_REQUEST_LIMIT=4096
 class AuthorityStore(SnapshotStore):
     def __init__(self,root,key):
-        self.fence=None;self.segment_guard=None
+        self.fence=None;self.segment_guard=None;self.managed_scope=None
         super().__init__(root,key)
+    def _session(self,c,s,f,actor,session):
+        if self.managed_scope is None:return super()._session(c,s,f,actor,session)
+        a,b,e,sid,local=self.managed_scope
+        require((s,f,actor,session)==(a,b,e,sid),"ACCESS_DENIED","Managed grant scope differs")
+        return local
     def _check(self,c,s,f,rows,need,cap,actor,policy):
         if self.segment_guard is not None:self.segment_guard.check(rows,need,cap)
         return super()._check(c,s,f,rows,need,cap,actor,policy)
@@ -38,7 +43,9 @@ class AuthorityStore(SnapshotStore):
                 yield c
                 if write and self.fence is not None:hold.enter_context(self.fence())
 def execute(c,r,pol,root,authority_db):
-    require(pol.get("abc_beta_enabled") is True,"FEATURE_DISABLED","ABC beta not enabled by owner")
+    managed=pol.get("abc_managed_enabled") is True
+    enabled="abc_managed_enabled" if managed else "abc_beta_enabled"
+    require(pol.get(enabled) is True,"FEATURE_DISABLED","ABC storage not enabled by owner")
     require((r.get("target"),r.get("operation"))==("MainCore","abc.execute"),"ACCESS_DENIED","ABC beta route")
     require(type(r.get("auth")) is dict,"AUTH_REQUIRED","ABC signed session required")
     p=r["payload"];exact(p,("command",),("data",))
@@ -49,19 +56,24 @@ def execute(c,r,pol,root,authority_db):
     except (ValueError,binascii.Error):require(False,"INVALID_REQUEST","Invalid base64 data")
     require(len(data)<=LIMIT and (op not in ("READ","DELETE") or not data),"RESOURCE_LIMIT","Beta payload")
     # Isolated beta store and key must already exist; never create from agent request.
-    root=root/"abc-beta"
+    if managed:
+        from .managed_owner import location,grant
+        root=location(root,pol)
+    else:root=root/"abc-beta"
     schema(c)
     with c:
         c.execute("BEGIN IMMEDIATE")
         current=c.execute("SELECT val FROM policy WHERE key=\x27active\x27").fetchone()
         require(current is not None,"POLICY_CHANGED","Authority unavailable")
         live=json.loads(current[0])
-        require(live.get("abc_beta_enabled") is True and live["policy_version"]==pol["policy_version"],"POLICY_CHANGED","Beta policy changed")
+        require(live.get(enabled) is True and live["policy_version"]==pol["policy_version"],"POLICY_CHANGED","Beta policy changed")
         sid,rid,trace,row,env=authenticate(c,r,live)
         cap=mask(row[2])&mask(live["max_rwxd"])&0b1101
         require(cap&need==need,"ACCESS_DENIED","MainCore session ceiling")
         b_policy.effective(live,"MainCore","abc.execute",cap,need,r)
         actor=row[0]
+        local_grant=grant(live,s,f,actor,cap) if managed else None
+        if managed:require(mask(local_grant[0])&need==need,"ACCESS_DENIED","Managed resource grant lacks required permission")
         require(not c.execute("SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone(),"REPLAY_DENIED","Request already accepted")
         require(c.execute("SELECT count(*) FROM accepted_requests WHERE sid=?",(sid,)).fetchone()[0]<SESSION_REQUEST_LIMIT,"RESOURCE_LIMIT","Session request quota")
         activity.consume(c,sid)
@@ -73,7 +85,7 @@ def execute(c,r,pol,root,authority_db):
         current=cc.execute("SELECT val FROM policy WHERE key='active'").fetchone()
         require(current is not None,"POLICY_CHANGED","Authority unavailable")
         live=json.loads(current[0])
-        require(live.get("abc_beta_enabled") is True and live["policy_version"]==pol["policy_version"],"POLICY_CHANGED","Beta policy changed")
+        require(live.get(enabled) is True and live["policy_version"]==pol["policy_version"],"POLICY_CHANGED","Beta policy changed")
         _,_,_,rr,ee=authenticate(cc,r,live)
         accepted=cc.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()
         require(accepted==(trace,r["operation"]),"ACCESS_DENIED","Authority receipt missing")
@@ -89,6 +101,7 @@ def execute(c,r,pol,root,authority_db):
                 yield
         finally:cc.close()
     store=AuthorityStore(root,key)
+    if managed:store.managed_scope=(s,f,actor,sid,local_grant)
     store.segment_guard=b_segment_policy.Guard(live,r,s,f)
     if op=="CREATE":store.segment_guard.create()
     # Explicit FG session/resource grant; no automatic enrollment by this route.

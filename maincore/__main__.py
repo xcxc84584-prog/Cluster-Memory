@@ -21,6 +21,9 @@ def dispatch(r):
                 c.execute("INSERT INTO policy VALUES('active',?)",(json.dumps(pol),)); return {'initialized':True,'policy':pol}
             require(row,'NOT_INITIALIZED','Run cm init with authorized roots/hosts')
             pol=dict(DEFAULT,**json.loads(row[0])); require(pol['principal']==getpass.getuser(),'ACCESS_DENIED','Local principal mismatch')
+            if op.startswith('b.managed.'):
+                from .managed_owner import dispatch as managed_dispatch
+                return managed_dispatch(c,r,state_dir(),db)
             if op.startswith('b.ui.'):
                 return b_policy.owner(c,r,pol)
             if op=='abc.execute':
@@ -48,7 +51,7 @@ def dispatch(r):
                     c.rollback(); c.execute("INSERT INTO logs(ts,event,body) VALUES(datetime('now'),?,?)",('VU_WARNING',json.dumps({'type':'VU_WARNING','operation':op,'timestamp':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),'account':pol['principal'],'code':getattr(e,'code','INVALID_AUTH'),'request_id':r['request_id'],'trace_id':r['trace_id'],'plugin':'MainCore'}))); c.commit()
                     if isinstance(e,ValueError): raise Fault('INVALID_AUTH','Malformed authentication input')
                     raise
-            if op=='policy.get': return {k:v for k,v in pol.items() if k not in ('b_route_rules','b_segment_rules','b_owner_public_key','b_state_id')}
+            if op=='policy.get': return {k:v for k,v in pol.items() if k not in ('b_route_rules','b_segment_rules','b_owner_public_key','b_state_id','managed_store_id','managed_grants')}
             if op=='log.append': return trlog_store.append(c,p.get('events',[]))
             if op=='log.list':
                 from .trlog_query_task import AE

@@ -15,7 +15,7 @@ def descriptor(pol):
     key=pol.get("b_owner_public_key")
     return dict(enabled=bool(key),state_id=pol.get("b_state_id"),
         owner_key_fingerprint=hashlib.sha256(bytes.fromhex(key)).hexdigest() if key else None,
-        policy_version=pol["policy_version"],scope="global-route-ceiling",managed_segment_rules=True,approval_supported=False)
+        policy_version=pol["policy_version"],managed_storage_enabled=pol.get("abc_managed_enabled") is True,scope="global-route-ceiling",managed_segment_rules=True,approval_supported=False)
 def fault(code,msg,r,field):
     d=envelope(code,r);d["location"].update(component="B",operation="policy.evaluate",task="B_T007",phase="VU",field=field,precision="field")
     return Fault(code,msg,d)
