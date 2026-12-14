@@ -43,6 +43,17 @@
         "VU",
         "TrLog"
       ]
+    },
+    {
+      "id": "E_T005",
+      "file": "tasks/E_T005.py",
+      "operation": "de.maintenance",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
     }
   ],
   "id": "E",
@@ -67,6 +78,11 @@
       "name": "de.retrieval",
       "exposure": "MainCore-internal-opt-in",
       "authorization": "signed-instance-read-and-target-proof"
+    },
+    {
+      "name": "de.maintenance",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-instance-update-and-read-target-proof"
     }
   ],
   "version": "1.0.0-dev-de-metadata",
