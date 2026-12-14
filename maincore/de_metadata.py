@@ -28,9 +28,14 @@ def execute(c,r,pol,root,authority_db=None):
         from linker.de_instance_wire import validate as instance_validate
         require(pol.get("de_instance_enabled") is True,"FEATURE_DISABLED","Managed instance disabled")
         need=instance_validate(p)
+        if p["action"]=="instance.maintain":require(pol.get("de_maintenance_enabled") is True,"FEATURE_DISABLED","Maintenance disabled")
         if p["action"]=="instance.query":require(pol.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
     else:need=validate(p)
-    schema(c);grant_schema(c);binding_schema(c);target_schema(c);c.commit()
+    schema(c);grant_schema(c);binding_schema(c);target_schema(c)
+    if instance and p["action"]=="instance.maintain":
+        from .de_maintenance import schema as maintenance_schema
+        maintenance_schema(c)
+    c.commit()
     started=time.monotonic()
     def authority(conn):
         current=conn.execute("SELECT val FROM policy WHERE key='active'").fetchone()
@@ -42,6 +47,9 @@ def execute(c,r,pol,root,authority_db=None):
         require(grant is not None and grant[0]==live["policy_version"],"ACCESS_DENIED","DE metadata scope not granted")
         cap=mask(row[2])&mask(live["max_rwxd"])&0b1101
         authorize(grant[2] if instance else grant[1],need,cap)
+        if instance and p["action"]=="instance.maintain":
+            require(live.get("de_maintenance_enabled") is True,"FEATURE_DISABLED","Maintenance disabled")
+            authorize(grant[2],8,cap)
         if instance:
             require(live.get("de_instance_enabled") is True and live.get("de_managed_only") is True,"FEATURE_DISABLED","Managed instance disabled")
         if instance and p["action"]=="instance.query":require(live.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
