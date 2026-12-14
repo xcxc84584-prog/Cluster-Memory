@@ -16,7 +16,7 @@ from linker.abc_managed_resource import command,insert
 from linker.abc_snapshot_pipeline import SnapshotStore
 from .abc_beta import execute as abc_execute
 
-def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session_id,guard,normalized,source_guard,rds_owner=None):
+def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session_id,guard,normalized,source_guard,rds_owner=None,flow_complete=None):
     p=r["payload"];instance=r["operation"]=="de.instance";query=instance and p["action"]=="instance.query";maintain=instance and p["action"]=="instance.maintain";s,f=text_id(binding[1]),text_id(binding[2])
     home=root/"abc-beta"
     require(home.is_dir() and (home/"managed-unified-fixture.sqlite3").is_file()
@@ -167,6 +167,9 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
                     from linker.rds_session import reserve
                     result=reserve(c,rds_owner,p["body"]["rds_session"],result)
                     commit_guard(c,s,f)
+                if flow_complete is not None:
+                    require(query and rds_owner is None,"INVALID_CONFIG","DFCS read-only flow")
+                    result=flow_complete(c,result)
     if maintain and changed:
         # Advisory completion after authoritative FG commit. Crash here
         # leaves PENDING; the next signed tick must reload generation.
