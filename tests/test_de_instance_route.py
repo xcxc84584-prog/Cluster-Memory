@@ -55,6 +55,7 @@ class InstanceRoute(unittest.TestCase):
             p["de_retrieval_enabled"]=True
             p["de_maintenance_enabled"]=True
             p["de_rds_enabled"]=True
+            p["de_dfcs_enabled"]=True
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             target_schema(c)
             c.execute("INSERT INTO de_instance_target VALUES(?,?,?,?,?,?,?)",
@@ -313,3 +314,39 @@ class InstanceRoute(unittest.TestCase):
             p["de_rds_enabled"]=False
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
         self.fault("FEATURE_DISABLED",self.call,"rds.begin",{})
+
+    def flow_body(self,id,mode="DD",delay=0):
+        return dict(id=id,mode=mode,delay=delay,request=dict(action="instance.query",body=dict(key=dict(id="auth",revision=1))))
+    def test_dfcs_signed_dd_and_ack(self):
+        self.prepare("D");self.call("create",self.body());self.approve_latest(None)
+        b=self.flow_body("dd")
+        out=self.call("dfcs.submit",b)
+        self.assertEqual(base64.b64decode(out["items"][0]["data"][0]["data"]),b"ABC")
+        receipt=dict(id="dd",receipt=out["dfcs"]["receipt"])
+        self.assertTrue(self.call("dfcs.submit",b)["duplicate"])
+        self.assertFalse(self.call("dfcs.ack",receipt)["duplicate"])
+        self.assertTrue(self.call("dfcs.ack",receipt)["duplicate"])
+    def test_dfcs_gt_fresh_source_revocation(self):
+        self.prepare("D");self.call("create",self.body());self.approve_latest(None)
+        self.assertEqual(self.call("dfcs.submit",self.flow_body("gt","GT"))["state"],"PENDING")
+        fixture_takeover(self.g,"source","data",self.src["next_origin"]-1,0,8,"0000_auto")
+        self.fault("ACCESS_DENIED",self.call,"dfcs.run",dict(id="gt"))
+        out=self.call("dfcs.stats",{})
+        self.assertEqual(out["pools"][8]["states"],{"PENDING":1})
+    def test_dfcs_ud_retries_and_no_rds_reservation(self):
+        self.prepare("D");self.call("create",self.body());self.approve_latest(None)
+        b=self.flow_body("ud","UD")
+        self.assertEqual(self.call("dfcs.submit",b)["state"],"PENDING")
+        # Move only the isolated fixture due time, avoiding a wall-clock sleep.
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
+            c.execute("UPDATE de_dfcs SET due=0 WHERE id='ud'")
+        out=self.call("dfcs.run",dict(id="ud"))
+        receipt=dict(id="ud",receipt=out["dfcs"]["receipt"])
+        self.call("dfcs.rollback",receipt)
+        again=self.call("dfcs.run",dict(id="ud"))
+        self.assertNotEqual(again["dfcs"]["receipt"],receipt["receipt"])
+        self.assertEqual(base64.b64decode(again["items"][0]["data"][0]["data"]),b"ABC")
+        self.fault("DELIVERY_CONFLICT",self.call,"dfcs.ack",receipt)
+        self.call("dfcs.ack",dict(id="ud",receipt=again["dfcs"]["receipt"]))
+        b=self.flow_body("bad","GT");b["request"]["body"]["rds_session"]="a"*32
+        self.fault("INVALID_REQUEST",self.call,"dfcs.submit",b)
