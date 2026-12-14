@@ -26,9 +26,12 @@ def dispatch(r):
                 return managed_dispatch(c,r,state_dir(),db)
             if op.startswith('b.ui.'):
                 return b_policy.owner(c,r,pol)
+            if op=='maintenance.index.tick':
+                from .de_maintenance import execute as index_tick
+                return index_tick(c,r)
             if op=='de.index.execute':
                 from .de_index import dispatch as index_dispatch
-                if r['payload'].get('request',{}).get('operation')=='index.retrieve':
+                if isinstance(p.get('request'),dict) and p['request'].get('operation')=='index.retrieve':
                     from .de_retrieve import dispatch as retrieve
                     return retrieve(c,r,state_dir(),db)
                 return index_dispatch(c,r)

@@ -91,6 +91,9 @@ jobs:
       - name: Agent end-to-end integration regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_agent_e2e_release.py -v
+      - name: DE live maintenance regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_de_maintenance_live_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v

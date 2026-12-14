@@ -58,7 +58,7 @@ def build_parser():
     ca.add_parser('list'); cs=ca.add_parser('set'); cs.add_argument('key',choices=['page_size','stats_scan','maintenance_interval_seconds','maintenance_batch']); cs.add_argument('value',type=int)
     mt=sp.add_parser('maintenance',help='Owner-authorized maintenance; foreground scheduler')
     ma=mt.add_subparsers(dest='maintenance_action',required=True)
-    ma.add_parser('status'); ma.add_parser('tick'); ma.add_parser('serve')
+    ma.add_parser('status'); ma.add_parser('tick'); ma.add_parser('serve'); ma.add_parser('index-tick')
     fp=sp.add_parser('f'); fpa=fp.add_subparsers(dest='action',required=True)
     for action in ('calculate','reverse','batch'):
         fop=fpa.add_parser(action); fop.add_argument('--id',required=True); fop.add_argument('--resource',default=''); fop.add_argument('--format',required=True); fop.add_argument('--template',choices=['utf8','utf16le','utf16be','fixed']); fop.add_argument('--coordinate-version'); fop.add_argument('--binding-token'); fop.add_argument('--row-bytes',type=int); fop.add_argument('--word-bytes',type=int)

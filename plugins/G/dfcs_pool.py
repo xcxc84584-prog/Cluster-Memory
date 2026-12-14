@@ -45,6 +45,7 @@ def schema(db):
         db.execute("ALTER TABLE dfcs_delivery ADD COLUMN data_sha256 TEXT")
     db.execute("CREATE INDEX IF NOT EXISTS dfcs_pool_due ON dfcs_delivery(sid,tecc,policy,rwxd,mode,state,due,seq)")
     db.execute("CREATE INDEX IF NOT EXISTS dfcs_expiry ON dfcs_delivery(state,expires,seq)")
+    db.execute("CREATE INDEX IF NOT EXISTS dfcs_ready_order ON dfcs_delivery(sid,tecc,policy,rwxd,mode,due,seq) WHERE state IN ('pending','delivered')")
 
 def reclaim(db,now,history):
     db.execute("UPDATE dfcs_delivery SET state='expired',data=NULL WHERE expires<=? AND state IN ('pending','delivered')",(now,))
