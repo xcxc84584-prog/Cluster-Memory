@@ -2,11 +2,12 @@
 import json,sqlite3,getpass
 from pathlib import Path
 from .security import handle as auth_handle
+from . import trlog_store
 from common import state_dir,read_req,reply,emit,require,Fault
 DEFAULT={'max_read_bytes':65536,'max_list':100,'timeout':10,'max_concurrency':1,'buffer_limit':1048576,'ud_interval_ms':0,'policy_version':1,'max_rwxd':'1110','session_ttl':3600,'challenge_ttl':60,'request_ttl':120,'dfcs_capacity':1048576,'dfcs_max_entries':256,'dfcs_ud_interval':2,'dfcs_max_delay':3600,'dfcs_batch':4,'dfcs_history_ttl':3600,'stream_max_bytes':17179869184,'stream_chunk_bytes':4194304,'stream_slots':2,'stream_pipeline_buffers':3,'stream_check_bytes':134217728,'stream_check_seconds':2,'stream_request_ttl':1800}
 def db():
     p=state_dir(); p.mkdir(parents=True,exist_ok=True,mode=0o700)
-    c=sqlite3.connect(p/'maincore.db'); c.execute('CREATE TABLE IF NOT EXISTS policy (key TEXT PRIMARY KEY, val TEXT NOT NULL)'); c.execute('CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY, ts TEXT, event TEXT, body TEXT)'); return c
+    c=sqlite3.connect(p/'maincore.db'); c.execute('CREATE TABLE IF NOT EXISTS policy (key TEXT PRIMARY KEY, val TEXT NOT NULL)'); c.execute('CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY, ts TEXT, event TEXT, body TEXT)'); trlog_store.schema(c); return c
 def dispatch(r):
     op=r['operation']; p=r['payload']; c=db()
     try:
@@ -33,12 +34,17 @@ def dispatch(r):
                     if isinstance(e,ValueError): raise Fault('INVALID_AUTH','Malformed authentication input')
                     raise
             if op=='policy.get': return pol
-            if op=='log.append':
-                items=p.get('events',[]); require(isinstance(items,list) and len(items)<=256,'RESOURCE_LIMIT','Log batch too large')
-                for e in items: c.execute('INSERT INTO logs(ts,event,body) VALUES(?,?,?)',(e['timestamp'],e['type'],json.dumps(e)))
-                return {'accepted':len(items)}
+            if op=='log.append': return trlog_store.append(c,p.get('events',[]))
             if op=='log.list':
-                limit=min(max(int(p.get('limit',20)),1),200); return {'events':[json.loads(x[0]) for x in c.execute('SELECT body FROM logs ORDER BY id DESC LIMIT ?',(limit,))]}
+                from .trlog_query_task import AE
+                return AE(c,p)
+            if op=='log.stats':
+                from .trlog_stats_task import AE
+                return AE(c,p)
+            if op=='log.config.get': return trlog_store.config(c)
+            if op=='log.config.set':
+                from .trlog_config_task import AE
+                return AE(c,r,pol)
             if op=='status': return {'maincore':'ready','policy_version':pol['policy_version'],'principal':pol['principal']}
             raise Fault('UNSUPPORTED_OPERATION','Unknown MainCore operation')
     finally: c.close()

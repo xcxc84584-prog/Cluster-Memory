@@ -10,7 +10,12 @@ def main():
     rt=sp.add_parser('runtime'); rs=rt.add_subparsers(dest='action',required=True)
     for action in ('serve','status','stop'): rs.add_parser(action)
     ab=sp.add_parser('abc'); aba=ab.add_subparsers(dest='abc_action',required=True); e=aba.add_parser('execute'); src=e.add_mutually_exclusive_group(required=True); src.add_argument('--file'); src.add_argument('--stdin',action='store_true')
-    sp.add_parser('status'); logs=sp.add_parser('log'); logs.add_argument('--limit',type=int,default=20)
+    sp.add_parser('status'); logs=sp.add_parser('log',help='Query TrLog or build UTC performance series')
+    logs.add_argument('--limit',type=int); logs.add_argument('--before',type=int,help='Cursor from next_before')
+    logs.add_argument('--event'); logs.add_argument('--plugin'); logs.add_argument('--trace-id')
+    logs.add_argument('--stats',action='store_true'); logs.add_argument('--bucket-seconds',type=int)
+    cfg=sp.add_parser('config',help='Non-security settings only'); ca=cfg.add_subparsers(dest='config_action',required=True)
+    ca.add_parser('list'); cs=ca.add_parser('set'); cs.add_argument('key',choices=['page_size','stats_scan']); cs.add_argument('value',type=int)
     fp=sp.add_parser('f'); fpa=fp.add_subparsers(dest='action',required=True)
     for action in ('calculate','reverse','batch'):
         fop=fpa.add_parser(action); fop.add_argument('--id',required=True); fop.add_argument('--resource',default=''); fop.add_argument('--format',required=True); fop.add_argument('--template',choices=['utf8','utf16le','utf16be','fixed']); fop.add_argument('--coordinate-version'); fop.add_argument('--binding-token'); fop.add_argument('--row-bytes',type=int); fop.add_argument('--word-bytes',type=int)
@@ -98,7 +103,12 @@ def main():
             else:raw=sys.stdin.buffer.read(MAX_FRAME+1)
             result=call('MainCore','abc.execute',decode(raw),session=auth.session())
         elif group=='status': result=call('MainCore','status',{})
-        elif group=='log': result=call('MainCore','log.list',a)
+        elif group=='log':
+            op='log.stats' if a.pop('stats') else 'log.list'
+            result=call('MainCore',op,{k:v for k,v in a.items() if v is not None})
+        elif group=='config':
+            action=a.pop('config_action')
+            result=call('MainCore','log.config.get',{}) if action=='list' else call('MainCore','log.config.set',a,session=auth.session())
         else:
             op=a.pop('kind')+'.'+a.pop('action'); p={k:v for k,v in a.items() if v is not None}
             if 'id' in p: p['storage_id']=p.pop('id')
