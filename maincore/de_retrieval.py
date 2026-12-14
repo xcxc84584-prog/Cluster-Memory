@@ -15,9 +15,9 @@ LIMIT=1<<20
 MAX_READS=33
 
 def retrieve(c,r,store,selected,child,source_guard,proofs):
-    p=r["payload"];plugin=p["plugin"];cache={};budget=0;reads=0
+    p=r["payload"];plugin=p["plugin"];cache={};budget=0;reads=0;delivered=0
     def resolve(anchor,*,key=False,deliver=True):
-        nonlocal budget,reads
+        nonlocal budget,reads,delivered
         e=element(anchor);a,b=e["start"],e["end"];ss,ff=a["S"],a["F"]
         cache_key=digest(e)
         if cache_key not in cache:
@@ -54,6 +54,8 @@ def retrieve(c,r,store,selected,child,source_guard,proofs):
         tm,ranges,raw=cache[cache_key]
         result=classify_survivors(plugin,e,tm,ranges,key=key)
         if deliver:
+            require(len(raw)<=LIMIT-delivered,"RESOURCE_LIMIT","Retrieval delivery byte budget")
+            delivered+=len(raw)
             result["data"]=base64.b64encode(raw).decode("ascii")
             result["encoding"]="base64"
         return result
