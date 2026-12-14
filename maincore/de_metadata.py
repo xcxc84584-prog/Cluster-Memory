@@ -18,7 +18,7 @@ def grant_schema(c):
       policy_version INTEGER NOT NULL,declaration_rwxd TEXT NOT NULL,instance_rwxd TEXT NOT NULL,
       PRIMARY KEY(eid,tecc,plugin,scope))""")
 
-def execute(c,r,pol,root,authority_db=None,*,_flow_guard=None,_flow_complete=None):
+def execute(c,r,pol,root,authority_db=None,*,_flow_guard=None,_flow_complete=None,_watch_guard=None):
     require(pol.get("de_beta_enabled") is True,"FEATURE_DISABLED","DE beta disabled")
     require(r.get("target")=="MainCore" and r.get("operation") in ("de.declaration","de.instance"),"ACCESS_DENIED","DE route")
     instance=r["operation"]=="de.instance"
@@ -32,6 +32,9 @@ def execute(c,r,pol,root,authority_db=None,*,_flow_guard=None,_flow_complete=Non
         if p["action"]=="instance.query":require(pol.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
     else:need=validate(p)
     from linker.rds_session_wire import ACTIONS as RDS_ACTIONS
+    from linker.de_watch_wire import ACTIONS as WATCH_ACTIONS
+    watch=instance and p["action"] in WATCH_ACTIONS
+    if watch or _watch_guard is not None:require(pol.get("de_watch_enabled") is True,"FEATURE_DISABLED","Watch disabled")
     from linker.de_dfcs_wire import ACTIONS as DFCS_ACTIONS
     flow=instance and p["action"] in DFCS_ACTIONS
     if flow or _flow_guard is not None:require(pol.get("de_dfcs_enabled") is True,"FEATURE_DISABLED","Managed DFCS disabled")
@@ -43,6 +46,9 @@ def execute(c,r,pol,root,authority_db=None,*,_flow_guard=None,_flow_complete=Non
     if instance and p["action"]=="instance.maintain":
         from .de_maintenance import schema as maintenance_schema
         maintenance_schema(c)
+    if watch:
+        from .de_watch_store import schema as watch_schema
+        watch_schema(c)
     if flow:
         from linker.de_dfcs import schema as flow_schema
         flow_schema(c)
@@ -67,6 +73,9 @@ def execute(c,r,pol,root,authority_db=None,*,_flow_guard=None,_flow_complete=Non
         if instance:
             require(live.get("de_instance_enabled") is True and live.get("de_managed_only") is True,"FEATURE_DISABLED","Managed instance disabled")
         if instance and p["action"]=="instance.query":require(live.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Retrieval disabled")
+        if watch or _watch_guard is not None:
+            require(live.get("de_watch_enabled") is True and live.get("de_maintenance_enabled") is True,"FEATURE_DISABLED","Watch disabled")
+            authorize(grant[2],13,cap)
         if flow or _flow_guard is not None:
             require(live.get("de_dfcs_enabled") is True and live.get("de_retrieval_enabled") is True,"FEATURE_DISABLED","Managed DFCS disabled")
         if rds:
@@ -93,11 +102,19 @@ def execute(c,r,pol,root,authority_db=None,*,_flow_guard=None,_flow_complete=Non
             deadline=min(expiry,time.time()+30)
         def verify_parent(conn):
             if _flow_guard is not None:_flow_guard(conn)
+            if _watch_guard is not None:_watch_guard(conn)
             require(time.time()<deadline,"PERMIT_EXPIRED","DE authority deadline")
             require(authority(conn)==initial,"ACCESS_DENIED","DE authority changed")
             accepted=conn.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()
             require(accepted==(trace,r["operation"]),"ACCESS_DENIED","DE admission receipt missing")
         private_scope=digest([eid,tecc,p["scope"]])
+        watch_owner=None
+        if watch:
+            from .de_watch import owner,run as run_watch
+            require(bound is not None and callable(authority_db),"NOT_INITIALIZED","Watch binding required")
+            watch_owner=owner(sid,eid,tecc,pol["policy_version"],p["plugin"],p["scope"],bound)
+            if p["action"]!="instance.watch.scan":
+                return run_watch(c,r,pol,root,authority_db,watch_owner,initial,verify_parent,audit,execute)
         if flow:
             from .de_dfcs import run as run_flow
             require(bound is not None and callable(authority_db),"NOT_INITIALIZED","Managed DFCS binding required")
@@ -135,7 +152,7 @@ def execute(c,r,pol,root,authority_db=None,*,_flow_guard=None,_flow_complete=Non
                 secret=row[1]
             # No MainCore writer lock while executing the child ABC pipeline.
             result=run(c,r,pol,root,authority_db,binding=bound,private_scope=private_scope,
-                       session_secret=secret,session_id=sid,guard=guard,normalized=normalized,source_guard=source_guard,rds_owner=rds_owner,flow_complete=_flow_complete)
+                       session_secret=secret,session_id=sid,guard=guard,normalized=normalized,source_guard=source_guard,rds_owner=rds_owner,flow_complete=_flow_complete,watch_owner=watch_owner,watch_expiry=expiry)
             with c:
                 audit("VU_NORMAL","SUCCESS",result["diagnostic"]["task"])
             return result
