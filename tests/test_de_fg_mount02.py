@@ -72,7 +72,10 @@ class RealGF(unittest.TestCase):
     def test_signed_managed_replace_owner_ec(self):
         self._signed_managed_replace(True)
 
-    def _signed_managed_replace(self,use_owner_ec):
+    def test_signed_de_abc_source_read(self):
+        self._signed_managed_replace(True,source_adapter=True)
+
+    def _signed_managed_replace(self,use_owner_ec,source_adapter=False):
         import secrets,sqlite3
         from contextlib import closing
         from unittest.mock import patch
@@ -95,6 +98,13 @@ class RealGF(unittest.TestCase):
             m=run(g,actor,sid,raw,g.fixture_request(actor,sid,raw,100),data,g.fixture_source(actor,sid,raw,data,"generated",100))["manifest"]
             port=ManagedListPort(lambda req:call("MainCore","abc.execute",req,session=sess),fixture=True)
             self.assertEqual(port.read(m,"tag","r0"),doc())
+            if source_adapter:
+                from linker.de_abc_read import read as source_read
+                def read_source(manifest,operation_id):
+                    def point(w):return dict(S=manifest["S"],F=manifest["F"],L=1,W=w,V=manifest["V"])
+                    target=dict(kind="coordinate_range",start=point(1),end=point(manifest["size"]+1))
+                    return source_read(target,manifest,operation_id,coordinate_version="byte-gap/fixture",binding_token="binary/fixture",session=sess)
+                self.assertEqual(read_source(m,"source-r0")["data"],data)
             out=port.replace(m,"tag",doc(w=9),lookup,read_id="r1",write_id="w1")
             self.assertEqual(out["status"],"COMMITTED")
             self.assertEqual(g.inspect("S","F")["V"],out["manifest"]["V"])
@@ -102,6 +112,9 @@ class RealGF(unittest.TestCase):
             with self.assertRaises(Fault) as denied:
                 port.read(out["manifest"],"tag","r2")
             self.assertEqual(denied.exception.code,"ACCESS_DENIED")
+            if source_adapter:
+                with self.assertRaises(Fault) as rejected:read_source(out["manifest"],"source-r2")
+                self.assertEqual(rejected.exception.code,"ACCESS_DENIED")
             with self.assertRaises(Fault):port.replace(m,"tag",doc(w=3),lookup,read_id="r3",write_id="w3")
             # Isolated test owner explicitly takes over the NEW origin, not a DE/Agent action.
             origin=out["manifest"]["next_origin"]-1
@@ -127,9 +140,13 @@ class RealGF(unittest.TestCase):
                 fixture_takeover(g,"S","F",origin,0,out["bytes"],"1000_auto")
             current=g.inspect("S","F")
             self.assertEqual(port.read(current,"tag","r4"),doc(w=9))
+            if source_adapter:self.assertEqual(json.loads(read_source(current,"source-r4")["data"]),doc(w=9))
             auth.revoke()
             with self.assertRaises(Fault) as revoked:port.read(current,"tag","r5")
             self.assertEqual(revoked.exception.code,"SESSION_REVOKED")
+            if source_adapter:
+                with self.assertRaises(Fault) as rejected:read_source(current,"source-r5")
+                self.assertEqual(rejected.exception.code,"SESSION_REVOKED")
 
 
 class MountConcurrentCache(unittest.TestCase):
