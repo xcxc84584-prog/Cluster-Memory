@@ -26,6 +26,21 @@ class ManagedDocument(unittest.TestCase):
         self.assertEqual(out["items"][0]["state"],"REVOKED")
         out,_=rebuilt.apply("list",dict(after=out["next"],limit=1))
         self.assertEqual(out["items"][0]["state"],"ACTIVE")
+    def test_append_splice_exact_and_no_rewrite(self):
+        from linker.de_managed_declarations import append_event
+        doc=empty("E","scope")
+        st=State(doc)
+        for i in range(3):
+            raw=encode(doc)
+            st.apply("create",dict(operation_id="o"+str(i),id="d"+str(i),name="n"+str(i),description="中文 ] , \""))
+            pos,payload,total=append_event(raw,doc)
+            self.assertEqual(raw[:pos]+payload+raw[pos:],encode(doc))
+            self.assertEqual(total,len(raw)+len(payload))
+            with self.assertRaises(Fault):append_event(b" "+raw,doc)
+        raw=encode(doc)
+        st.apply("revise",dict(operation_id="rev",id="d0",expected=1,description="changed"))
+        doc["events"][0]["body"]["description"]="tampered"
+        with self.assertRaises(Fault):append_event(raw,doc)
     def test_wrong_identity_and_corrupt_history(self):
         doc=empty("E","scope")
         with self.assertRaises(Fault):load(encode(doc),"D","scope")
@@ -140,6 +155,7 @@ class ManagedRoute(unittest.TestCase):
         with closing(sqlite3.connect(self.root/"maincore.db")) as c,c:
             c.execute("DELETE FROM de_managed_binding")
         self.fault("NOT_INITIALIZED",self.x.go)
+        self.fault("ACCESS_DENIED",call,"MainCore","abc.execute",{"command":command(self.m,"READ","after-unbind")},session=self.sess)
         self.assertFalse((self.root/"de-metadata"/"D-declarations.sqlite3").exists())
 
     def test_parent_revocation_before_child_write(self):
