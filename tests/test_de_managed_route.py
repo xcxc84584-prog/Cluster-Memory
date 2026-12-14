@@ -61,7 +61,10 @@ class ManagedRoute(unittest.TestCase):
         key=secrets.token_bytes(32);(home/"authority.key").write_bytes(key)
         self.g=SnapshotStore(home,key)
         self.g.fixture_session("S","F",self.eid,self.sess["session_id"],"1101",True)
-        data=encode(empty("D",self.scope))
+        plugin=getattr(self,"plugin","D")
+        doc=empty(plugin,self.scope)
+        if getattr(self,"seed_declaration",False):State(doc).apply("create",self.x.create_body())
+        data=encode(doc)
         raw=dict(contract_version="abc-command/2",operation_id="seed-managed-de",operation="CREATE",
                  target=dict(kind="filename",storage="S",name="F",scope="whole"),
                  location_code="00",coordinate_version="byte-gap/fixture",binding_token="binary/fixture",
@@ -76,7 +79,7 @@ class ManagedRoute(unittest.TestCase):
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             schema(c)
             c.execute("INSERT INTO de_managed_binding VALUES(?,?,?,?,?,?,?)",
-                      (self.eid,self.tecc,"D","s",p["policy_version"],"S","F"))
+                      (self.eid,self.tecc,plugin,"s",p["policy_version"],"S","F"))
     def fault(self,code,fn,*a,**kw):self.x.fault(code,fn,*a,**kw)
     def test_signed_bound_resource_and_external_origin(self):
         self.assertEqual(self.x.go()["items"],[])
