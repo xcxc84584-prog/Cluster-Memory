@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage02",
+  "version": "0.3.0-dev-stage03",
   "protocol": "linker/1",
-  "status": "stage02-design-metadata-only",
+  "status": "stage03-loading-metadata-only",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -63,6 +63,21 @@
       "id": "P02.4",
       "file": "assets/components.js",
       "operation": "component.render"
+    },
+    {
+      "id": "P03.1",
+      "file": "assets/loading.js",
+      "operation": "loading.render"
+    },
+    {
+      "id": "P03.2",
+      "file": "assets/loading-state.js",
+      "operation": "initialization.reduce"
+    },
+    {
+      "id": "P03.3",
+      "file": "assets/loading.js",
+      "operation": "initialization.connect"
     }
   ]
 }

@@ -16,7 +16,7 @@ const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:320,height:680},hasTouch:true,reducedMotion:"reduce"});
 const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(String(e)));
 try{
-  await page.goto("http://127.0.0.1:"+server.address().port);
+  await page.goto("http://127.0.0.1:"+server.address().port+"/?view=design");
   await page.locator("#design-root .button").click();
   assert.equal(await page.locator("dialog[open]").count(),1);
   await page.locator(".setting-row").nth(1).locator("button").click();

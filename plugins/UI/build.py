@@ -26,10 +26,16 @@ def build(check=False):
                                str(ROOT / "src/adapter.ts"), str(ROOT / "src/app.ts")], check=True)
         for name in contract.get("static_assets", ("index.html", "styles.css")):
             if name not in ("index.html", "styles.css", "logo.svg", "theme.js", "i18n.js",
-                            "preferences.js", "components.js", "design.js"):
+                            "preferences.js", "components.js", "design.js", "loading-state.js", "loading.js"):
                 raise SystemExit("Unexpected static asset")
             # Normalize Git checkout CRLF without changing asset semantics.
             (out / name).write_bytes((ROOT / "assets" / name).read_bytes().replace(b"\r\n", b"\n"))
+        # Derive animated variant from the canonical SVG, never duplicate geometry.
+        animation = "  <style>\n    @keyframes cm-cell-light { 0%,100% {opacity:.3} 40%,65% {opacity:1} }\n    @media (prefers-reduced-motion:no-preference) {\n      rect {animation:cm-cell-light 2.7s ease-in-out infinite;}\n      rect:nth-of-type(5) {animation-delay:0.00s}\n      rect:nth-of-type(2) {animation-delay:0.15s}\n      rect:nth-of-type(6) {animation-delay:0.30s}\n      rect:nth-of-type(8) {animation-delay:0.45s}\n      rect:nth-of-type(4) {animation-delay:0.60s}\n      rect:nth-of-type(1) {animation-delay:0.75s}\n      rect:nth-of-type(3) {animation-delay:0.90s}\n      rect:nth-of-type(9) {animation-delay:1.05s}\n      rect:nth-of-type(7) {animation-delay:1.20s}\n    }\n  </style>\n"
+        canonical = (out / "logo.svg").read_text(encoding="utf-8")
+        if canonical.count("  <g transform=") != 1:
+            raise SystemExit("Unexpected canonical logo")
+        (out / "loading-logo.svg").write_bytes(canonical.replace("  <g transform=", animation + "  <g transform=").encode("utf-8"))
         assets = {}
         for name in contract["assets"]:
             data = (out / name).read_bytes()

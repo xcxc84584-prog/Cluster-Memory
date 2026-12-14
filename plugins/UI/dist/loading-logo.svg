@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" aria-label="Cluster Memory" role="img">
+  <style>
+    @keyframes cm-cell-light { 0%,100% {opacity:.3} 40%,65% {opacity:1} }
+    @media (prefers-reduced-motion:no-preference) {
+      rect {animation:cm-cell-light 2.7s ease-in-out infinite;}
+      rect:nth-of-type(5) {animation-delay:0.00s}
+      rect:nth-of-type(2) {animation-delay:0.15s}
+      rect:nth-of-type(6) {animation-delay:0.30s}
+      rect:nth-of-type(8) {animation-delay:0.45s}
+      rect:nth-of-type(4) {animation-delay:0.60s}
+      rect:nth-of-type(1) {animation-delay:0.75s}
+      rect:nth-of-type(3) {animation-delay:0.90s}
+      rect:nth-of-type(9) {animation-delay:1.05s}
+      rect:nth-of-type(7) {animation-delay:1.20s}
+    }
+  </style>
+  <g transform="translate(80 80) rotate(45)" stroke="#9568ED" stroke-width="2">
+    <rect x="-49" y="-49" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-14" y="-49" width="28" height="28" rx="3" fill="#9568ED"/>
+    <rect x="21" y="-49" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-49" y="-14" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-14" y="-14" width="28" height="28" rx="3" fill="#C4A5FF"/>
+    <rect x="21" y="-14" width="28" height="28" rx="3" fill="#9568ED"/>
+    <rect x="-49" y="21" width="28" height="28" rx="3" fill="none"/>
+    <rect x="-14" y="21" width="28" height="28" rx="3" fill="#9568ED"/>
+    <rect x="21" y="21" width="28" height="28" rx="3" fill="none"/>
+  </g>
+</svg>
