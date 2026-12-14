@@ -23,7 +23,7 @@ def dispatch(r):
             if op=='abc.execute':
                 from .abc_beta import execute
                 return execute(c,r,pol,state_dir(),db)
-            if op=='de.declaration':
+            if op in ('de.declaration','de.instance'):
                 from .de_metadata import execute
                 return execute(c,r,pol,state_dir(),db)
             if op.startswith('auth.'):
