@@ -7,7 +7,7 @@ from common import require,request,Fault
 from security_wire import mac
 from linker.abc_wire import text_id
 from linker.de_managed_declarations import load,append_event,LIMIT
-from linker.de_metadata import dispatch_managed,dispatch_instance,dispatch_retrieval,dispatch_maintenance
+from linker.de_metadata import dispatch_managed,dispatch_instance,dispatch_retrieval,dispatch_maintenance,dispatch_maintenance_recovery
 from linker.de_instance_wire import elements
 from linker.de_abc_read import read_command
 from .de_managed_binding import reserved
@@ -42,6 +42,7 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
     require(len(raw)==m["size"],"INTEGRITY_ERROR","Managed declaration read length")
     doc=load(raw,p["plugin"],private_scope)
     from linker.de_abc_policy import command as metadata_command
+    recovered=None
     if maintain:
         from . import de_maintenance as tickets
         ticket_key=(s,f,p["plugin"],private_scope,p["body"]["id"])
@@ -51,17 +52,31 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
         c.execute("BEGIN IMMEDIATE")
         guard(c,s,f)
         if maintain:
-            get=dict(plugin=p["plugin"],scope=p["scope"],action="instance.get",body=dict(id=p["body"]["id"]))
-            old,_=dispatch_instance(get,doc,metadata_command(get,ticket),ticket,lambda:guard(c,s,f))
-            require(old["generation"]==generation,"GENERATION_CONFLICT","Maintenance generation changed")
-            tickets.begin(c,*ticket_args)
-            selected=dict(items=[old],next=None);changed=False
+            candidate=tickets.recovery_candidate(c,ticket_key,generation,p["body"]["operation_id"])
+            if candidate is not None:
+                recovered=dispatch_maintenance_recovery(p,doc,candidate[5],normalized,ticket,lambda:guard(c,s,f))
+            if recovered is None:
+                get=dict(plugin=p["plugin"],scope=p["scope"],action="instance.get",body=dict(id=p["body"]["id"]))
+                old,_=dispatch_instance(get,doc,metadata_command(get,ticket),ticket,lambda:guard(c,s,f))
+                require(old["generation"]==generation,"GENERATION_CONFLICT","Maintenance generation changed")
+                tickets.begin(c,*ticket_args)
+                selected=dict(items=[old],next=None);changed=False
         elif query:
             selected=dispatch_retrieval(p,doc,m["V"],normalized,r["request_id"],lambda:guard(c,s,f))
             changed=False
         else:
             task=dispatch_instance if instance else dispatch_managed
             result,changed=task(p,doc,normalized,r["request_id"],lambda:guard(c,s,f))
+    if recovered is not None:
+        # Confirm historical operation receipt against the authorized current
+        # document; no source bytes or geometry are returned on recovery.
+        with store.db(True) as db:
+            require(db.execute("SELECT v,i,p FROM head WHERE s=? AND f=?",(s,f)).fetchone()==(m["V"],m["I"],m["P"]),
+                    "VERSION_CONFLICT","Metadata snapshot changed")
+            with c:
+                c.execute("BEGIN IMMEDIATE");guard(c,s,f)
+                tickets.recover(c,ticket_key,candidate)
+        return dict(result=recovered,diagnostic=dict(task=p["plugin"]+"_T005",status="SUCCESS",vu="CHECKED",storage="ABC_MANAGED",changed=False))
     # Source reads are signed ABC requests, never direct data access. The
     # owner-approved source registry fixes the byte-gap interpretation.
     proofs={}
@@ -81,6 +96,7 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
                                 body=dict(id=old["id"],expected=generation,operation_id=p["body"]["operation_id"],instance=new))
                     result,changed=dispatch_instance(update,doc,metadata_command(update,ticket),ticket,lambda:guard(c,s,f))
                     require(changed,"OPERATION_CONFLICT","Maintenance operation already applied")
+                    tickets.record_plan(c,*ticket_args,p["body"]["operation_id"],digest(["instance.update",update["body"]]))
                     result=dict(result,state="REPAIRED");maintenance_state="REPAIRED"
         except Fault as exc:
             # A denial or unavailable anchor never proves deletion. Persist
