@@ -37,7 +37,7 @@ try{
   assert.equal(await edge.getAttribute("aria-expanded"),"false");
   assert.equal(await nav.getAttribute("aria-hidden"),"true");
   assert.equal(await nav.evaluate(el=>el.inert),true);
-  assert.equal((await nav.boundingBox()).width,0);
+  assert.equal(await nav.evaluate(el=>el.getBoundingClientRect().width),0);
   assert.equal((await workspace.boundingBox()).width,before.width+initialWidth);
   await page.reload();
   await edge.waitFor();assert.equal(await edge.getAttribute("aria-expanded"),"false");
@@ -57,7 +57,7 @@ try{
   assert.equal(await page.locator(".workspace-logo").getAttribute("src"),"./logo.svg");
   await page.keyboard.press("Escape");await page.keyboard.press("Escape");
   assert.equal(await page.locator("dialog[open]").count(),0);
-  assert.equal(await page.locator("#app-settings").evaluate(el=>el===document.activeElement),true);
+  await page.waitForFunction(()=>document.activeElement?.id==="app-settings");
   assert.equal(await page.locator("#status").getAttribute("data-code"),"NOT_CONNECTED");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);await page.close();
