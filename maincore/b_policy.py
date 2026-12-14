@@ -4,18 +4,18 @@ Not a per-file whitelist, not an approval issuer, not a same-account sandbox.
 import datetime as dt,json,secrets,hashlib
 from common import require,Fault
 from security_wire import canonical,mask
-from linker.b_policy_wire import hex_value,permission,rules,signed_body
+from linker.b_policy_wire import hex_value,permission,rules,segments,signed_body
 from linker.error_contract import envelope
 from . import trlog_store
 def init(public_key):
     if public_key is None:return {}
     hex_value(public_key,64)
-    return dict(b_owner_public_key=public_key,b_state_id=secrets.token_hex(16),b_route_rules=[])
+    return dict(b_owner_public_key=public_key,b_state_id=secrets.token_hex(16),b_route_rules=[],b_segment_rules=[])
 def descriptor(pol):
     key=pol.get("b_owner_public_key")
     return dict(enabled=bool(key),state_id=pol.get("b_state_id"),
         owner_key_fingerprint=hashlib.sha256(bytes.fromhex(key)).hexdigest() if key else None,
-        policy_version=pol["policy_version"],scope="global-route-ceiling",approval_supported=False)
+        policy_version=pol["policy_version"],scope="global-route-ceiling",managed_segment_rules=True,approval_supported=False)
 def fault(code,msg,r,field):
     d=envelope(code,r);d["location"].update(component="B",operation="policy.evaluate",task="B_T007",phase="VU",field=field,precision="field")
     return Fault(code,msg,d)
@@ -60,24 +60,24 @@ def owner(c,r,pol):
     except ImportError:raise Fault("CRYPTO_REQUIRED","Owner signature verification requires cryptography")
     except Exception:raise Fault("INVALID_SIGNATURE","Owner policy signature verification failed")
     require(p["expected_policy_version"]==live["policy_version"],"POLICY_CHANGED","Owner policy version differs; refresh the UI")
-    if action=="inspect":return dict(descriptor(live),rules=live.get("b_route_rules",[]))
-    new=rules(p["rules"]);before=live["policy_version"]
+    if action=="inspect":return dict(descriptor(live),rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[]))
+    new=rules(p["rules"]);new_segments=segments(p["segments"]) if "segments" in p else live.get("b_segment_rules",[]);before=live["policy_version"]
     require(before<2**53-2,"VERSION_OVERFLOW","Policy generation exhausted")
     # Preserve observed policy generations in the same authority transaction.
     c.execute("""CREATE TABLE IF NOT EXISTS b_policy_history(
         version INTEGER PRIMARY KEY,changed_at TEXT NOT NULL,rule_body TEXT NOT NULL,digest TEXT NOT NULL,
         trace_id TEXT NOT NULL,kind TEXT NOT NULL)""")
     stamp=dt.datetime.now(dt.timezone.utc).isoformat()
-    prior=canonical(live.get("b_route_rules",[]))
+    prior=canonical(dict(rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[])))
     c.execute("INSERT OR IGNORE INTO b_policy_history VALUES(?,?,?,?,?,?)",
         (before,stamp,prior.decode("ascii"),hashlib.sha256(prior).hexdigest(),r["trace_id"],"OBSERVED_BASELINE"))
-    raw=canonical(new)
+    raw=canonical(dict(rules=new,segments=new_segments))
     c.execute("INSERT INTO b_policy_history VALUES(?,?,?,?,?,?)",
         (before+1,stamp,raw.decode("ascii"),hashlib.sha256(raw).hexdigest(),r["trace_id"],"OWNER_REPLACE"))
-    live.update(b_route_rules=new,policy_version=before+1)
+    live.update(b_route_rules=new,b_segment_rules=new_segments,policy_version=before+1)
     c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(live),))
     trlog_store.append(c,[dict(timestamp=dt.datetime.now(dt.timezone.utc).isoformat(),type="USER_OPERATION",
         plugin="B",task_id="B_T008",ec_id="b.ui.replace",phase="COMMIT",status="success",code="OK",
         account=live["principal"],ip=None,request_id=r["request_id"],trace_id=r["trace_id"],
-        previous_policy_version=before,policy_version=before+1,rule_count=len(new))])
-    return dict(descriptor(live),rules=new,sessions_invalidated=True)
+        previous_policy_version=before,policy_version=before+1,rule_count=len(new),segment_count=len(new_segments))])
+    return dict(descriptor(live),rules=new,segments=new_segments,sessions_invalidated=True)

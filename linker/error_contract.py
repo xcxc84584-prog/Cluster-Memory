@@ -16,6 +16,7 @@ REGISTRY={
 "ADDRESS_NOT_ALIGNED":(400,"The byte address is not the start of a word or encoded character.","Use an address aligned to the bound coordinate function."),
 "REVERSE_UNSUPPORTED":(400,"The current function does not support reverse conversion.","Inspect the bound function and use an owner-approved reversible binding."),
 "UNSUPPORTED_PLATFORM":(501,"The installed runtime does not implement this operation on this platform.","Inspect cm help describe COMMAND and use a supported environment."),
+"SEGMENT_NOT_AUTHORIZED":(403,"The resolved origin interval or revision-bound insertion gap is not covered by the owner segment policy.","Ask the owner to review the exact managed resource, origin interval and current revision; do not bypass the resource permission."),
 "ACCESS_DENIED":(403,"The requested action is outside the effective permission or resource scope.","Check the session and resource permission; ask the owner for the minimum needed grant."),
 "AUTH_REQUIRED":(401,"A protected action needs a valid authenticated session.","Check cm auth status; use owner-approved enrollment and session opening."),
 "SESSION_EXPIRED":(401,"The session or request lease is no longer valid.","Check authority and prior outcome; explicitly open an authorized session."),

@@ -14,15 +14,21 @@ from linker.abc_snapshot_pipeline import SnapshotStore,Pipeline
 from security_wire import mask
 from .security import schema,session
 from . import session_activity_task as activity
-from . import b_policy
+from . import b_policy,b_segment_policy
 from .abc_admission import authenticate
 NEED={"CREATE":4,"INSERT":4,"READ":8,"UPDATE":5,"DELETE":1}
 LIMIT=1<<20
 SESSION_REQUEST_LIMIT=4096
 class AuthorityStore(SnapshotStore):
     def __init__(self,root,key):
-        self.fence=None
+        self.fence=None;self.segment_guard=None
         super().__init__(root,key)
+    def _check(self,c,s,f,rows,need,cap,actor,policy):
+        if self.segment_guard is not None:self.segment_guard.check(rows,need,cap)
+        return super()._check(c,s,f,rows,need,cap,actor,policy)
+    def _gap(self,c,s,f,m,pos,cap,actor,tree,policy,normal):
+        if self.segment_guard is not None:self.segment_guard.gap(m,pos,cap)
+        return super()._gap(c,s,f,m,pos,cap,actor,tree,policy,normal)
     @contextmanager
     def db(self,write=False):
         # Enter authority fence after private preparation, retain it through
@@ -83,6 +89,8 @@ def execute(c,r,pol,root,authority_db):
                 yield
         finally:cc.close()
     store=AuthorityStore(root,key)
+    store.segment_guard=b_segment_policy.Guard(live,r,s,f)
+    if op=="CREATE":store.segment_guard.create()
     # Explicit FG session/resource grant; no automatic enrollment by this route.
     with store.db() as conn:
         local=store._session(conn,s,f,actor,sid)
