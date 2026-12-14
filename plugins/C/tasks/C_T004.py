@@ -1,12 +1,13 @@
 """Fixture READ projection: current surviving byte ranges, no payload access."""
 from common import require
+from linker.managed_coordinate import binding
 from linker.abc_wire import exact,location
 from linker.managed_wire import number,digest
 from ..native_bridge import Engine
 def CP(p):
     exact(p,("command","anchor","current","old_extents","current_extents"))
     c,a,m=p["command"],p["anchor"],p["current"]
-    require(c["operation"]=="READ" and c.get("coordinate_version")=="byte-gap/fixture" and c.get("binding_token")=="binary/fixture","UNSUPPORTED_TARGET","READ byte-gap binding required")
+    require(c["operation"]=="READ" and binding(c),"UNSUPPORTED_TARGET","READ byte-gap binding required")
     require(c["target"]["kind"]=="coordinate_range","UNSUPPORTED_TARGET","Range required")
     for x in (c["target"]["start"],c["target"]["end"]):
         require(x["S"]==m["S"]==a["S"] and x["F"]==m["F"]==a["F"] and x["V"]==a["V"] and number(x["L"])==1,"INVALID_REQUEST","Coordinate identity")

@@ -4,7 +4,7 @@ Trusted offline fixture. Linearization is final commit, not transport delivery.
 import hashlib,time
 from common import require
 from linker.abc_wire import exact
-from linker.managed_wire import digest,MAX_BLOB
+from linker.managed_wire import digest,MAX_BLOB,number
 from linker.abc_multi_wire import ranges
 from linker.abc_permit_fixture import verify
 from .managed_cached_port import CachedPort
@@ -22,6 +22,7 @@ class SnapshotRead:
             nonce=verify(self._fixture_key,token,claims,clock());self._nonce(c,nonce)
             require(not c.execute("SELECT 1 FROM apm_stage WHERE op=?",(oid,)).fetchone(),"OPERATION_CONFLICT","Operation reserved by stage")
             m=self._get(c,s,f);require(m is not None,"MAPPING_UNAVAILABLE","Resource missing")
+            require(command.get("expected_current_revision")==m["V"] and "expected_iteration" in command and number(command["expected_iteration"])==m["I"],"VERSION_CONFLICT","READ expected head revision or iteration differs")
             a=self._get(c,s,f,t["start"]["V"])
             port=CachedPort(c,getattr(self,"_node_cache_entries",512),getattr(self,"_node_cache_budget",2<<20),readonly=True) if cache_nodes else Port(c,readonly=True)
             tree=tree_factory(port)
@@ -39,10 +40,6 @@ class SnapshotRead:
             rows=[]
             for x,y in rr:rows.extend(tree.spans(m["root"],x,y))
             self._check(c,s,f,rows,"1000",cap,actor,policy)
-            origins=None
-            if getattr(self,"_snapshot_origin_evidence",False):
-                require(len(rows)<=4096,"RESOURCE_LIMIT","Origin evidence span budget")
-                origins=[dict(origin=e["origin"],start=e["origin_offset"],end=e["origin_offset"]+e["length"]) for e in rows]
             if hook:hook("snapshot_authorized")
             out=bytearray();last=None;blob=None;fetches=0;verified=set()
             for e in rows:
@@ -73,7 +70,4 @@ class SnapshotRead:
             if hook:hook("finalize_locked")
             require(verify(self._fixture_key,token,claims,clock())==nonce,"INVALID_PERMIT","Credential changed")
         end=time.perf_counter_ns()
-        result=dict(status="READ",data=bytes(out),V=v,ranges=q["ranges"],metrics=dict(snapshot=True,compact=compact,blob_fetches=fetches,blob_hash_verifications=len(verified),extent_count=len(rows),elapsed_ns=end-started,final_lock_wait_ns=locked-waiting,final_transaction_ns=end-locked))
-
-        if origins is not None:result["origin_spans"]=origins
-        return result
+        return dict(status="READ",data=bytes(out),V=v,ranges=q["ranges"],metrics=dict(snapshot=True,compact=compact,blob_fetches=fetches,blob_hash_verifications=len(verified),extent_count=len(rows),elapsed_ns=end-started,final_lock_wait_ns=locked-waiting,final_transaction_ns=end-locked))

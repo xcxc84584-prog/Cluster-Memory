@@ -7,7 +7,9 @@
     "semantic_ref": "linker/abc_wire.py#LocationCode"
   },
   "policy_authority": "MainCore",
-  "runtime_policy": "unavailable-stage01",
+  "runtime_policy": "structural-only-no-grant",
   "policy_mutation": false,
-  "ui": "reserved-only"
+  "ui": "reserved-only",
+  "request": "abc-command/2 envelope: command and optional base64 data",
+  "response": "normalized request, fingerprint, audit state, no execution"
 }

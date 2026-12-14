@@ -26,65 +26,6 @@ class APMStore(EpochGuard):
             c.execute("CREATE TABLE IF NOT EXISTS apm_stage(id TEXT PRIMARY KEY,op TEXT UNIQUE NOT NULL,actor TEXT NOT NULL,session TEXT NOT NULL,state TEXT NOT NULL,body TEXT NOT NULL,seal TEXT NOT NULL,result_v TEXT)")
             c.execute("CREATE TABLE IF NOT EXISTS apm_reservation(s TEXT,f TEXT,next INTEGER NOT NULL,PRIMARY KEY(s,f))")
             c.execute("CREATE TABLE IF NOT EXISTS apm_audit(id INTEGER PRIMARY KEY,s TEXT,f TEXT,event TEXT,actor TEXT,epoch INTEGER,detail TEXT)")
-            c.execute("CREATE TABLE IF NOT EXISTS apm_owner_authority(slot INTEGER PRIMARY KEY CHECK(slot=1),deployment TEXT NOT NULL,epoch INTEGER NOT NULL,pubkey BLOB NOT NULL,active INTEGER NOT NULL CHECK(active IN (0,1)))")
-            c.execute("CREATE TABLE IF NOT EXISTS apm_owner_receipt(nonce TEXT PRIMARY KEY,body_digest TEXT NOT NULL,epoch INTEGER NOT NULL,expires INTEGER NOT NULL)")
-    def owner_approval(self,body,signature,verify_owner,transition,tree_factory,clock):
-        """Trusted internal EC only. No request route or authority provisioning."""
-        from linker.apm_owner_wire import validate
-        require(type(body) is dict,"INVALID_REQUEST","Owner approval object")
-        body=dict(body)
-        validate(body,signature)
-        s,f,o=body["S"],body["F"],number(body["origin"])
-        start,end=number(body["start"]),number(body["end"])
-        with self.db(True) as c:
-            authority=c.execute("SELECT deployment,epoch,pubkey,active FROM apm_owner_authority WHERE slot=1").fetchone()
-            verify_owner(body,signature,authority,clock)
-            require(not c.execute("SELECT 1 FROM apm_owner_receipt WHERE nonce=?",(body["nonce"],)).fetchone(),"REPLAY","Owner approval consumed")
-            m=self._get(c,s,f)
-            require(m is not None and m["V"]==body["V"] and m["I"]==number(body["I"]) and m["P"]==number(body["P"]),
-                    "VERSION_CONFLICT","Owner approval manifest CAS")
-            require(m["size"]<=1<<20,"RESOURCE_LIMIT","Owner approval managed List budget")
-            b=self._record(c,s,f,o)
-            require(b["source"]=="external","ACCESS_DENIED","Owner approval external origin only")
-            require(end<=b["length"],"OUT_OF_BOUNDS","Owner approval origin interval")
-            tree=tree_factory(Port(c,readonly=True))
-            spans=tree.spans(m["root"],0,m["size"])
-            cursor=start
-            for lo,hi in sorted((e["origin_offset"],e["origin_offset"]+e["length"]) for e in spans if e["origin"]==o):
-                if hi<=cursor:continue
-                if lo>cursor:break
-                cursor=max(cursor,hi)
-                if cursor>=end:break
-            require(cursor>=end,"MAPPING_UNAVAILABLE","Owner approval requires live origin range")
-            b["rows"]=transition(b["rows"],b["length"],start,end,body["permission"],"owner",b["creator"],True)
-            self._write(c,s,f,b)
-            c.execute("UPDATE apm_resource SET taken=1 WHERE s=? AND f=?",(s,f))
-            p=self._epoch(c,s,f)
-            c.execute("INSERT INTO apm_owner_receipt VALUES(?,?,?,?)",(body["nonce"],digest(body),p,body["expires"]))
-            self._audit(c,s,f,"OWNER_APPROVAL","owner",p,body)
-            verify_owner(body,signature,authority,clock)
-            return dict(status="COMMITTED",S=s,F=f,V=m["V"],I=m["I"],P=p,origin=o,permission=body["permission"])
-    def owner_gap(self,body,signature,verify_gap,clock):
-        """Trusted owner only; grant one exact current-version insertion gap."""
-        from linker.apm_owner_wire import validate_gap
-        require(type(body) is dict,"INVALID_REQUEST","Owner gap object")
-        body=dict(body);validate_gap(body,signature)
-        s,f,pos=body["S"],body["F"],number(body["position"])
-        with self.db(True) as c:
-            authority=c.execute("SELECT deployment,epoch,pubkey,active FROM apm_owner_authority WHERE slot=1").fetchone()
-            verify_gap(body,signature,authority,clock)
-            require(not c.execute("SELECT 1 FROM apm_owner_receipt WHERE nonce=?",(body["nonce"],)).fetchone(),"REPLAY","Owner approval consumed")
-            m=self._get(c,s,f)
-            require(m is not None and (m["V"],m["I"],m["P"])==(body["V"],number(body["I"]),number(body["P"])),
-                    "VERSION_CONFLICT","Owner gap manifest CAS")
-            require(m["size"]<=1<<20 and 0<=pos<=m["size"],"OUT_OF_BOUNDS","Owner gap position")
-            c.execute("INSERT INTO apm_gap VALUES(?,?,?,?,?) ON CONFLICT(s,f,v,pos) DO UPDATE SET permission=excluded.permission",
-                      (s,f,m["V"],pos,body["permission"]))
-            p=self._epoch(c,s,f)
-            c.execute("INSERT INTO apm_owner_receipt VALUES(?,?,?,?)",(body["nonce"],digest(body),p,body["expires"]))
-            self._audit(c,s,f,"OWNER_GAP","owner",p,body)
-            verify_gap(body,signature,authority,clock)
-            return dict(status="COMMITTED",S=s,F=f,V=m["V"],I=m["I"],P=p,position=pos,permission=body["permission"])
     def edit(self,*a,**kw):require(False,"UNSUPPORTED_OPERATION","Use APM fixture EC")
     def read(self,*a,**kw):require(False,"UNSUPPORTED_OPERATION","Use APM fixture EC")
     def guarded_read(self,*a,**kw):require(False,"UNSUPPORTED_OPERATION","Use APM fixture EC")

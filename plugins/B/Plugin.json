@@ -1,11 +1,11 @@
 {
   "id": "B",
-  "version": "1.0.0-dev-abc02",
+  "version": "1.0.0-dev-release13",
   "protocol": "linker/1",
   "command_contract": "abc-command/2",
-  "status": "focused-tested-not-integrated",
-  "enabled": false,
-  "entry": null,
+  "status": "owner-gated-managed-storage",
+  "enabled": true,
+  "entry": "plugins.B",
   "tasks": [
     {
       "id": "B_T001",
@@ -50,6 +50,105 @@
         "TrLog"
       ],
       "operation": "ui.reserved"
+    },
+    {
+      "id": "B_T008",
+      "file": "tasks/B_T008.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "ui.replace"
+    },
+    {
+      "id": "B_T009",
+      "file": "tasks/B_T009.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "ui.inspect"
+    },
+    {
+      "id": "B_T010",
+      "file": "tasks/B_T010.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "ui.descriptor"
+    },
+    {
+      "id": "B_T011",
+      "file": "tasks/B_T011.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "managed.bootstrap"
+    },
+    {
+      "id": "B_T012",
+      "file": "tasks/B_T012.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "managed.replace"
+    },
+    {
+      "id": "B_T013",
+      "file": "tasks/B_T013.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "managed.inspect"
+    },
+    {
+      "id": "B_T014",
+      "file": "tasks/B_T014.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "managed.inventory"
+    },
+    {
+      "id": "B_T015",
+      "file": "tasks/B_T015.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "managed.adopt"
+    },
+    {
+      "id": "B_T016",
+      "file": "tasks/B_T016.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "managed.gap"
     }
   ],
   "subcore": "SubCore/contract.json",
@@ -73,6 +172,51 @@
       "name": "ui.reserved",
       "exposure": "disabled",
       "authorization": "pure-contract-only"
+    },
+    {
+      "name": "ui.replace",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "ui.inspect",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "ui.descriptor",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "public-descriptor"
+    },
+    {
+      "name": "managed.bootstrap",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "managed.replace",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "managed.inspect",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "managed.inventory",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "managed.adopt",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
+    },
+    {
+      "name": "managed.gap",
+      "exposure": "owner-UI/oneshot",
+      "authorization": "owner-Ed25519"
     }
   ]
 }

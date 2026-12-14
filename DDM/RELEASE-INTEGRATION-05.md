@@ -1,0 +1,8 @@
+# Release integration 05 — independent CLIHelp Plugin
+Base 198b84fc5f5e47d8ef81085393ef03075b3c38f5. Previous fourth-round Windows and Ubuntu CI both passed.
+
+EC: CLI parser -> Linker CLIHelp -> per-operation AE/CP/VU/TrLog task -> Linker CLIManifest public metadata adapter -> actual parser and published component manifests -> private observed version ledger -> JSON result -> MainCore TrLog when initialized. No direct business-plugin imports or permission mutation. MainCore stays authoritative. Metadata only, explicit oneshot route even when business transport is pipe. No separate business routing for A–E. MainCore/Runtime versions not invented.
+
+Lifecycle: canonical descriptor SHA-256, monotonic per-path revisions, ADDED/CHANGED/REMOVED/RESTORED, global sequence, transactionally applied complete observed catalog, paginated query. Removal yields COMMAND_REMOVED with history guidance, including recognized removed subcommand on parser failure. Parser errors structured and do not echo option values. Path rename = separate removal/addition; no automatic mapping. Local observed history only; pre-install history, signed release registry, cross-machine synchronization, semantic migration rules and complete error/example coverage remain open. Provider failure does not mark all commands removed. No user command can register or modify descriptors. Metadata may be queried pre-init; log audit_state reports unavailable then.
+
+New tests cover parser introspection, observed lifecycle, actual CLI queries, unknown/removed paths and discovery independent of pipe. No change to external List business routes, all-plugin TrLog completeness, TB throughput, service identity or zero-environment installer. No main merge.

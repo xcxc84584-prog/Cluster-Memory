@@ -1,0 +1,88 @@
+# Main-priority integration resolution
+
+- Newer production baseline: bb6ab5aae4342fd6e61778824d2dba6f6eeba1fb (2026-12-14 10:53:58 UTC).
+- Earlier DE beta: f93778219654043e9c825b48e9a39054a4209a14 (2026-12-14 07:55:00 UTC).
+- Both commits are parents of the integration commit. No force push or history rewrite.
+- Keep current main production CLI, MainCore authority, plugin task IDs, DFCS, and release workflows unchanged.
+- Integrate D/E mounted-list CAS publication and invalidation plus the four deterministic concurrent-refresh regression cases into the existing test suite.
+- Preserve DE beta reports at their original paths. All remaining changed beta sources are retained as inert .source blobs under legacy-source/ for review; original branch history also remains available. These sources are NOT installed, imported, routed or executed. In particular the incompatible task IDs and older authority model are not enabled.
+- The experimental features need a separate, reviewed port to current production contracts before activation. Prior branch CI results are historical, not validation of this merge. Run the current release integration baseline before landing.
+
+## Preserved older paths (not active)
+
+- .github/workflows/de-beta-rc1-baseline.yml
+- DDM/DE-BETA-RC1/baseline_gate.py
+- cm.py
+- linker/abc_managed_resource.py
+- linker/apm_owner.py
+- linker/apm_owner_wire.py
+- linker/de_abc_policy.py
+- linker/de_abc_read.py
+- linker/de_dfcs.py
+- linker/de_dfcs_wire.py
+- linker/de_instance_wire.py
+- linker/de_managed_declarations.py
+- linker/de_managed_list_fixture.py
+- linker/de_metadata.py
+- linker/de_metadata_wire.py
+- linker/de_owner_binding_wire.py
+- linker/de_watch_wire.py
+- linker/dfcs_schedule.py
+- linker/rds_origin_evidence.py
+- linker/rds_session.py
+- linker/rds_session_wire.py
+- maincore/__main__.py
+- maincore/abc_beta.py
+- maincore/apm_owner.py
+- maincore/de_dfcs.py
+- maincore/de_maintenance.py
+- maincore/de_managed.py
+- maincore/de_managed_binding.py
+- maincore/de_metadata.py
+- maincore/de_owner_binding.py
+- maincore/de_retrieval.py
+- maincore/de_watch.py
+- maincore/de_watch_store.py
+- plugins/A/tasks/A_T001.py
+- plugins/D/Plugin.json
+- plugins/D/SubCore/contract.json
+- plugins/D/index_store.py
+- plugins/D/tasks/D_T002.py
+- plugins/D/tasks/D_T003.py
+- plugins/D/tasks/D_T004.py
+- plugins/D/tasks/D_T005.py
+- plugins/D/tasks/D_T006.py
+- plugins/E/Plugin.json
+- plugins/E/SubCore/contract.json
+- plugins/E/index_store.py
+- plugins/E/tasks/E_T002.py
+- plugins/E/tasks/E_T003.py
+- plugins/E/tasks/E_T004.py
+- plugins/E/tasks/E_T005.py
+- plugins/E/tasks/E_T006.py
+- plugins/G/Plugin.json
+- plugins/G/dfcs.py
+- plugins/G/managed_apm.py
+- plugins/G/managed_maintenance.py
+- plugins/G/managed_snapshot_read.py
+- plugins/G/tasks/GDFCS_T005.py
+- plugins/RDS/Plugin.json
+- plugins/RDS/SubCore/contract.json
+- plugins/RDS/interval_oracle.py
+- plugins/RDS/tasks/RDS_T002.py
+- plugins/RDS/tasks/RDS_T003.py
+- plugins/de_declaration_state.py
+- plugins/de_instance_state.py
+- plugins/de_maintenance_plan.py
+- plugins/de_retrieval_state.py
+- plugins/de_survivor_validation.py
+- plugins/de_watch_selection.py
+- tests/test_de_abc_read.py
+- tests/test_de_dfcs_intent.py
+- tests/test_de_instance_route.py
+- tests/test_de_maintenance_contract.py
+- tests/test_de_managed_route.py
+- tests/test_de_metadata_route.py
+- tests/test_de_owner_approval.py
+- tests/test_de_rds_session.py
+- tests/test_de_watch_queue.py

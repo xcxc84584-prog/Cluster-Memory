@@ -1,0 +1,2 @@
+# Integration 18
+Extend English error registry for common authority/managed failures, identify C/B/G retrieval helper origin (not independent registered tasks), CLIHelp JSON examples for all D/E index operations including retrieve. Test examples against actual wire validator. Existing system diagnostic producers are not fully enumerated or migrated; unknown errors remain explicit.

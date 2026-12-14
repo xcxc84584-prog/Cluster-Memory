@@ -1,11 +1,11 @@
 {
   "id": "A",
-  "version": "1.0.0-dev-abc01",
+  "version": "1.0.0-dev-release09",
   "protocol": "linker/1",
   "command_contract": "abc-command/2",
-  "status": "staged-unverified",
-  "enabled": false,
-  "entry": null,
+  "status": "live-structural-preparation",
+  "enabled": true,
+  "entry": "plugins.A",
   "tasks": [
     {
       "id": "A_T001",
@@ -16,14 +16,41 @@
         "VU",
         "TrLog"
       ],
+      "operation": "internal.schema.normalize"
+    },
+    {
+      "id": "A_T002",
+      "file": "tasks/A_T002.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
       "operation": "command.normalize"
+    },
+    {
+      "id": "A_T003",
+      "file": "tasks/A_T003.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "command.prepare"
     }
   ],
   "subcore": "SubCore/contract.json",
   "operations": [
     {
       "name": "command.normalize",
-      "exposure": "disabled",
+      "exposure": "CLI/oneshot",
+      "authorization": "structural-only"
+    },
+    {
+      "name": "command.prepare",
+      "exposure": "CLI/oneshot",
       "authorization": "structural-only"
     }
   ]

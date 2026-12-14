@@ -1,61 +1,29 @@
 {
-  "tasks": [
-    {
-      "operation": "rds.span.difference",
-      "components": [
-        "AE",
-        "CP",
-        "VU",
-        "TrLog"
-      ],
-      "id": "RDS_T001",
-      "file": "tasks/RDS_T001.py"
-    },
-    {
-      "id": "RDS_T002",
-      "file": "tasks/RDS_T002.py",
-      "operation": "rds.delivery.difference",
-      "components": [
-        "AE",
-        "CP",
-        "VU",
-        "TrLog"
-      ]
-    },
-    {
-      "id": "RDS_T003",
-      "file": "tasks/RDS_T003.py",
-      "operation": "rds.session.control",
-      "components": [
-        "AE",
-        "CP",
-        "VU",
-        "TrLog"
-      ]
-    }
-  ],
-  "id": "RDS",
-  "enabled": false,
-  "operations": [
-    {
-      "exposure": "disabled",
-      "authorization": "structural-only",
-      "name": "rds.span.difference"
-    },
-    {
-      "name": "rds.delivery.difference",
-      "exposure": "MainCore-internal-opt-in",
-      "authorization": "signed-session-and-fresh-source-proof"
-    },
-    {
-      "name": "rds.session.control",
-      "exposure": "MainCore-internal-opt-in",
-      "authorization": "signed-session-and-fresh-source-proof"
-    }
-  ],
-  "version": "1.0.0-dev-de01",
-  "subcore": "SubCore/contract.json",
-  "status": "session-beta-opt-in",
-  "protocol": "linker/1",
-  "entry": null
+    "tasks":  [
+                  {
+                      "operation":  "rds.span.difference",
+                      "components":  [
+                                         "AE",
+                                         "CP",
+                                         "VU",
+                                         "TrLog"
+                                     ],
+                      "id":  "RDS_T001",
+                      "file":  "tasks/RDS_T001.py"
+                  }
+              ],
+    "id":  "RDS",
+    "enabled":  false,
+    "operations":  [
+                       {
+                           "exposure":  "disabled",
+                           "authorization":  "structural-only",
+                           "name":  "rds.span.difference"
+                       }
+                   ],
+    "version":  "1.0.0-dev-de01",
+    "subcore":  "SubCore/contract.json",
+    "status":  "staged-unverified",
+    "protocol":  "linker/1",
+    "entry":  null
 }

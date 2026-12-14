@@ -1,0 +1,2 @@
+# Integration 17
+Single D/E signed retrieve route, exact current managed byte ranges, B grant/APM/segment verification, F extent lookup and G hash-checked reconstruction. Final MainCore authority and index page recheck. All-or-nothing page, 4 entries / 16 ranges / 512 KiB. Existing end-to-end test discovered stale READ incorrectly returning INVALID_REQUEST; early head CAS added before planning. New test covers both retrieval paths and stale/denied responses. Existing in-process managed engine remains; no external-file retrieval or arbitrary binding support.

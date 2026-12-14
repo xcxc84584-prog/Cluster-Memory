@@ -12,7 +12,7 @@
       "file": "tasks/D_T001.py"
     },
     {
-      "operation": "de.declaration",
+      "operation": "list.inspect",
       "components": [
         "AE",
         "CP",
@@ -25,50 +25,17 @@
     {
       "id": "D_T003",
       "file": "tasks/D_T003.py",
-      "operation": "de.instance",
       "components": [
         "AE",
         "CP",
         "VU",
         "TrLog"
-      ]
-    },
-    {
-      "id": "D_T004",
-      "file": "tasks/D_T004.py",
-      "operation": "de.retrieval",
-      "components": [
-        "AE",
-        "CP",
-        "VU",
-        "TrLog"
-      ]
-    },
-    {
-      "id": "D_T005",
-      "file": "tasks/D_T005.py",
-      "operation": "de.maintenance",
-      "components": [
-        "AE",
-        "CP",
-        "VU",
-        "TrLog"
-      ]
-    },
-    {
-      "id": "D_T006",
-      "file": "tasks/D_T006.py",
-      "operation": "de.watch",
-      "components": [
-        "AE",
-        "CP",
-        "VU",
-        "TrLog"
-      ]
+      ],
+      "operation": "index.*"
     }
   ],
   "id": "D",
-  "enabled": false,
+  "enabled": true,
   "operations": [
     {
       "exposure": "disabled",
@@ -76,34 +43,64 @@
       "name": "tag.schema.validate"
     },
     {
-      "name": "de.declaration",
-      "exposure": "MainCore-internal-opt-in",
-      "authorization": "signed-metadata-grant"
+      "exposure": "CLI/oneshot",
+      "authorization": "owner-gated-signed-R",
+      "name": "list.inspect"
     },
     {
-      "name": "de.instance",
-      "exposure": "MainCore-internal-opt-in",
-      "authorization": "signed-instance-and-target-policy"
+      "name": "index.declare",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
     },
     {
-      "name": "de.retrieval",
-      "exposure": "MainCore-internal-opt-in",
-      "authorization": "signed-instance-read-and-target-proof"
+      "name": "index.revise",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
     },
     {
-      "name": "de.maintenance",
-      "exposure": "MainCore-internal-opt-in",
-      "authorization": "signed-instance-update-and-read-target-proof"
+      "name": "index.retire",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
     },
     {
-      "name": "de.watch",
-      "exposure": "MainCore-internal-opt-in",
-      "authorization": "signed-maintenance-scope"
+      "name": "index.declarations",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
+    },
+    {
+      "name": "index.put",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
+    },
+    {
+      "name": "index.update",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
+    },
+    {
+      "name": "index.delete",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
+    },
+    {
+      "name": "index.get",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
+    },
+    {
+      "name": "index.query",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-environment"
+    },
+    {
+      "name": "index.retrieve",
+      "exposure": "CLI/oneshot",
+      "authorization": "signed-private-index-and-managed-resource-R"
     }
   ],
-  "version": "1.0.0-dev-de-metadata",
+  "version": "1.0.0-dev-release17",
   "subcore": "SubCore/contract.json",
-  "status": "declaration-beta-opt-in",
+  "status": "owner-gated-private-index",
   "protocol": "linker/1",
-  "entry": null
+  "entry": "plugins.D"
 }

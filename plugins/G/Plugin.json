@@ -26,26 +26,5 @@
     ],
     "chunk_max_bytes": 4194304,
     "legacy_disk_abi_unchanged": true
-  },
-  "managed_dfcs": {
-    "status": "beta-opt-in",
-    "task": "GDFCS_T005",
-    "file": "tasks/GDFCS_T005.py",
-    "components": [
-      "AE",
-      "CP",
-      "VU",
-      "TrLog"
-    ],
-    "authority": "MainCore",
-    "operations": [
-      "submit",
-      "run",
-      "ack",
-      "rollback",
-      "stats"
-    ],
-    "intent": "instance.query",
-    "protocol": "dfcs-intent/1"
   }
 }

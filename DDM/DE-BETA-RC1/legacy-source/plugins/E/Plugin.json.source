@@ -1,0 +1,109 @@
+{
+  "tasks": [
+    {
+      "operation": "grammar.schema.validate",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "id": "E_T001",
+      "file": "tasks/E_T001.py"
+    },
+    {
+      "operation": "de.declaration",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "id": "E_T002",
+      "file": "tasks/E_T002.py"
+    },
+    {
+      "id": "E_T003",
+      "file": "tasks/E_T003.py",
+      "operation": "de.instance",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
+    },
+    {
+      "id": "E_T004",
+      "file": "tasks/E_T004.py",
+      "operation": "de.retrieval",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
+    },
+    {
+      "id": "E_T005",
+      "file": "tasks/E_T005.py",
+      "operation": "de.maintenance",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
+    },
+    {
+      "id": "E_T006",
+      "file": "tasks/E_T006.py",
+      "operation": "de.watch",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ]
+    }
+  ],
+  "id": "E",
+  "enabled": false,
+  "operations": [
+    {
+      "exposure": "disabled",
+      "authorization": "structural-only",
+      "name": "grammar.schema.validate"
+    },
+    {
+      "name": "de.declaration",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-metadata-grant"
+    },
+    {
+      "name": "de.instance",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-instance-and-target-policy"
+    },
+    {
+      "name": "de.retrieval",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-instance-read-and-target-proof"
+    },
+    {
+      "name": "de.maintenance",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-instance-update-and-read-target-proof"
+    },
+    {
+      "name": "de.watch",
+      "exposure": "MainCore-internal-opt-in",
+      "authorization": "signed-maintenance-scope"
+    }
+  ],
+  "version": "1.0.0-dev-de-metadata",
+  "subcore": "SubCore/contract.json",
+  "status": "declaration-beta-opt-in",
+  "protocol": "linker/1",
+  "entry": null
+}

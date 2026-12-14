@@ -1,10 +1,8 @@
 {
-  "policy_authority": "MainCore",
-  "plugin": "RDS",
-  "runtime_policy": "MainCore-opt-in",
-  "contract": "rds-span/1",
-  "policy_mutation": false,
-  "ui": "reserved-only",
-  "delivery_contract": "rds-delivery/1",
-  "session_contract": "rds-session/1"
+    "policy_authority":  "MainCore",
+    "plugin":  "RDS",
+    "runtime_policy":  "unavailable-de01",
+    "contract":  "rds-span/1",
+    "policy_mutation":  false,
+    "ui":  "reserved-only"
 }

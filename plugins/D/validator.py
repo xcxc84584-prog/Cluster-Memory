@@ -19,6 +19,9 @@ class Validator(IndexStore):
             CREATE INDEX IF NOT EXISTS maintenance_pending ON maintenance(scope,state,iid);
             CREATE TABLE IF NOT EXISTS maintenance_epoch(scope TEXT PRIMARY KEY,epoch INTEGER NOT NULL);
             """)
+            if "next_due" not in {r[1] for r in db.execute("PRAGMA table_info(maintenance)")}:
+                db.execute("ALTER TABLE maintenance ADD COLUMN next_due REAL NOT NULL DEFAULT 0")
+            db.execute("CREATE INDEX IF NOT EXISTS maintenance_due ON maintenance(scope,next_due,attempts,iid)")
     def _visible(self,db,scope,iid):
         return super()._visible(db,scope,iid) and not db.execute("SELECT 1 FROM maintenance WHERE scope=? AND iid=?",(scope,iid)).fetchone()
     def enqueue(self,scope,op,storage,file):
@@ -31,7 +34,7 @@ class Validator(IndexStore):
             require(epoch<2**53,"RESOURCE_LIMIT","Event epoch exhausted")
             for iid in ids:
                 db.execute("""INSERT INTO maintenance(scope,iid,ticket,state,reason) VALUES(?,?,?,'PENDING','SOURCE_CHANGED')
-                ON CONFLICT(scope,iid) DO UPDATE SET ticket=excluded.ticket,state='PENDING',reason='SOURCE_CHANGED',attempts=0""",(scope,iid,epoch))
+                ON CONFLICT(scope,iid) DO UPDATE SET ticket=excluded.ticket,state='PENDING',reason='SOURCE_CHANGED',attempts=0,next_due=0""",(scope,iid,epoch))
             return {"queued":len(ids)}
         return self.mutate(scope,op,"maintenance_enqueue",[storage,file],run)
     def pending(self,scope,limit=100):
@@ -82,7 +85,7 @@ class Validator(IndexStore):
         try:new=(tag_instance if PLUGIN=="D" else grammar_instance)(new)
         except Fault as e:return "RETRY",e.code,None
         return "KEEP" if new==body else "REPAIR","VERIFIED",new
-    def maintain(self,scope,iid,provider):
+    def maintain(self,scope,iid,provider,*,schedule=None):
         scope,iid=text_id(scope),text_id(iid)
         snap=self.snapshot(scope,iid)
         if snap is None:return {"state":"NOT_PENDING"}
@@ -92,12 +95,21 @@ class Validator(IndexStore):
             db.execute("BEGIN IMMEDIATE")
             try:
                 current=db.execute("SELECT m.ticket,i.gen FROM maintenance m JOIN instance i ON i.scope=m.scope AND i.id=m.iid WHERE m.scope=? AND m.iid=?",(scope,iid)).fetchone()
+                if schedule is not None:
+                    scheduled=db.execute('SELECT ticket,attempts,next_due FROM maintenance WHERE scope=? AND iid=?',(scope,iid)).fetchone()
+                    if scheduled!=schedule[:3]:
+                        db.rollback();return {'state':'CONFLICT'}
                 if current!=(ticket,gen):
                     db.rollback();return {"state":"CONFLICT"}
                 if not super()._visible(db,scope,iid):
                     state,reason="RETRY","DECLARATION_REVOKED"
                 if state=="RETRY":
-                    db.execute("UPDATE maintenance SET state='RETRY',reason=?,attempts=attempts+1 WHERE scope=? AND iid=?",(reason,scope,iid))
+                    if schedule is None:
+                        db.execute("UPDATE maintenance SET state='RETRY',reason=?,attempts=attempts+1 WHERE scope=? AND iid=?",(reason,scope,iid))
+                    else:
+                        now,base,maximum=schedule[3:]
+                        delay=min(maximum,base*(2**min(schedule[1],20)))
+                        db.execute("UPDATE maintenance SET state='RETRY',reason=?,attempts=attempts+1,next_due=? WHERE scope=? AND iid=?",(reason,now+delay,scope,iid))
                 elif state=="DELETE":
                     db.execute("INSERT INTO tombstone VALUES(?,?,?)",(scope,iid,gen))
                     db.execute("DELETE FROM instance WHERE scope=? AND id=?",(scope,iid))
@@ -120,3 +132,15 @@ class Validator(IndexStore):
                 db.rollback();raise
     def tick(self,scope,provider,limit=100):
         return [dict(id=j["id"],**self.maintain(scope,j["id"],provider)) for j in self.pending(scope,limit)]
+
+    def scheduled_tick(self,scope,provider,now,limit=100,base=5,maximum=3600):
+        """Fixture scheduling contract only; caller must supply evidence provider."""
+        import math
+        scope=text_id(scope);limit=self.limit(limit)
+        require(type(now) in (int,float) and math.isfinite(now) and now>=0
+                and type(base) is int and type(maximum) is int and 1<=base<=maximum<=86400,
+                "INVALID_REQUEST","Invalid maintenance schedule")
+        with self.db() as db:
+            due=db.execute("SELECT iid,ticket,attempts,next_due FROM maintenance WHERE scope=? AND next_due<=? ORDER BY next_due,attempts,iid LIMIT ?",(scope,now,limit)).fetchall()
+        return [dict(id=iid,**self.maintain(scope,iid,provider,schedule=(ticket,attempts,deadline,now,base,maximum)))
+                for iid,ticket,attempts,deadline in due]

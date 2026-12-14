@@ -1,15 +1,41 @@
 {
-    "status":  "staged",
-    "plugin":  "D",
-    "events":  [
-                   {
-                       "CLI":  false,
-                       "tasks":  [
-                                     "D_T001"
-                                 ],
-                       "API":  false,
-                       "id":  "D-SCHEMA-01",
-                       "MCP":  false
-                   }
-               ]
+  "status": "private-index-candidates",
+  "plugin": "D",
+  "events": [
+    {
+      "CLI": false,
+      "tasks": [
+        "D_T001"
+      ],
+      "API": false,
+      "id": "D-SCHEMA-01",
+      "MCP": false
+    },
+    {
+      "id": "D-LIST-INSPECT-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "D_T002"
+      ],
+      "dependencies": [
+        "MainCore",
+        "F",
+        "G"
+      ]
+    },
+    {
+      "id": "D-INDEX-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "D_T003"
+      ],
+      "dependencies": [
+        "MainCore"
+      ]
+    }
+  ]
 }
