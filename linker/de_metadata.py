@@ -20,3 +20,11 @@ def dispatch_managed(p,doc,normalized,request_id,fence):
     validate(p)
     require(normalized==command(p,request_id),"HASH_MISMATCH","Managed A command binding")
     return {"D":d,"E":e}[p["plugin"]](p,doc,fence)
+
+def dispatch_instance(p,doc,normalized,request_id,fence):
+    from linker.de_instance_wire import validate as check
+    from plugins.D.tasks.D_T003 import execute as d
+    from plugins.E.tasks.E_T003 import execute as e
+    check(p)
+    require(normalized==command(p,request_id),"HASH_MISMATCH","Managed A instance command binding")
+    return {"D":d,"E":e}[p["plugin"]](p,doc,fence)
