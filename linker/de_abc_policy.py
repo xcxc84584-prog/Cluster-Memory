@@ -17,7 +17,7 @@ def command(p,request_id):
     if type(action) is str and action.startswith("instance."):
         from linker.de_instance_wire import validate as instance_validate
         need=instance_validate(p)
-        if action=="instance.query":
+        if action in ("instance.query","instance.watch.scan"):
             raw=dict(contract_version=CONTRACT,operation_id=request_id,operation="READ",target=dict(kind="metadata_instance_query",plugin=p["plugin"],scope=p["scope"],query_digest=hashlib.sha256(canonical(b)).hexdigest()))
             require(REQUIRED["READ"]==need,"INVALID_CONFIG","Query mask differs from B")
             return normalize(raw)["command"]
