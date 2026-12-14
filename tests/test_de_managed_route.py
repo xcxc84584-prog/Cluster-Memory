@@ -66,10 +66,15 @@ class ManagedRoute(unittest.TestCase):
     def test_signed_bound_resource_and_external_origin(self):
         self.assertEqual(self.x.go()["items"],[])
         self.fault("ACCESS_DENIED",call,"MainCore","abc.execute",{"command":command(self.m,"READ","bypass")},session=self.sess)
+        before=self.g.fixture_record("S","F",self.m["next_origin"]-1)
         result=self.x.go("create",self.x.create_body())
         self.assertEqual(result,dict(id="auth",revision=1))
         current=self.g.inspect("S","F")
         self.assertEqual(current["I"],self.m["I"]+1)
+        self.assertEqual(self.g.fixture_record("S","F",self.m["next_origin"]-1),before)
+        new=self.g.fixture_record("S","F",current["next_origin"]-1)
+        self.assertEqual(new["length"],current["size"]-self.m["size"])
+        self.assertEqual(new["source"],"external");self.assertIsNone(new["creator"])
         self.fault("ACCESS_DENIED",self.x.go)
         # Explicit isolated administrator approval; no automatic origin grant.
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -84,13 +89,48 @@ class ManagedRoute(unittest.TestCase):
         now=int(time.time())
         approval=dict(contract="owner-approval/1",deployment="managed-de-test",key_epoch=1,
                       S="S",F="F",V=current["V"],I=current["I"],P=current["P"],
-                      origin=current["next_origin"]-1,start=0,end=current["size"],
+                      origin=current["next_origin"]-1,start=0,end=new["length"],
                       permission="1000_auto",nonce=secrets.token_hex(16),issued=now,expires=now+30)
         apply(self.g,approval,owner.sign(DOMAIN+canonical(approval)).hex())
         self.assertEqual(self.x.go()["items"][0]["id"],"auth")
         self.assertEqual(self.x.go("create",self.x.create_body()),result)
         self.assertEqual(self.g.inspect("S","F")["I"],current["I"])
         self.fault("ACCESS_DENIED",self.x.go,"revise",dict(operation_id="rev",id="auth",expected=1,description="new"))
+        # The prior external event is readable but not agent-owned. Only a
+        # separately signed, exact-current-version gap grant permits an append.
+        from linker.apm_owner import apply_gap
+        from linker.apm_owner_wire import GAP_DOMAIN
+        from linker.de_managed_declarations import append_event
+        doc=empty("D",self.scope);st=State(doc);st.apply("create",self.x.create_body())
+        oldraw=encode(doc)
+        st.apply("revise",dict(operation_id="rev",id="auth",expected=1,description="new"))
+        pos,payload,total=append_event(oldraw,doc)
+        m=self.g.inspect("S","F");now=int(time.time())
+        gap=dict(contract="owner-gap/1",deployment="managed-de-test",key_epoch=1,S="S",F="F",
+                 V=m["V"],I=m["I"],P=m["P"],position=pos,permission="0100_auto",
+                 nonce=secrets.token_hex(16),issued=now,expires=now+30)
+        signed=owner.sign(GAP_DOMAIN+canonical(gap)).hex()
+        self.fault("INVALID_SIGNATURE",apply_gap,self.g,gap,owner.sign(DOMAIN+canonical(gap)).hex())
+        apply_gap(self.g,gap,signed)
+        self.fault("REPLAY",apply_gap,self.g,gap,signed)
+        # A signed denial is effective immediately, even on the same gap.
+        m=self.g.inspect("S","F")
+        deny=dict(gap,P=m["P"],permission="0000_auto",nonce=secrets.token_hex(16))
+        apply_gap(self.g,deny,owner.sign(GAP_DOMAIN+canonical(deny)).hex())
+        self.fault("ACCESS_DENIED",self.x.go,"revise",dict(operation_id="rev",id="auth",expected=1,description="new"))
+        m=self.g.inspect("S","F")
+        grant=dict(gap,P=m["P"],nonce=secrets.token_hex(16))
+        apply_gap(self.g,grant,owner.sign(GAP_DOMAIN+canonical(grant)).hex())
+        previous=self.g.fixture_record("S","F",current["next_origin"]-1)
+        self.assertEqual(self.x.go("revise",dict(operation_id="rev",id="auth",expected=1,description="new"))["revision"],2)
+        final=self.g.inspect("S","F")
+        self.assertEqual(final["size"],total)
+        self.assertEqual(final["I"],m["I"]+1)
+        self.assertEqual(self.g.fixture_record("S","F",current["next_origin"]-1),previous)
+        self.assertEqual(self.g.fixture_record("S","F",self.m["next_origin"]-1),before)
+        self.fault("ACCESS_DENIED",self.x.go)
+        stale=dict(grant,nonce=secrets.token_hex(16))
+        self.fault("VERSION_CONFLICT",apply_gap,self.g,stale,owner.sign(GAP_DOMAIN+canonical(stale)).hex())
         self.assertFalse((self.root/"de-metadata"/"D-declarations.sqlite3").exists())
     def test_missing_binding_and_parent_permission_fail_closed(self):
         self.fault("NOT_INITIALIZED",self.x.go,plugin="E")
@@ -106,7 +146,7 @@ class ManagedRoute(unittest.TestCase):
         from unittest.mock import patch
         from maincore.abc_beta import execute as actual
         def interleave(conn,req,*args,**kwargs):
-            if req["payload"]["command"]["operation"]=="UPDATE":
+            if req["payload"]["command"]["operation"]=="INSERT":
                 with closing(sqlite3.connect(self.root/"maincore.db")) as db,db:
                     db.execute("DELETE FROM de_metadata_grant WHERE plugin='D'")
             return actual(conn,req,*args,**kwargs)
