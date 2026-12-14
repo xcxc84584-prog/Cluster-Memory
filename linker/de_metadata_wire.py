@@ -5,6 +5,9 @@ from linker.de_wire import declaration_ref
 
 ROUTES={"create":4,"list":8,"revise":5,"deactivate":1}
 PAGE_MAX=8
+# Conservative beta protocol bounds, not measured capacity or runtime tuning.
+MAX_DECLARATIONS=4096
+MAX_RECEIPTS=8192
 
 def validate(p):
     exact(p,("plugin","scope","action","body"))
