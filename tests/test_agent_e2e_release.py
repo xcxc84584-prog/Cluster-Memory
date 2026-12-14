@@ -125,6 +125,13 @@ class AgentIntegration(unittest.TestCase):
         d=self.index("d","query",dq)["items"][0];e=self.index("e","query",eq)["items"][0]
         self.assertEqual(self.retrieve(d,"tag-read"),b"alpha")
         self.assertEqual(self.retrieve(e,"grammar-read"),b"alpha")
+        for plugin,q in (("d",dq),("e",eq)):
+            result=self.index(plugin,"retrieve",dict(q,limit=4))
+            self.assertEqual(result["bytes"],5)
+            self.assertEqual(base64.b64decode(result["items"][0]["data"][0]["data"]),b"alpha")
+            self.assertEqual(result["items"][0]["target_authorization"],"READ_VERIFIED")
+            self.assertFalse(result["mutation_authorized"])
+            self.assertIn("request_example",self.cli("help","examples",plugin,"index","retrieve"))
         self.assertEqual(len(self.index("e","query",dict(eq,key=dict(kind="coordinate",point=self.point(m,1)),mode="CONTAINS"))["items"]),1)
         self.assertEqual(len(self.index("e","query",dict(eq,key=self.span(m,0,10),mode="WITHIN"))["items"]),1)
         self.assertEqual(len(self.index("e","query",dict(eq,key=self.span(m,3,7),mode="OVERLAP"))["items"]),1)
@@ -138,6 +145,9 @@ class AgentIntegration(unittest.TestCase):
         new=self.abc(self.command(m,"UPDATE","replace-text",0,5,b"ALPHA"))["manifest"]
         self.assertNotEqual(new["V"],m["V"])
         failure=self.calibrate(span,error="VERSION_CONFLICT")
+        for plugin,q in (("d",dq),("e",eq)):
+            err=self.index(plugin,"retrieve",dict(q,limit=4),error="VERSION_CONFLICT")
+            self.assertEqual(err["error"]["location"]["component"],"C")
         self.assertEqual(self.cli("help","explain","VERSION_CONFLICT")["http_status"],409)
         self.abc(self.command(m,"READ","stale-read",0,5),error="VERSION_CONFLICT")
         # New external origin does not inherit old read authority.
@@ -159,6 +169,8 @@ class AgentIntegration(unittest.TestCase):
         self.assertEqual(len(self.index("d","query",dq)["items"]),1)
         self.assertEqual(len(self.index("e","query",dict(eq,key=newspan))["items"]),1)
         self.calibrate(newspan,error="ACCESS_DENIED")
+        self.index("d","retrieve",dict(dq,limit=4),error="ACCESS_DENIED")
+        self.index("e","retrieve",dict(eq,key=newspan,limit=4),error="ACCESS_DENIED")
         self.abc(self.command(new,"READ","revoked-resource",0,5),error="ACCESS_DENIED")
         # Index metadata remains private to the authenticated environment,
         # but its presence is never an authorization for referenced content.

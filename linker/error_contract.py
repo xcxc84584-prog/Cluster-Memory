@@ -22,6 +22,14 @@ REGISTRY={
 "INSTANCE_CONFLICT":(409,"The instance ID is already used or tombstoned.","Use a new ID or update the active generation."),
 "DECLARATION_CONFLICT":(409,"A declaration with this ID or name already exists.","Inspect declarations and revise the current version if needed."),
 "REVISION_CONFLICT":(409,"The declaration head differs from the expected revision.","Inspect the current declaration head and reconstruct the request."),
+"UNSUPPORTED_TARGET":(400,"The selected target is not supported by the current operation or binding.","Inspect the target contract and choose an explicitly supported range or resource."),
+"PERMIT_EXPIRED":(401,"The operation exceeded its authorized lifetime before publication.","Inspect the prior outcome and obtain fresh authorized proof before a new request."),
+"MAPPING_UNAVAILABLE":(404,"The required managed resource or version mapping is absent.","Check the authorized resource and current version; do not invent coordinates."),
+"OPERATION_CONFLICT":(409,"The operation ID is already reserved or committed.","Inspect the previous outcome; do not reuse the ID blindly."),
+"INVALID_MAC":(401,"The signed request fails its message authentication check.","Check the authorized session and request integrity; never bypass signature verification."),
+"INVALID_SIGNATURE":(401,"The signature does not validate against the registered public key.","Ask the owner to verify the registered key and signed request."),
+"ENVIRONMENT_REVOKED":(401,"The registered environment has been revoked.","Ask the owner to review the environment; do not automatically re-enroll."),
+"INVALID_CONFIG":(400,"The installed configuration is inconsistent with the operation requirements.","Inspect cm help doctor and ask the owner to review configuration."),
 "ACCESS_DENIED":(403,"The requested action is outside the effective permission or resource scope.","Check the session and resource permission; ask the owner for the minimum needed grant."),
 "AUTH_REQUIRED":(401,"A protected action needs a valid authenticated session.","Check cm auth status; use owner-approved enrollment and session opening."),
 "SESSION_EXPIRED":(401,"The session or request lease is no longer valid.","Check authority and prior outcome; explicitly open an authorized session."),
@@ -68,6 +76,13 @@ def envelope(code,req=None):
     out["request_id"]=identifier(req.get("request_id"),None)
     out["trace_id"]=identifier(req.get("trace_id"),None)
     return out
+def at_fault(e,req,component,operation,task,phase,field=None):
+    from common import Fault
+    if e.detail is not None:return e
+    d=envelope(e.code,req);loc=d["location"]
+    loc.update(component=component,operation=operation,task=task,phase=phase,precision="task")
+    if field is not None:loc.update(field=field,precision="field")
+    return Fault(e.code,str(e),d)
 def from_response(code,detail,req):
     # A local child may supply an origin route. Reconstruct all reason text
     # from our registry; do not trust arbitrary response text or extra fields.

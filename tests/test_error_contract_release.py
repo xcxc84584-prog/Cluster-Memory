@@ -33,6 +33,13 @@ class Contract(unittest.TestCase):
         self.assertEqual(from_response("ACCESS_DENIED",d,r)["location"]["component"],"D")
     def test_help(self):
         d=explain("ACCESS_DENIED");self.assertEqual(d["http_status"],403);self.assertFalse(d["auto_execute"])
+    def test_index_examples_validate(self):
+        from linker.de_index_wire import OPS,validate
+        from plugins.CLIHelp.guidance import index_example
+        for plugin in ("d","e"):
+            for op in OPS:
+                p=index_example(plugin+" index "+op)
+                self.assertIsNotNone(p);validate(plugin.upper(),op,p)
     def test_internal_suppression(self):
         r=request("G","de.snapshot",{})
         def fail():raise RuntimeError("secret")

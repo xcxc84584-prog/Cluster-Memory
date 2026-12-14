@@ -2,7 +2,8 @@
 Lock order: FG -> MainCore during final validation; no partial publication.
 """
 import base64,datetime,hashlib,time
-from common import require
+from common import require,Fault
+from linker.error_contract import at_fault
 from security_wire import canonical,mask
 from linker.abc_wire import exact
 from linker.de_index_wire import validate
@@ -56,12 +57,16 @@ def dispatch(c,r,root,authority_db):
                 local=grant(pol,s,f,actor,cap)
                 require(mask(local[0])&8,"ACCESS_DENIED","Managed resource R required")
                 m=store._get(db,s,f);require(m is not None,"MAPPING_UNAVAILABLE","Managed resource missing")
-                a,b=range_plan(e,m);total+=b-a
+                try:a,b=range_plan(e,m)
+                except Fault as exc:raise at_fault(exc,parent,"C","managed.range.plan","managed_retrieve","VU","coordinate_range") from exc
+                total+=b-a
                 require(total<=MAX_BYTES,"RESOURCE_LIMIT","Retrieval text exceeds 512 KiB")
                 rows=tree.spans(m["root"],a,b)
                 store.segment_guard=b_segment_policy.Guard(pol,parent,s,f)
-                store._check(db,s,f,rows,"1000",local[0],actor,evaluate)
-                raw=read_spans(db,rows,b-a)
+                try:store._check(db,s,f,rows,"1000",local[0],actor,evaluate)
+                except Fault as exc:raise at_fault(exc,parent,"B","segment.evaluate","B_T007","VU","footprint") from exc
+                try:raw=read_spans(db,rows,b-a)
+                except Fault as exc:raise at_fault(exc,parent,"G","managed.range.read","managed_retrieve","AE","blob") from exc
                 values.append(dict(id=item["id"],element=e,V=m["V"],I=m["I"],P=m["P"],encoding="base64",data=base64.b64encode(raw).decode("ascii"),sha256=hashlib.sha256(raw).hexdigest()))
             out.append(dict(id=entry["id"],generation=entry["generation"],data=values,target_identity="VERIFIED",target_authorization="READ_VERIFIED",mutation_authorized=False))
         result=dict(items=out,next_after=page["next_after"],bytes=total,mode="current-managed-range",mutation_authorized=False)

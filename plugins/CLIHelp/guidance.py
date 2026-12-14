@@ -63,9 +63,29 @@ def explain(code):
     require(code in ERRORS or code in REGISTRY,"ERROR_CODE_NOT_DOCUMENTED","No curated explanation; preserve original error and inspect command")
     d=describe(code);a,b=ERRORS.get(code,(d["reason"],d["remediation"]))
     return dict(d,meaning=a,guidance=b,auto_execute=False)
+def index_example(cmd):
+    if not cmd.startswith(("d index ","e index ")):return None
+    plugin,_,op=cmd.split();ref={"id":"topic","revision":1}
+    a={"S":"demo","F":"text","L":1,"W":1,"V":"0"*64}
+    span={"kind":"coordinate_range","start":a,"end":dict(a,W=5)}
+    data=[{"id":"text","element":span}]
+    body={"declaration":ref,"data":data} if plugin=="d" else {"key":span,"data":data,"describe":[{"target":"text","declaration":ref}]}
+    query={"declaration":ref,"after":"","limit":4} if plugin=="d" else {"key":span,"mode":"EXACT","after":"","limit":4}
+    return {"declare":{"operation_id":"declare-01","id":"topic","name":"Topic","description":"Example topic"},
+        "revise":{"operation_id":"revise-01","id":"topic","expected_revision":1,"description":"Updated topic"},
+        "retire":{"operation_id":"retire-01","id":"topic","expected_revision":1},
+        "declarations":{"after":"","limit":4},"put":{"operation_id":"put-01","id":"entry","body":body},
+        "update":{"operation_id":"update-01","id":"entry","expected_generation":1,"body":body},
+        "delete":{"operation_id":"delete-01","id":"entry","expected_generation":1},"get":{"id":"entry"},
+        "query":query,"retrieve":query}.get(op)
 def examples(d):
-    cmd=d["command"];return {"command":cmd,"revision":d["revision"],"examples":EXAMPLES.get(cmd,[]),
+    cmd=d["command"];example=index_example(cmd)
+    out={"command":cmd,"revision":d["revision"],"examples":EXAMPLES.get(cmd,[]),
         "syntax":"cm "+cmd+" --help","auto_execute":False,"note":"Examples require authorized state; absence of example is not a runnable recipe"}
+    if example is not None:
+        out.update(examples=["cm "+cmd+" --file REQUEST.json"],request_example=example,
+            note="Illustrative JSON; replace resource, revision, IDs and generations with observed authorized values. Never execute blindly.")
+    return out
 
 def errors(p):
     import re
