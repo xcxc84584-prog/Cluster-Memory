@@ -17,7 +17,7 @@ def dispatch(r):
                 require(not row,'ALREADY_INITIALIZED','Initialization is one-time')
                 roots=[str(Path(x).resolve(strict=True)) for x in p.get('roots',[])]; require(all(Path(x).is_dir() for x in roots),'INVALID_ROOT','Roots must be directories')
                 hosts=p.get('hosts',[]); require(all(isinstance(h,str) and h and '/' not in h and '@' not in h for h in hosts),'INVALID_HOST','Use hostname or IP only')
-                pol=dict(DEFAULT,roots=roots,hosts=[h.lower() for h in hosts],principal=getpass.getuser(),diagnostic=bool(p.get('diagnostic',False)),activity_certificates=p.get('activity_certificates') is True,maintenance_enabled=p.get('maintenance_enabled') is True,external_lists_enabled=p.get('external_lists_enabled') is True,locator_enabled=p.get('locator_enabled') is True,**b_policy.init(p.get('owner_policy_public_key')))
+                pol=dict(DEFAULT,roots=roots,hosts=[h.lower() for h in hosts],principal=getpass.getuser(),diagnostic=bool(p.get('diagnostic',False)),activity_certificates=p.get('activity_certificates') is True,maintenance_enabled=p.get('maintenance_enabled') is True,external_lists_enabled=p.get('external_lists_enabled') is True,locator_enabled=p.get('locator_enabled') is True,index_management_enabled=p.get('index_management_enabled') is True,**b_policy.init(p.get('owner_policy_public_key')))
                 c.execute("INSERT INTO policy VALUES('active',?)",(json.dumps(pol),)); return {'initialized':True,'policy':pol}
             require(row,'NOT_INITIALIZED','Run cm init with authorized roots/hosts')
             pol=dict(DEFAULT,**json.loads(row[0])); require(pol['principal']==getpass.getuser(),'ACCESS_DENIED','Local principal mismatch')
@@ -26,6 +26,9 @@ def dispatch(r):
                 return managed_dispatch(c,r,state_dir(),db)
             if op.startswith('b.ui.'):
                 return b_policy.owner(c,r,pol)
+            if op=='de.index.execute':
+                from .de_index import dispatch as index_dispatch
+                return index_dispatch(c,r)
             if op=='abc.calibrate':
                 from .managed_calibration import dispatch as calibrate
                 return calibrate(c,r,state_dir(),db)

@@ -34,6 +34,10 @@ def metadata(path):
         if tail=="native stream":d["requires"].append("Windows")
     elif group=="f":
         d.update(owner="F",operation=tail.replace(" ",".").replace("range-verify","range.verify"),rwxd="1100" if tail in F_WRITE else "1000",requires=["signed_session","oneshot"])
+    elif group in ("d","e") and tail.startswith("index "):
+        from linker.de_index_wire import OPS
+        op=tail.split()[1];require(op in OPS,"CATALOG_INVALID","Unknown index command")
+        d.update(owner=group.upper(),operation="index."+op,rwxd=format(OPS[op],"04b"),availability="owner-gated-private-index",requires=["signed_session","owner_index_management","candidate_only"])
     elif group in ("d","e"):
         require(tail=="list inspect","CATALOG_INVALID","Unknown List command metadata")
         d.update(owner=group.upper(),operation="list.inspect",rwxd="1000",availability="owner-gated-structural-inspection",

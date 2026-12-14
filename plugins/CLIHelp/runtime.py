@@ -52,7 +52,7 @@ def capabilities(r,p):
         "metadata_only":True,"authorization_granted":False,"transport":"oneshot"}
     try:
         policy=call("MainCore","policy.get",{},r["trace_id"])
-        out["initialized"]=True;out["owner_flags"]={k:policy.get(k) is True for k in ("diagnostic","activity_certificates","maintenance_enabled","abc_beta_enabled","abc_managed_enabled","external_lists_enabled","locator_enabled")}
+        out["initialized"]=True;out["owner_flags"]={k:policy.get(k) is True for k in ("diagnostic","activity_certificates","maintenance_enabled","abc_beta_enabled","abc_managed_enabled","external_lists_enabled","locator_enabled","index_management_enabled")}
     except Fault as e:out.update(initialized=False if e.code=="NOT_INITIALIZED" else None,policy_status=e.code)
     return out
 def doctor(r,p):
