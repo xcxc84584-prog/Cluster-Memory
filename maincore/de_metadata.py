@@ -75,7 +75,7 @@ def execute(c,r,pol,root,authority_db=None):
                 secret=row[1]
             # No MainCore writer lock while executing the child ABC pipeline.
             result=run(c,r,pol,root,authority_db,binding=bound,private_scope=private_scope,
-                       session_secret=secret,session_id=sid,guard=guard)
+                       session_secret=secret,session_id=sid,guard=guard,normalized=normalized)
             with c:
                 audit("VU_NORMAL","SUCCESS",result["diagnostic"]["task"])
             return result
