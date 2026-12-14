@@ -1,0 +1,69 @@
+name: DE Beta RC1 baseline
+
+on:
+  push:
+    branches: [main, 'dev/de-beta-rc1-*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: de-baseline-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-baseline:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [de, abc-beta, abc-rc3, abc-contracts]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Resolve native compiler
+        shell: msys2 {0}
+        run: |
+          set -eu
+          printf 'CM_CXX=%s\n' "$(cygpath -w "$(command -v g++)")" >> "$GITHUB_ENV"
+      - name: Install dependencies and verify crypto
+        shell: pwsh
+        run: |
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; Ed25519PrivateKey.generate()"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Rebuild native engines
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($plugin in @('C', 'F', 'G')) {
+            & ".\plugins\$plugin\native\build.ps1" -Compiler $env:CM_CXX
+            if ($LASTEXITCODE -ne 0) { throw "Native build failed: $plugin" }
+          }
+      - name: Run isolated DDM gate
+        shell: pwsh
+        run: |
+          python DDM/DE-BETA-RC1/baseline_gate.py ${{ matrix.suite }} --report "ddm-evidence/${{ matrix.suite }}.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload test counts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ddm-${{ matrix.suite }}
+          path: ddm-evidence/
+          if-no-files-found: warn
+          retention-days: 14

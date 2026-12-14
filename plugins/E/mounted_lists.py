@@ -54,12 +54,19 @@ class MountedLists:
             doc=check_declarations(snap["document"],lookup)
         except BaseException:
             with self.db() as db:
-                db.execute("DELETE FROM cache WHERE scope=? AND id=? AND EXISTS(SELECT 1 FROM mount WHERE scope=? AND id=? AND generation=?)",(scope,id,scope,id,row[3]))
+                # Invalidate only the exact cache observation used by this read.
+                # A delayed failure must not erase a concurrently verified snapshot.
+                if old is not None:
+                    db.execute("DELETE FROM cache WHERE scope=? AND id=? AND identity=? AND body=? AND EXISTS(SELECT 1 FROM mount WHERE scope=? AND id=? AND generation=?)",(scope,id,old[0],old[1],scope,id,row[3]))
             raise
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             cur=db.execute("SELECT storage,resource,format,generation FROM mount WHERE scope=? AND id=?",(scope,id)).fetchone()
             require(cur==row,"GENERATION_CONFLICT","Mount changed")
+            # Opaque GF revisions cannot be ordered; compare the observed cache
+            # under the write lock. Do not publish or return a losing snapshot.
+            current=db.execute("SELECT identity,body FROM cache WHERE scope=? AND id=?",(scope,id)).fetchone()
+            require(current==old,"CACHE_CONFLICT","Concurrent List refresh; retry")
             self._cache(db,scope,id,snap,doc)
             db.commit()
         return doc

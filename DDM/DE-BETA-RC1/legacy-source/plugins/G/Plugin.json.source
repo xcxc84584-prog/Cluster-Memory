@@ -1,0 +1,51 @@
+{
+  "id": "G",
+  "version": "0.1.6-alpha-win1",
+  "entry": "plugins.G",
+  "protocol": "linker/1",
+  "components": [
+    "G1",
+    "G2"
+  ],
+  "source_mode": "read-only",
+  "trust_model": "trusted-local-prototype",
+  "gf_integration": {
+    "stage": 8,
+    "status": "development-focused-verified",
+    "operation": "resource.stream",
+    "engine_config": "CM_GF_ENGINE",
+    "default": "auto",
+    "native_threshold_bytes": 1048576,
+    "source_max_bytes": 1099511627776,
+    "segment_max_bytes": 1073741824,
+    "native_pipe_abi": 1,
+    "native_pipe_sha256": "d2463df4bf1f91be7b6f1b81c79dfce7043e4870ace8788e76c967f89314ef43",
+    "ring_buffers": [
+      2,
+      4
+    ],
+    "chunk_max_bytes": 4194304,
+    "legacy_disk_abi_unchanged": true
+  },
+  "managed_dfcs": {
+    "status": "beta-opt-in",
+    "task": "GDFCS_T005",
+    "file": "tasks/GDFCS_T005.py",
+    "components": [
+      "AE",
+      "CP",
+      "VU",
+      "TrLog"
+    ],
+    "authority": "MainCore",
+    "operations": [
+      "submit",
+      "run",
+      "ack",
+      "rollback",
+      "stats"
+    ],
+    "intent": "instance.query",
+    "protocol": "dfcs-intent/1"
+  }
+}
