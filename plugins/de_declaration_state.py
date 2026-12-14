@@ -5,12 +5,15 @@ from linker.de_metadata_wire import validate,PAGE_MAX,MAX_RECEIPTS,MAX_DECLARATI
 from linker.managed_wire import digest
 class State:
     def __init__(self,doc):
-        self.doc=doc;self.heads={};self.names={};self.rows={};self.receipts={}
+        self.doc=doc;self.heads={};self.names={};self.rows={};self.receipts={};self.instances={};self.tombstones=set()
         for ev in doc["events"]:
             exact(ev,("action","body"))
             require(ev["action"]!="list","INVALID_REQUEST","Read in declaration history")
             self.apply(ev["action"],ev["body"],replay=True)
     def apply(self,action,b,replay=False):
+        if type(action) is str and action.startswith("instance."):
+            from plugins.de_instance_state import apply
+            return apply(self,action,b,replay)
         validate(dict(plugin=self.doc["plugin"],scope=self.doc["scope"],action=action,body=b))
         if action=="list":
             cursor=b.get("after");after=(cursor["id"],int(cursor["revision"])) if cursor else ("",0)
