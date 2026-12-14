@@ -48,10 +48,14 @@ CREATE TABLE IF NOT EXISTS tombstone(
  scope TEXT NOT NULL,iid TEXT NOT NULL,gen INTEGER NOT NULL,PRIMARY KEY(scope,iid));
 """
 class IndexStore:
-    def __init__(self,path,*,fixture=False):
-        require(fixture is True,"NOT_READY","Only isolated fixture stores are enabled")
+    def __init__(self,path,*,fixture=False,declaration_fence=None):
+        require((fixture is True and declaration_fence is None) or
+                (fixture is False and callable(declaration_fence)),"NOT_READY","Explicit fixture or authorized declaration store required")
         self.path=Path(path)
-        require(self.path.name==PLUGIN+"-fixture.sqlite3","INVALID_REQUEST","Explicit fixture filename required")
+        self.declaration_fence=declaration_fence
+        expected=PLUGIN+("-fixture.sqlite3" if fixture else "-declarations.sqlite3")
+        require(self.path.name==expected,"INVALID_REQUEST","Explicit store filename required")
+        if declaration_fence is not None:declaration_fence()
         with self.db() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
@@ -81,6 +85,7 @@ class IndexStore:
                 else:
                     result=fn(db)
                     db.execute("INSERT INTO receipt VALUES(?,?,?,?)",(scope,op,sig,canon(result)))
+                if self.declaration_fence is not None:self.declaration_fence()
                 db.commit()
                 return result
             except BaseException:
@@ -125,6 +130,19 @@ class IndexStore:
             # No partial identifier group: use a composite cursor in a future public route.
             require(len(rows)<=limit,"RESOURCE_LIMIT","Declaration page requires composite cursor")
             return [dict(zip(("id","revision","name","description","state"),r)) for r in rows]
+    def declaration_page(self,scope,after=None,limit=8):
+        from linker.de_metadata_wire import PAGE_MAX
+        scope=text_id(scope)
+        require(type(limit) is int and 1<=limit<=PAGE_MAX,"RESOURCE_LIMIT","Declaration page")
+        cursor=declaration_ref(after) if after is not None else None
+        did,rev=(cursor["id"],count(cursor["revision"])) if cursor else ("",0)
+        require(rev<2**53,"INVALID_REQUEST","Cursor revision")
+        with self.db() as db:
+            db.execute("BEGIN")
+            rows=db.execute("SELECT id,rev,name,description,state FROM declaration WHERE scope=? AND (id>? OR (id=? AND rev>?)) ORDER BY id,rev LIMIT ?",(scope,did,did,rev,limit+1)).fetchall()
+            result=[dict(zip(("id","revision","name","description","state"),r)) for r in rows[:limit]]
+            if self.declaration_fence is not None:self.declaration_fence()
+            return dict(items=result,next=dict(id=rows[limit-1][0],revision=rows[limit-1][1]) if len(rows)>limit else None)
     @staticmethod
     def limit(v):
         require(type(v) is int and 1<=v<=256,"RESOURCE_LIMIT","Page size")
@@ -133,6 +151,7 @@ class IndexStore:
         refs=[body["declaration"]] if PLUGIN=="D" else [x["declaration"] for x in body["describe"]]
         return sorted({(x["id"],count(x["revision"])) for x in refs})
     def put(self,scope,op,iid,body,expected=None):
+        require(self.declaration_fence is None,"NOT_READY","Instance route not enabled")
         iid=text_id(iid)
         body=(tag_instance if PLUGIN=="D" else grammar_instance)(body)
         expected=None if expected is None else count(expected)
@@ -163,6 +182,7 @@ class IndexStore:
             return {"id":iid,"generation":gen}
         return self.mutate(scope,op,"put",[iid,expected,body],run)
     def delete(self,scope,op,iid,expected):
+        require(self.declaration_fence is None,"NOT_READY","Instance route not enabled")
         iid=text_id(iid);expected=count(expected)
         def run(db):
             row=db.execute("SELECT gen FROM instance WHERE scope=? AND id=?",(scope,iid)).fetchone()
@@ -174,12 +194,14 @@ class IndexStore:
     def _visible(self,db,scope,iid):
         return not db.execute("SELECT 1 FROM refs r JOIN declaration d ON d.scope=r.scope AND d.id=r.did AND d.rev=r.rev WHERE r.scope=? AND r.iid=? AND d.state='REVOKED' LIMIT 1",(scope,iid)).fetchone()
     def get(self,scope,iid):
+        require(self.declaration_fence is None,"NOT_READY","Instance route not enabled")
         scope,iid=text_id(scope),text_id(iid)
         with self.db() as db:
             db.execute("BEGIN")
             row=db.execute("SELECT gen,body FROM instance WHERE scope=? AND id=?",(scope,iid)).fetchone()
             return dict(id=iid,generation=row[0],body=json.loads(row[1])) if row and self._visible(db,scope,iid) else None
     def query(self,scope,key,mode="EXACT",after="",limit=100):
+        require(self.declaration_fence is None,"NOT_READY","Instance route not enabled")
         scope=text_id(scope);limit=self.limit(limit)
         require(type(after) is str,"INVALID_REQUEST","Invalid cursor")
         if PLUGIN=="D":
@@ -207,6 +229,7 @@ class IndexStore:
                 out.append(dict(id=iid,generation=gen,body=body))
             return {"items":out,"next":ids[limit-1] if len(ids)>limit else None,"staged":True}
     def reverse(self,scope,storage,file,version,after="",limit=100):
+        require(self.declaration_fence is None,"NOT_READY","Instance route not enabled")
         scope=text_id(scope);limit=self.limit(limit)
         from linker.abc_wire import revision
         storage,file,version=text_id(storage),text_id(file),revision(version)
