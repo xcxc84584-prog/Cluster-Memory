@@ -67,6 +67,12 @@ class RealGF(unittest.TestCase):
             self.assertTrue(port.read("tags","",FMT,"tag",cached=(identity,first["raw"]))["cache_hit"])
 
     def test_signed_managed_replace(self):
+        self._signed_managed_replace(False)
+
+    def test_signed_managed_replace_owner_ec(self):
+        self._signed_managed_replace(True)
+
+    def _signed_managed_replace(self,use_owner_ec):
         import secrets,sqlite3
         from contextlib import closing
         from unittest.mock import patch
@@ -98,9 +104,27 @@ class RealGF(unittest.TestCase):
             self.assertEqual(denied.exception.code,"ACCESS_DENIED")
             with self.assertRaises(Fault):port.replace(m,"tag",doc(w=3),lookup,read_id="r3",write_id="w3")
             # Isolated test owner explicitly takes over the NEW origin, not a DE/Agent action.
-            from linker.abc_apm_fixture import fixture_takeover
             origin=out["manifest"]["next_origin"]-1
-            fixture_takeover(g,"S","F",origin,0,out["bytes"],"1000_auto")
+            if use_owner_ec:
+                import time
+                from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+                from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+                from linker.apm_owner import apply
+                from linker.apm_owner_wire import DOMAIN
+                from security_wire import canonical
+                owner=Ed25519PrivateKey.generate()
+                pub=owner.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)
+                with g.db(True) as db:
+                    db.execute("INSERT INTO apm_owner_authority VALUES(1,?,?,?,1)",("signed-test",1,pub))
+                current=g.inspect("S","F");now=int(time.time())
+                approval=dict(contract="owner-approval/1",deployment="signed-test",key_epoch=1,
+                    S="S",F="F",V=current["V"],I=current["I"],P=current["P"],origin=origin,
+                    start=0,end=out["bytes"],permission="1000_auto",nonce=secrets.token_hex(16),
+                    issued=now,expires=now+30)
+                apply(g,approval,owner.sign(DOMAIN+canonical(approval)).hex())
+            else:
+                from linker.abc_apm_fixture import fixture_takeover
+                fixture_takeover(g,"S","F",origin,0,out["bytes"],"1000_auto")
             current=g.inspect("S","F")
             self.assertEqual(port.read(current,"tag","r4"),doc(w=9))
             auth.revoke()
