@@ -25,3 +25,19 @@ def encode(doc):
     require(len(raw)<=LIMIT,"RESOURCE_LIMIT","Managed declaration bytes")
     return raw
 
+
+def append_event(raw,doc):
+    """Prove a single insertion produces the exact new canonical document.
+    No replacement fallback, no interpretation of arbitrary file positions.
+    """
+    old=load(raw,doc["plugin"],doc["scope"])
+    require(raw==encode(old),"INVALID_REQUEST","Canonical managed declaration required")
+    require(len(doc["events"])==len(old["events"])+1 and doc["events"][:-1]==old["events"],
+            "INVALID_REQUEST","Append-only declaration history")
+    suffix=b"],"+canonical(dict(plugin=old["plugin"],scope=old["scope"]))[1:]
+    require(raw.endswith(suffix),"INVALID_REQUEST","Declaration canonical layout")
+    pos=len(raw)-len(suffix)
+    payload=(b"," if old["events"] else b"")+canonical(doc["events"][-1])
+    expected=encode(doc)
+    require(raw[:pos]+payload+raw[pos:]==expected,"HASH_MISMATCH","Declaration splice proof")
+    return pos,payload,len(expected)
