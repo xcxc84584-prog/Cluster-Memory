@@ -2,6 +2,9 @@
 
 Local Windows CLI prototype. MainCore and G run in separate processes through the Linker JSON REQ/REP. Trusted local OS account only; NOT a hostile-agent security boundary.
 
+## Agent CLI discovery (release integration branch)
+See [CLI agent guide](docs/CLI-AGENT-GUIDE.md). Use `cm help --json`, `cm help describe COMMAND`, `cm help history COMMAND`, and `cm help explain ERROR_CODE` for current metadata. This does not authorize execution.
+
 ## Dependencies
 Python 3.11+, cryptography (Ed25519), Git for Git mounts.
 If missing: python -m pip install -r requirements.txt

@@ -1,0 +1,9 @@
+{
+  "plugin": "CLIHelp",
+  "contract": "cli-catalog/1",
+  "authority": "MainCore",
+  "data_source": "Linker CLIManifest",
+  "versioning": "observed monotonic command revisions; removed tombstone",
+  "execution": false,
+  "ui": "JSON"
+}

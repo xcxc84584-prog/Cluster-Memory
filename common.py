@@ -18,6 +18,8 @@ def call(target,op,payload,trace=None,session=None):
         transport=os.environ.get('CM_TRANSPORT','oneshot')
         # Optional GF control-plane reuse; leave F and binary G workers one-shot.
         # A missing broker is a hard error, never an automatic fallback/replay.
+        # Discovery is an explicit independent metadata transport, not a retry or fallback.
+        if target in ('CLIHelp','CLIManifest'): transport='oneshot'
         if target=='MainCore' and transport=='oneshot':
             control=os.environ.get('CM_GF_CONTROL','oneshot')
             require(control in ('oneshot','pipe'),'INVALID_CONFIG','CM_GF_CONTROL must be oneshot or pipe')

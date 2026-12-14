@@ -1,0 +1,85 @@
+"""Linker public metadata adapter. Reads published component manifests, not private code/state."""
+import argparse,json,os
+from common import ROOT,require,Fault,read_req,reply,emit
+from cm import build_parser
+
+COMPONENTS=("A","B","C","D","E","F","G","MainCore","CLIHelp","Runtime")
+def component(name):
+    require(name in COMPONENTS,"COMPONENT_NOT_FOUND","Unknown component")
+    if name in ("MainCore","Runtime"):
+        return {"id":name,"status":"registered","version":None,"source":"Linker built-in registry"}
+    try:
+        with (ROOT/"plugins"/name/"Plugin.json").open(encoding="utf-8") as h:p=json.load(h)
+    except (OSError,ValueError) as e:raise Fault("CATALOG_UNAVAILABLE","Component manifest unavailable: "+name) from e
+    require(p.get("id")==name and type(p.get("version")) is str,"CATALOG_INVALID","Component manifest identity/version")
+    return {"id":name,"version":p["version"],"status":p.get("status","registered"),
+            "direct_cli":name not in ("A","B","C","D","E"),
+            "source":"published Plugin.json"}
+
+# Explicit CLI-to-EC metadata, maintained with dispatch contracts. Advisory, never a grant.
+G={"format declare":("format.declare","0100"),"format list":("format.list","1000"),"format inspect":("format.inspect","1000"),
+   "space mount":("space.mount","1110"),"space probe":("space.probe","1010"),"space list":("space.list","1000"),
+   "space inspect":("space.inspect","1000"),"space unmount":("space.unmount","0100"),"space test":("space.test","1010"),
+   "native list":("native.list","1000"),"native read":("native.read","1000"),"native stream":("native.stream","1000"),
+   "dfcs stats":("dfcs.stats","1000"),"dfcs poll":("dfcs.poll","1000"),"dfcs ack":("dfcs.ack","1000")}
+F_WRITE={"function declare","function bind","function unbind","function remove"}
+def metadata(path):
+    parts=path.split();group=parts[0];tail=" ".join(parts[1:])
+    d={"owner":"MainCore","operation":None,"rwxd":None,"availability":"registered","requires":[]}
+    if group=="g":
+        require(tail in G,"CATALOG_INVALID","G CLI metadata missing")
+        d.update(owner="G",operation=G[tail][0],rwxd=G[tail][1],requires=["signed_session"])
+        if parts[1] in ("native","dfcs"):d["requires"].append("diagnostic_read")
+        if tail=="native stream":d["requires"].append("Windows")
+    elif group=="f":
+        d.update(owner="F",operation=tail.replace(" ",".").replace("range-verify","range.verify"),rwxd="1100" if tail in F_WRITE else "1000",requires=["signed_session","oneshot"])
+    elif group=="abc":
+        d.update(operation="abc.execute",availability="owner-gated-beta",requires=["signed_session","owner_beta_provisioning","resource_APM"],components=["A","B","C","F","G"])
+    elif group=="maintenance":
+        d.update(owner="G",operation="maintenance."+("tick" if tail=="serve" else tail),rwxd="0110",requires=["signed_session","owner_maintenance"])
+    elif group=="help":d.update(owner="CLIHelp",operation=tail or "list",availability="metadata-only")
+    elif group=="runtime":d.update(owner="Runtime",operation=tail,requires=["Windows"])
+    elif group=="config":
+        d.update(operation="log.config."+("get" if tail=="list" else "set"),rwxd="0100" if tail=="set" else None,requires=["signed_session"] if tail=="set" else [])
+    elif group=="log":d.update(operation="log.list | log.stats")
+    elif group=="auth":d.update(operation="auth."+tail)
+    else:d.update(operation=group)
+    return d
+
+def scalar(v):
+    if v is None or type(v) in (str,int,float,bool):return v
+    if type(v) in (list,tuple):return [scalar(x) for x in v]
+    return str(v)
+
+def walk(parser,prefix=()):
+    sub=None;args=[];groups=[]
+    for a in parser._actions:
+        if isinstance(a,argparse._SubParsersAction):sub=a;continue
+        if isinstance(a,argparse._HelpAction):continue
+        args.append({"name":a.dest,"flags":list(a.option_strings),"required":bool(a.required),
+            "nargs":a.nargs,"type":getattr(a.type,"__name__",None),"default":scalar(a.default),
+            "choices":None if a.choices is None else [scalar(v) for v in a.choices],
+            "action":type(a).__name__.removeprefix("_").removesuffix("Action"),"help":a.help})
+    for g in parser._mutually_exclusive_groups:
+        groups.append({"required":g.required,"members":[a.dest for a in g._group_actions]})
+    if prefix and (sub is None or not sub.required):
+        path=" ".join(prefix)
+        yield dict(command=path,arguments=args,exclusive_groups=groups,**metadata(path))
+    if sub is not None:
+        for name,p in sorted(sub.choices.items()):yield from walk(p,prefix+(name,))
+
+def dispatch(r):
+    require(r["target"]=="CLIManifest","TARGET_NOT_FOUND","Wrong metadata target")
+    p=r["payload"];op=r["operation"]
+    if op=="component.describe":
+        require(set(p)=={"component"},"INVALID_REQUEST","Component ID required")
+        return component(p["component"])
+    require(op=="catalog.snapshot" and not p,"UNSUPPORTED_OPERATION","Unknown metadata route")
+    components=[component(n) for n in COMPONENTS]
+    by={c["id"]:c for c in components}
+    commands=list(walk(build_parser()))
+    for c in commands:c["owner_version"]=by[c["owner"]]["version"]
+    return {"schema":"cli-catalog/1","commands":commands,"components":components}
+
+if __name__=="__main__":
+    r=read_req();emit(reply(r,lambda:dispatch(r)))

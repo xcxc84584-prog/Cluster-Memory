@@ -58,6 +58,9 @@ jobs:
       - name: DE scheduled retry regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_de_scheduled_release.py -v
+      - name: CLIHelp discovery and lifecycle regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_clihelp_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v

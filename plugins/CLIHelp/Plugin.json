@@ -1,0 +1,24 @@
+{
+  "id": "CLIHelp",
+  "version": "1.0.0-dev-release05",
+  "protocol": "linker/1",
+  "status": "metadata-only",
+  "entry": "plugins.CLIHelp",
+  "subcore": "SubCore/contract.json",
+  "operations": [
+    "list",
+    "describe",
+    "history",
+    "changes",
+    "explain",
+    "examples",
+    "component",
+    "capabilities",
+    "doctor"
+  ],
+  "dependencies": [
+    "CLIManifest",
+    "MainCore"
+  ],
+  "execution_authority": false
+}
