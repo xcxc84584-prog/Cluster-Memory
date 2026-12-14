@@ -64,6 +64,9 @@ jobs:
       - name: CLIHelp revision compatibility regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_clihelp_revision.py -v
+      - name: DE live scoped inspection regression
+        if: success() || failure()
+        run: python -m unittest discover -s tests -p test_de_live_release.py -v
       - name: Security regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_security.py -v
