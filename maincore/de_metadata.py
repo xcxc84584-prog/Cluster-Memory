@@ -10,6 +10,7 @@ from linker.de_metadata import dispatch
 from linker.de_abc_policy import command as normalize_command,authorize
 from .security import schema
 from .abc_admission import authenticate
+from .de_managed_binding import schema as binding_schema,binding
 
 def grant_schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS de_metadata_grant(
@@ -17,24 +18,29 @@ def grant_schema(c):
       policy_version INTEGER NOT NULL,declaration_rwxd TEXT NOT NULL,instance_rwxd TEXT NOT NULL,
       PRIMARY KEY(eid,tecc,plugin,scope))""")
 
-def execute(c,r,pol,root):
+def execute(c,r,pol,root,authority_db=None):
     require(pol.get("de_beta_enabled") is True,"FEATURE_DISABLED","DE beta disabled")
     require((r.get("target"),r.get("operation"))==("MainCore","de.declaration"),"ACCESS_DENIED","DE route")
     require(type(r.get("auth")) is dict,"AUTH_REQUIRED","DE signed request required")
     p=r["payload"];need=validate(p)
-    schema(c);grant_schema(c);c.commit()
+    schema(c);grant_schema(c);binding_schema(c);c.commit()
     started=time.monotonic()
-    def authority():
-        current=c.execute("SELECT val FROM policy WHERE key='active'").fetchone()
+    def authority(conn):
+        current=conn.execute("SELECT val FROM policy WHERE key='active'").fetchone()
         require(current is not None,"POLICY_CHANGED","Authority unavailable")
         live=json.loads(current[0])
         require(live.get("de_beta_enabled") is True and live["policy_version"]==pol["policy_version"],"POLICY_CHANGED","DE policy changed")
-        sid,rid,trace,row,env=authenticate(c,r,live)
-        grant=c.execute("SELECT policy_version,declaration_rwxd,instance_rwxd FROM de_metadata_grant WHERE eid=? AND tecc=? AND plugin=? AND scope=?",(row[0],env[1],p["plugin"],p["scope"])).fetchone()
+        sid,rid,trace,row,env=authenticate(conn,r,live)
+        grant=conn.execute("SELECT policy_version,declaration_rwxd,instance_rwxd FROM de_metadata_grant WHERE eid=? AND tecc=? AND plugin=? AND scope=?",(row[0],env[1],p["plugin"],p["scope"])).fetchone()
         require(grant is not None and grant[0]==live["policy_version"],"ACCESS_DENIED","DE metadata scope not granted")
         cap=mask(row[2])&mask(live["max_rwxd"])&0b1101
         authorize(grant[1],need,cap)
-        return sid,rid,trace,row[0],env[1],grant,row[3]
+        bound=binding(conn,row[0],env[1],p["plugin"],p["scope"])
+        managed=live.get("de_managed_only") is True
+        require((bound is None and not managed) or
+                (bound is not None and managed and bound[0]==live["policy_version"]),
+                "NOT_INITIALIZED","Managed declaration binding required or unavailable")
+        return sid,rid,trace,row[0],env[1],grant,row[3],bound
     def audit(kind,code,task=None):
         ts=datetime.datetime.now(datetime.timezone.utc).isoformat()
         c.execute("INSERT INTO logs(ts,event,body) VALUES(?,?,?)",(ts,kind,json.dumps(dict(type=kind,timestamp=ts,account=pol["principal"],operation="de.declaration",plugin=p["plugin"],action=p["action"],status=code,task=task,elapsed_ms=round((time.monotonic()-started)*1000,3),request_id=rid,trace_id=trace,rwxd=f"{need:04b}"))))
@@ -43,24 +49,42 @@ def execute(c,r,pol,root):
         # Commit admission separately: process failure is not automatic replay.
         with c:
             c.execute("BEGIN IMMEDIATE")
-            initial=authority()
-            sid,rid,trace,eid,tecc,grant,expiry=initial
+            initial=authority(c)
+            sid,rid,trace,eid,tecc,grant,expiry,bound=initial
             require(not c.execute("SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone(),"REPLAY_DENIED","DE request already accepted")
             require(c.execute("SELECT count(*) FROM accepted_requests WHERE sid=?",(sid,)).fetchone()[0]<4096,"RESOURCE_LIMIT","Session request quota")
             c.execute("INSERT INTO accepted_requests VALUES(?,?,?,?,?)",(sid,rid,trace,r["operation"],expiry))
             deadline=min(expiry,time.time()+30)
+        def verify_parent(conn):
+            require(time.time()<deadline,"PERMIT_EXPIRED","DE authority deadline")
+            require(authority(conn)==initial,"ACCESS_DENIED","DE authority changed")
+            accepted=conn.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()
+            require(accepted==(trace,r["operation"]),"ACCESS_DENIED","DE admission receipt missing")
+        private_scope=digest([eid,tecc,p["scope"]])
+        normalized=normalize_command(p,rid)
+        if bound is not None:
+            require(callable(authority_db),"INVALID_CONFIG","Managed declaration authority DB")
+            from .de_managed import run
+            def guard(conn,s,f):
+                verify_parent(conn)
+                require((s,f)==(bound[1],bound[2]),"ACCESS_DENIED","DE child resource mismatch")
+            with c:
+                c.execute("BEGIN IMMEDIATE")
+                guard(c,bound[1],bound[2])
+                _,_,_,row,_=authenticate(c,r,pol)
+                secret=row[1]
+            # No MainCore writer lock while executing the child ABC pipeline.
+            result=run(c,r,pol,root,authority_db,binding=bound,private_scope=private_scope,
+                       session_secret=secret,session_id=sid,guard=guard)
+            with c:
+                audit("VU_NORMAL","SUCCESS",result["diagnostic"]["task"])
+            return result
         with c:
             c.execute("BEGIN IMMEDIATE")
-            def fence():
-                require(time.time()<deadline,"PERMIT_EXPIRED","DE authority deadline")
-                require(authority()==initial,"ACCESS_DENIED","DE authority changed")
-                accepted=c.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()
-                require(accepted==(trace,r["operation"]),"ACCESS_DENIED","DE admission receipt missing")
+            def fence():verify_parent(c)
             fence()
-            private_scope=digest([eid,tecc,p["scope"]])
             target=root/"de-metadata"
             target.mkdir(mode=0o700,exist_ok=True)
-            normalized=normalize_command(p,rid)
             result=dispatch(p,private_scope,target,fence,normalized,rid)
             audit("VU_NORMAL","SUCCESS",result["diagnostic"]["task"])
             return result
