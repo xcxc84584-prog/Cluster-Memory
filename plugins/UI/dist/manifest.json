@@ -1,0 +1,23 @@
+{
+  "schema": "ui-resources/1",
+  "version": "0.3.0-dev-stage01",
+  "compiler": "5.8.3",
+  "assets": {
+    "adapter.js": {
+      "bytes": 276,
+      "sha256": "a7ea1ae46c3ad26b32ff5b54c1a910d64077a90eb374df5a398c6a522024848e"
+    },
+    "app.js": {
+      "bytes": 341,
+      "sha256": "5a0723065dbd71f9442b6d5eaf9c62289c1d7a782c6e3b65218fa5818f4bbb6d"
+    },
+    "index.html": {
+      "bytes": 664,
+      "sha256": "f411c9bc1483bfd2a3214024cfcb88e03c6721b8630dc0f830f36daaf810ae9d"
+    },
+    "styles.css": {
+      "bytes": 326,
+      "sha256": "fac8f4673e98deeabbddbd26677984089951200bf42f2b64ed0876ad14b50e7c"
+    }
+  }
+}

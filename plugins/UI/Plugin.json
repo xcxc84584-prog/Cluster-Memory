@@ -1,0 +1,46 @@
+{
+  "id": "UI",
+  "version": "0.3.0-dev-stage01",
+  "protocol": "linker/1",
+  "status": "stage01-metadata-only",
+  "enabled": true,
+  "entry": "plugins.UI",
+  "subcore": "SubCore/contract.json",
+  "tasks": [
+    {
+      "id": "UI_T001",
+      "file": "tasks/UI_T001.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "assets.manifest"
+    },
+    {
+      "id": "UI_T002",
+      "file": "tasks/UI_T002.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "capabilities.describe"
+    }
+  ],
+  "operations": [
+    {
+      "name": "assets.manifest",
+      "exposure": "internal/oneshot",
+      "authorization": "public-static-metadata-only"
+    },
+    {
+      "name": "capabilities.describe",
+      "exposure": "internal/oneshot",
+      "authorization": "public-static-metadata-only"
+    }
+  ],
+  "execution_authority": false
+}

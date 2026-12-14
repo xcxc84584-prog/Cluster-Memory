@@ -23,3 +23,7 @@ build/
 dist/
 *.log
 mcp_test_*.txt
+
+# Checked-in offline UI artifacts only
+!plugins/UI/dist/
+!plugins/UI/dist/*

@@ -1,0 +1,3 @@
+plugins/UI/dist/* text eol=lf
+plugins/UI/assets/* text eol=lf
+plugins/UI/src/* text eol=lf

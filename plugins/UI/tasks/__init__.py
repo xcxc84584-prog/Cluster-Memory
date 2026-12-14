@@ -1,0 +1,1 @@
+"""Independent UI metadata tasks."""

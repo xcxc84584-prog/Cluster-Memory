@@ -1,0 +1,5 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101018; color: #F2EEFC; }
+body { margin: 0; }
+main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; overflow-wrap: anywhere; }
+h1 { font-size: 1.5rem; }
+[role="status"] { border: 1px solid currentColor; padding: 1rem; border-radius: .5rem; }
