@@ -1,0 +1,26 @@
+{
+  "plugin": "UI",
+  "status": "stage01-metadata-only",
+  "events": [
+    {
+      "id": "UI-RESOURCES-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "UI_T001"
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "UI-CAPABILITIES-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "UI_T002"
+      ],
+      "dependencies": []
+    }
+  ]
+}

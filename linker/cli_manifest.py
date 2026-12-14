@@ -5,6 +5,8 @@ from cm import build_parser
 from security_wire import canonical
 
 COMPONENTS=("A","B","C","D","E","F","G","MainCore","CLIHelp","Runtime")
+if (ROOT/"plugins"/"UI"/"Plugin.json").is_file():
+    COMPONENTS+=("UI",)
 def component(name):
     require(name in COMPONENTS,"COMPONENT_NOT_FOUND","Unknown component")
     if name in ("MainCore","Runtime"):
@@ -14,7 +16,7 @@ def component(name):
     except (OSError,ValueError) as e:raise Fault("CATALOG_UNAVAILABLE","Component manifest unavailable: "+name) from e
     require(p.get("id")==name and type(p.get("version")) is str,"CATALOG_INVALID","Component manifest identity/version")
     return {"id":name,"version":p["version"],"status":p.get("status","registered"),
-            "direct_cli":name!="B",
+            "direct_cli":name not in ("B","UI"),
             "source":"published Plugin.json"}
 
 # Explicit CLI-to-EC metadata, maintained with dispatch contracts. Advisory, never a grant.

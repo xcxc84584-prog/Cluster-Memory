@@ -120,7 +120,7 @@ def build_parser():
         if action=='history':d.add_argument('--after',type=int,default=0);d.add_argument('--limit',type=int,default=50)
     ch=hs.add_parser('changes'); ch.add_argument('--since',type=int,default=0);ch.add_argument('--limit',type=int,default=50)
     er=hs.add_parser('explain');er.add_argument('code')
-    co=hs.add_parser('component');co.add_argument('component',choices=['A','B','C','D','E','F','G','MainCore','CLIHelp','Runtime'])
+    co=hs.add_parser('component');co.add_argument('component',choices=['A','B','C','D','E','F','G','MainCore','CLIHelp','Runtime']+(['UI'] if (Path(__file__).resolve().parent/'plugins'/'UI'/'Plugin.json').is_file() else []))
     hs.add_parser('capabilities');hs.add_parser('doctor')
     di=hs.add_parser('diff');di.add_argument('command',nargs='+');di.add_argument('--from',dest='from_revision',required=True,type=int);di.add_argument('--to',dest='to_revision',type=int)
     ck=hs.add_parser('check');ck.add_argument('command',nargs='+');ck.add_argument('--fingerprint',required=True)

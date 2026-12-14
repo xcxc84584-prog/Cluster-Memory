@@ -1,0 +1,36 @@
+{
+  "plugin": "UI",
+  "contract": "ui-resources/1",
+  "policy_authority": "MainCore",
+  "runtime_policy": "metadata-only-no-grant",
+  "resource_manifest": "dist/manifest.json",
+  "assets": [
+    "adapter.js",
+    "app.js",
+    "index.html",
+    "styles.css"
+  ],
+  "capability_contract": "ui-capabilities/1",
+  "capabilities": [
+    "runtime.status",
+    "spaces.list",
+    "spaces.mount",
+    "spaces.unmount",
+    "tags.list",
+    "grammars.list",
+    "heatmap.query",
+    "text.retrieve",
+    "owner.inspect",
+    "owner.commit",
+    "logs.list",
+    "logs.export",
+    "logs.delete",
+    "events.subscribe",
+    "metrics.read",
+    "agents.list",
+    "mutations.prepare",
+    "mutations.commit"
+  ],
+  "compiler": "5.8.3",
+  "max_asset_bytes": 1048576
+}
