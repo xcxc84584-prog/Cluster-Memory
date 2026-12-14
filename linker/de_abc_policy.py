@@ -13,8 +13,21 @@ from plugins.B.tasks.B_T006 import configurable_agent_mask
 ACTIONS={"create":"CREATE","list":"READ","revise":"UPDATE","deactivate":"DELETE"}
 
 def command(p,request_id):
+    action=p["action"];b=p["body"]
+    if type(action) is str and action.startswith("instance."):
+        from linker.de_instance_wire import validate as instance_validate
+        need=instance_validate(p)
+        op={"instance.create":"CREATE","instance.get":"READ","instance.update":"UPDATE","instance.delete":"DELETE"}[action]
+        target=dict(kind="metadata_instance",plugin=p["plugin"],scope=p["scope"],id=b["id"])
+        if op in ("UPDATE","DELETE"):target["expected_generation"]=b["expected"]
+        raw=dict(contract_version=CONTRACT,operation_id=b.get("operation_id",request_id),operation=op,target=target)
+        if op in ("CREATE","UPDATE"):
+            data=canonical(b);raw["data_ref"]=dict(id="instance-body",bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),encoding="utf8")
+        cmd=normalize(raw)["command"]
+        require(REQUIRED[op]==need,"INVALID_CONFIG","Instance mask differs from B")
+        return cmd
     need=validate(p)
-    action=p["action"];op=ACTIONS[action];b=p["body"]
+    op=ACTIONS[action]
     target=dict(kind="metadata_declaration",plugin=p["plugin"],scope=p["scope"])
     if action=="list":
         target["limit"]=b.get("limit",PAGE_MAX)
