@@ -189,3 +189,30 @@ class InstanceRoute(unittest.TestCase):
             p["de_retrieval_enabled"]=False
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
         self.fault("FEATURE_DISABLED",self.call,"query",dict(key=dict(id="auth",revision=1)))
+
+    def test_query_partial_and_deleted_mapping_isolation(self):
+        self.prepare("D");b=self.body();self.call("create",b);self.approve_latest(None)
+        from linker.abc_managed_resource import command
+        def remove(m,start,end,oid):
+            cmd=command(m,"DELETE",oid)
+            cmd["target"]["start"]["W"]=start
+            cmd["target"]["end"]["W"]=end
+            return run(self.g,self.eid,self.sid,cmd,self.g.fixture_request(self.eid,self.sid,cmd,100),b"",None,100)["manifest"]
+        meta=self.g.inspect("S","F")
+        q=dict(key=dict(id="auth",revision=1))
+        m=remove(self.src,2,3,"delete-b")
+        d=self.call("query",q)["items"][0]["data"][0]
+        self.assertEqual(d["coverage"],"PARTIAL")
+        self.assertEqual(base64.b64decode(d["data"]),b"AC")
+        remove(m,1,3,"delete-ac")
+        self.fault("MAPPING_QUARANTINED",self.call,"query",q)
+        self.assertEqual(self.g.inspect("S","F"),meta)
+    def test_grammar_split_key_isolation(self):
+        self.prepare("E");b=self.body();self.call("create",b);self.approve_latest(None)
+        from linker.abc_managed_resource import insert
+        cmd=insert(self.src,1,"split-key",b"X")
+        run(self.g,self.eid,self.sid,cmd,self.g.fixture_request(self.eid,self.sid,cmd,100),b"X",
+            self.g.fixture_source(self.eid,self.sid,cmd,b"X","generated",100))
+        meta=self.g.inspect("S","F")
+        self.fault("MAPPING_QUARANTINED",self.call,"query",dict(key=b["instance"]["key"]))
+        self.assertEqual(self.g.inspect("S","F"),meta)
