@@ -8,6 +8,7 @@ from linker.de_metadata_wire import MAX_RECEIPTS
 def apply(state,action,b,replay=False):
     plugin=state.doc["plugin"]
     validate(dict(plugin=plugin,scope=state.doc["scope"],action=action,body=b))
+    require(action not in ("instance.query","instance.maintain"),"INVALID_REQUEST","Non-persistent instance intent")
     iid=b["id"];old=state.instances.get(iid)
     def visible(body,active=False):
         for ref in refs(plugin,body):
