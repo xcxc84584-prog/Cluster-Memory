@@ -31,6 +31,7 @@ class APMStore(EpochGuard):
     def owner_approval(self,body,signature,verify_owner,transition,tree_factory,clock):
         """Trusted internal EC only. No request route or authority provisioning."""
         from linker.apm_owner_wire import validate
+        require(type(body) is dict,"INVALID_REQUEST","Owner approval object")
         body=dict(body)
         validate(body,signature)
         s,f,o=body["S"],body["F"],number(body["origin"])
