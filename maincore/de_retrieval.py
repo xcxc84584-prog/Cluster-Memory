@@ -14,7 +14,7 @@ from security_wire import canonical
 LIMIT=1<<20
 MAX_READS=33
 
-def retrieve(c,r,store,selected,child,source_guard,proofs):
+def retrieve(c,r,store,selected,child,source_guard,proofs,*,maintenance=False):
     p=r["payload"];plugin=p["plugin"];cache={};budget=0;reads=0;delivered=0
     def resolve(anchor,*,key=False,deliver=True):
         nonlocal budget,reads,delivered
@@ -60,7 +60,7 @@ def retrieve(c,r,store,selected,child,source_guard,proofs):
             result["encoding"]="base64"
         return result
     # Prove the supplied Grammar key itself even when selection is empty.
-    if plugin=="E":resolve(p["body"]["key"],key=True,deliver=False)
+    if plugin=="E" and not maintenance:resolve(p["body"]["key"],key=True,deliver=False)
     out=[]
     for item in selected["items"]:
         body=item["body"]
@@ -69,7 +69,7 @@ def retrieve(c,r,store,selected,child,source_guard,proofs):
         else:
             row["key"]=resolve(body["key"],key=True,deliver=False)
             row["describe"]=body["describe"]
-        row["data"]=[dict(id=d["id"],**resolve(d["element"])) for d in body["data"]]
+        row["data"]=[dict(id=d["id"],**resolve(d["element"],deliver=not maintenance)) for d in body["data"]]
         out.append(row)
     result=dict(items=out,next=selected["next"],match_domain="ANCHOR_VERSION",
                 validation="READ_TIME",persisted_repair=False)
