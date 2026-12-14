@@ -21,7 +21,10 @@ def child_call(r,sid,include_data,expected=None):
         raise Fault("LINKER_UNAVAILABLE","Delegated G request failed") from exc
     require(rep.get("request_id")==child["request_id"] and rep.get("trace_id")==child["trace_id"],
             "PROTOCOL_ERROR","Delegated reply mismatch")
-    if rep.get("status")!="success": raise Fault(rep.get("code","INTERNAL_ERROR"),rep.get("message","G failed"))
+    if rep.get("status")!="success":
+        from linker.error_contract import from_response
+        code=rep.get("code","INTERNAL_ERROR")
+        raise Fault(code,rep.get("message","G failed"),from_response(code,rep.get("error"),child))
     return rep["result"]
 
 def dispatch(r):

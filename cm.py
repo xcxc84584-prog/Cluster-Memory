@@ -9,7 +9,7 @@ class GuideParser(argparse.ArgumentParser):
         super().__init__(*args,**kwargs)
     def error(self,message):
         # Do not echo user-supplied values (they may contain secrets).
-        m=re.search(r"argument (group|action|kind|a_action|abc_action|config_action|maintenance_action|index_action|registry_action|help_action): invalid choice: '([a-z][a-z0-9-]{0,63})'",message)
+        m=re.search(r"argument (group|action|kind|a_action|c_action|abc_action|config_action|maintenance_action|index_action|registry_action|help_action): invalid choice: '([a-z][a-z0-9-]{0,63})'",message)
         if m:
             path=(self.prog.removeprefix("cm").strip()+" "+m.group(2)).strip()
             try: call("CLIHelp","describe",{"command":path})
@@ -33,6 +33,7 @@ def build_parser():
     ap=GuideParser(prog='cm',allow_abbrev=False); sp=ap.add_subparsers(dest='group',required=True)
     i=sp.add_parser('init'); i.add_argument('--root',action='append',default=[]); i.add_argument('--host',action='append',default=[]); i.add_argument('--diagnostic-read',action='store_true'); i.add_argument('--activity-certificates',action='store_true',help='Owner initialization: activity-based certificates with bounded idle and absolute lifetime'); i.add_argument('--maintenance',action='store_true',help='Owner initialization: allow bounded internal expired-data maintenance')
     i.add_argument('--owner-policy-public-key',help='Owner initialization: external Ed25519 public key only; no private key')
+    i.add_argument('--locator',action='store_true',help='Owner initialization: scoped C locator')
     i.add_argument('--external-lists',action='store_true',help='Owner initialization: scoped external List inspection')
     au=sp.add_parser('auth'); aa=au.add_subparsers(dest='action',required=True); aa.add_parser('enroll'); o=aa.add_parser('open'); o.add_argument('--rwxd',default='1110'); aa.add_parser('status'); rv=aa.add_parser('revoke'); rv.add_argument('--environment',action='store_true')
     rt=sp.add_parser('runtime'); rs=rt.add_subparsers(dest='action',required=True)
@@ -91,6 +92,14 @@ def build_parser():
         if action=='read': d.add_argument('--resource',default=''); d.add_argument('--offset',type=int,default=0); d.add_argument('--length',type=int,default=4096); d.add_argument('--delivery',choices=['DD','UD','GT'],default='DD'); d.add_argument('--delivery-id'); d.add_argument('--delay',type=int,default=0)
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')
     df=gs.add_parser('dfcs'); ds=df.add_subparsers(dest='action',required=True); ds.add_parser('stats'); po=ds.add_parser('poll'); po.add_argument('--mode',choices=['UD','GT'],default='UD'); po.add_argument('--limit',type=int,default=1); ack=ds.add_parser('ack'); ack.add_argument('--delivery-id',required=True)
+    cp=sp.add_parser('c',help='Locate a point in an authorized mounted resource')
+    cs=cp.add_subparsers(dest='c_action',required=True)
+    for action in ('calculate','reverse'):
+        co=cs.add_parser(action);co.add_argument('--id',required=True);co.add_argument('--resource',default='')
+        co.add_argument('--format',required=True);co.add_argument('--coordinate-version',required=True)
+        co.add_argument('--binding-token',required=action=='reverse');co.add_argument('--expected-revision')
+        if action=='calculate':co.add_argument('--address',type=int,required=True)
+        else:co.add_argument('--coordinate',required=True,help='JSON point with S,F,L,W,V')
     for component in ('d','e'):
         dep=sp.add_parser(component,help='Authorized external List inspection')
         ds=dep.add_subparsers(dest='de_kind',required=True)
@@ -125,7 +134,7 @@ def main():
         a=vars(ap.parse_args(argv)); group=a.pop('group')
         if mode=='raw' and not (group=='g' and a.get('kind')=='native' and a.get('action')=='read' and a.get('delivery')=='DD'): raise Fault('INVALID_REQUEST','Raw output requires native read')
         if group=='init':
-            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists'],'owner_policy_public_key':a['owner_policy_public_key']}); auth.enroll(); result['session']=auth.open_session()
+            result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists'],'owner_policy_public_key':a['owner_policy_public_key'],'locator_enabled':a['locator']}); auth.enroll(); result['session']=auth.open_session()
         elif group=='auth':
             action=a['action']; result=auth.enroll() if action=='enroll' else auth.open_session(a['rwxd']) if action=='open' else auth.status() if action=='status' else auth.revoke(a['environment'])
         elif group=='runtime':
@@ -191,6 +200,15 @@ def main():
         elif group=='log':
             op='log.stats' if a.pop('stats') else 'log.list'
             result=call('MainCore',op,{k:v for k,v in a.items() if v is not None})
+        elif group=='c':
+            import os
+            from linker.abc_wire import decode
+            if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','C locator requires oneshot')
+            action=a.pop('c_action')
+            p={k:v for k,v in a.items() if k not in ('id','format') and v is not None}
+            p.update(storage_id=a['id'],format_ref=a['format'])
+            if action=='reverse':p['coordinate']=decode(p['coordinate'].encode('utf8'))
+            result=call('C','locate.'+action,p,session=auth.session())
         elif group in ('d','e'):
             import os
             if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','External List inspection requires oneshot')

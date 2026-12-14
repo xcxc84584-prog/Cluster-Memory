@@ -1,11 +1,11 @@
 {
   "id": "C",
-  "version": "1.0.0-dev-abc03",
+  "version": "1.0.0-dev-release11",
   "protocol": "linker/1",
   "command_contract": "abc-command/2",
-  "status": "focused-tested-not-integrated",
-  "enabled": false,
-  "entry": null,
+  "status": "owner-gated-point-location",
+  "enabled": true,
+  "entry": "plugins.C",
   "tasks": [
     {
       "id": "C_T001",
@@ -28,6 +28,28 @@
         "TrLog"
       ],
       "operation": "fixture.plan"
+    },
+    {
+      "id": "C_T007",
+      "file": "tasks/C_T007.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "locate.calculate"
+    },
+    {
+      "id": "C_T008",
+      "file": "tasks/C_T008.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "locate.reverse"
     }
   ],
   "subcore": "SubCore/contract.json",
@@ -41,6 +63,16 @@
       "name": "fixture.plan",
       "exposure": "disabled",
       "authorization": "fixture-only"
+    },
+    {
+      "name": "locate.calculate",
+      "exposure": "CLI/oneshot",
+      "authorization": "owner-gated-signed-R"
+    },
+    {
+      "name": "locate.reverse",
+      "exposure": "CLI/oneshot",
+      "authorization": "owner-gated-signed-R"
     }
   ],
   "native_abi": 1,

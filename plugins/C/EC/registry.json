@@ -1,0 +1,34 @@
+{
+  "plugin": "C",
+  "status": "partial-live-point-location",
+  "events": [
+    {
+      "id": "C-LOCATE-CALCULATE-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "C_T007"
+      ],
+      "dependencies": [
+        "MainCore",
+        "F",
+        "G"
+      ]
+    },
+    {
+      "id": "C-LOCATE-REVERSE-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "C_T008"
+      ],
+      "dependencies": [
+        "MainCore",
+        "F",
+        "G"
+      ]
+    }
+  ]
+}
