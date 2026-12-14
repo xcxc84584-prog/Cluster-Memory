@@ -166,6 +166,7 @@ def run(c,r,pol,root,authority_db,*,binding,private_scope,session_secret,session
                 if query and rds_owner is not None:
                     from linker.rds_session import reserve
                     result=reserve(c,rds_owner,p["body"]["rds_session"],result)
+                    commit_guard(c,s,f)
     if maintain and changed:
         # Advisory completion after authoritative FG commit. Crash here
         # leaves PENDING; the next signed tick must reload generation.
