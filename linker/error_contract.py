@@ -5,6 +5,9 @@ import re
 SCHEMA="cluster-error/1"
 # status, reason (first principle), remediation
 REGISTRY={
+"AUDIT_UNAVAILABLE":(503,"The required durable event record could not be saved.","Check MainCore audit storage; do not start a mutation until audit is available."),
+"INVALID_LOCATION_CODE":(400,"The command requires an explicit two-bit location convention.","Inspect the command contract and select a valid location code."),
+"UNSUPPORTED_OPERATION":(400,"The operation is not registered for this route.","Inspect cm help describe COMMAND; do not invent a route."),
 "ACCESS_DENIED":(403,"The requested action is outside the effective permission or resource scope.","Check the session and resource permission; ask the owner for the minimum needed grant."),
 "AUTH_REQUIRED":(401,"A protected action needs a valid authenticated session.","Check cm auth status; use owner-approved enrollment and session opening."),
 "SESSION_EXPIRED":(401,"The session or request lease is no longer valid.","Check authority and prior outcome; explicitly open an authorized session."),
@@ -60,5 +63,10 @@ def from_response(code,detail,req):
         if type(loc) is dict:
             out["location"]={"component":identifier(loc.get("component"),"unknown"),"operation":identifier(loc.get("operation"),"unknown"),
                 "precision":"route"}
+            for k in ("task","phase","field"):
+                value=identifier(loc.get(k),None)
+                if value is not None:out["location"][k]=value
+            if "task" in out["location"]:out["location"]["precision"]="task"
+            if "field" in out["location"]:out["location"]["precision"]="field"
         out["request_id"]=identifier(detail.get("request_id"),out["request_id"])
     return out

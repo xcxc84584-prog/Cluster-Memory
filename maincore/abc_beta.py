@@ -4,7 +4,7 @@ Only explicitly pre-provisioned beta resources/sessions can be used.
 """
 import base64,binascii,json,time,hashlib
 from contextlib import contextmanager,ExitStack
-from common import require
+from common import require,call
 from linker.abc_wire import exact,MAX_FRAME
 from linker.abc_permit_fixture import verify
 from linker.managed_wire import digest,number
@@ -15,7 +15,6 @@ from security_wire import mask
 from .security import schema,session
 from . import session_activity_task as activity
 from .abc_admission import authenticate
-from plugins.A.tasks.A_T001 import execute as normalize
 NEED={"CREATE":4,"INSERT":4,"READ":8,"UPDATE":5,"DELETE":1}
 LIMIT=1<<20
 SESSION_REQUEST_LIMIT=4096
@@ -86,7 +85,9 @@ def execute(c,r,pol,root,authority_db):
         local=store._session(conn,s,f,actor,sid)
         require(mask(local[0])&~cap==0,"ACCESS_DENIED","FG grant exceeds MainCore session")
     # Reject malformed or mismatched payloads before reserving global tickets.
-    command=normalize(raw)["command"];ref=command.get("data_ref")
+    normalized=call("A","command.normalize",p,trace)
+    require(normalized.get("audit_state")=="SAVED","AUDIT_UNAVAILABLE","A command audit is required for ABC execution")
+    command=normalized["request"]["command"];ref=command.get("data_ref")
     if ref is not None:
         require(op in ("CREATE","INSERT","UPDATE") and number(ref["bytes"])==len(data) and ref["sha256"]==hashlib.sha256(data).hexdigest(),"HASH_MISMATCH","Beta payload binding")
     else:require(not data,"INVALID_REQUEST","Unexpected payload")

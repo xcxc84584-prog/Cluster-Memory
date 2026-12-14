@@ -1,10 +1,10 @@
 import subprocess,sys,json,os
 from common import ROOT,read_req,emit,reply,require,Fault
-ROUTES={'G':'plugins.G','MainCore':'maincore','F':'plugins.F','D':'plugins.D','E':'plugins.E','CLIHelp':'plugins.CLIHelp','CLIManifest':'linker.cli_manifest'}
+ROUTES={'A':'plugins.A','G':'plugins.G','MainCore':'maincore','F':'plugins.F','D':'plugins.D','E':'plugins.E','CLIHelp':'plugins.CLIHelp','CLIManifest':'linker.cli_manifest'}
 def route(r):
     module=ROUTES.get(r.get('target')); require(module,'TARGET_NOT_FOUND','Unknown plugin')
     try:
-        env=dict(os.environ,CM_TRANSPORT='oneshot',CM_GF_CONTROL='oneshot') if r['target'] in ('CLIHelp','CLIManifest') else None
+        env=dict(os.environ,CM_TRANSPORT='oneshot',CM_GF_CONTROL='oneshot') if r['target'] in ('CLIHelp','CLIManifest','A') else None
         p=subprocess.run([sys.executable,'-m',module],input=json.dumps(r),text=True,encoding='utf-8',capture_output=True,cwd=ROOT,env=env,timeout=100); result=json.loads(p.stdout)
     except (ValueError,OSError,subprocess.TimeoutExpired): raise Fault('PLUGIN_UNAVAILABLE','Plugin process unavailable')
     require(result.get('request_id')==r.get('request_id'),'PROTOCOL_ERROR','Plugin response mismatch'); return result
