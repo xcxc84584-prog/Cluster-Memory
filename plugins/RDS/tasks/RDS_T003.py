@@ -73,3 +73,7 @@ def reserve(c,owner,sid,result,*,clock=time.time):
               (json.dumps(pending,separators=(",",":")),sid,owner))
     out["rds"].update(session=sid,receipt=receipt,digest=proof,expires=expires,state="RESERVED")
     return out
+
+def preflight(c,owner,sid,*,clock=time.time):
+    _,_,p,_=_load(c,owner,sid,clock())
+    require(p is None,"RDS_PENDING","Resolve previous delivery before querying again")
