@@ -1,0 +1,2 @@
+# Integration 15 — private D Tag CRUD
+Owner initialization opt-in; signed environment-private D index, declaration version/revocation, instance generation CAS, permanent tombstones, indexed declaration query, atomic receipt and English audit in MainCore. D worker does CP/VU and forwards exact signed request. Candidate-only results; no target authorization or GF List writeback. See DE-PRIVATE-INDEX.md.

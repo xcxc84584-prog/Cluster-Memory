@@ -35,7 +35,7 @@ class ManagedOwner(unittest.TestCase):
         return out
     def command(self,m,op,oid,a,b,data=None):
         def point(n):return dict(S="S",F="F",L=1,W=n+1,V=m["V"])
-        raw=dict(contract_version="abc-command/2",operation_id=oid,operation=op,target=dict(kind="coordinate_range",start=point(a),end=point(b)),location_code="00",coordinate_version="byte-gap/fixture",binding_token="binary/fixture",expected_current_revision=m["V"],expected_iteration=m["I"])
+        raw=dict(contract_version="abc-command/2",operation_id=oid,operation=op,target=dict(kind="coordinate_range",start=point(a),end=point(b)),location_code="00",coordinate_version="byte-gap/1",binding_token="managed-byte@1.0.0",expected_current_revision=m["V"],expected_iteration=m["I"])
         return self.payload(raw,data)
     def execute(self,req):return call("MainCore","abc.execute",req,session=auth.session())
     def inv(self):return self.owner("inventory",S="S",F="F",after=0,limit=10)
@@ -52,11 +52,18 @@ class ManagedOwner(unittest.TestCase):
         auth.open_session("1101")
         m=self.execute(self.create())["manifest"]
         self.fault("ACCESS_DENIED",self.execute,self.command(m,"READ","unapproved",0,4))
+        meta=call("C","managed.calibrate",dict(S="S",F="F"),session=auth.session())
+        self.assertEqual(meta["V"],m["V"]);self.assertFalse(meta["range_verified"])
+        self.fault("ACCESS_DENIED",call,"C","managed.calibrate",dict(S="S",F="F",expected_revision=m["V"],start=0,end=4),session=auth.session())
         q=self.inv();self.assertEqual(q["origins"][0]["source"],"external")
         args=dict(S="S",F="F",V=m["V"],P=m["P"],origin=1,start=0,end=4,permission="1101_auto")
         self.owner("adopt",**args)
         self.fault("VERSION_CONFLICT",self.owner,"adopt",**args)
         m=self.inv()["manifest"]
+        cal=call("C","managed.calibrate",dict(S="S",F="F",expected_revision=m["V"],start=0,end=4),session=auth.session())
+        self.assertTrue(cal["range_verified"]);self.assertEqual(cal["range"]["end"]["W"],5)
+        self.assertFalse(cal["mutation_authorized"])
+        self.fault("VERSION_CONFLICT",call,"C","managed.calibrate",dict(S="S",F="F",expected_revision="0"*64,start=0,end=4),session=auth.session())
         self.assertEqual(base64.b64decode(self.execute(self.command(m,"READ","read",0,4))["data"]),b"ABCD")
         self.owner("gap",S="S",F="F",V=m["V"],P=m["P"],position=1,permission="0100_auto")
         m=self.inv()["manifest"]

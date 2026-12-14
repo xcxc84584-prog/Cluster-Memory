@@ -1,5 +1,5 @@
 {
-  "status": "partial-live-inspection",
+  "status": "private-index-candidates",
   "plugin": "D",
   "events": [
     {
@@ -23,6 +23,18 @@
         "MainCore",
         "F",
         "G"
+      ]
+    },
+    {
+      "id": "D-INDEX-01",
+      "CLI": true,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "D_T003"
+      ],
+      "dependencies": [
+        "MainCore"
       ]
     }
   ]

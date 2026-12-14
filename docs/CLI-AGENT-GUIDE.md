@@ -46,3 +46,7 @@ If ABC returns SEGMENT_NOT_AUTHORIZED, use `cm help explain SEGMENT_NOT_AUTHORIZ
 
 ## Managed storage provisioning (integration 13)
 An owner can provision isolated managed storage and enroll an environment/resource via signed B managed.* UI routes; see [owner contract](MANAGED-OWNER.md). `cm help capabilities` reports abc_managed_enabled. Agent retains existing cm abc execute interface; no Agent grant mutation or automatic external-origin adoption. Existing beta store is unchanged. Current managed geometry remains byte-gap/fixture, not arbitrary F bindings.
+
+## Managed calibration and private D/E indices (integrations 14–16)
+Use `cm c calibrate --storage S --resource F` to obtain managed metadata (R resource grant). For a pinned authorized byte range add --expected-revision V --start 0 --end 4. C returns one-based W byte-gap coordinates, L=1, canonical binding byte-gap/1 + managed-byte@1.0.0. Legacy fixture aliases remain compatible. Calibration is not a mutation grant.
+Owner opts into private index management at init with --index-management. Commands: `cm d index declare --stdin`, `cm e index put --file INSTANCE.json`, and corresponding declare/revise/retire/declarations/put/update/delete/get/query. Use help describe for command metadata and the [index contract](DE-PRIVATE-INDEX.md) for JSON fields. D/E records are private to the authenticated environment and plugin. Index matches are only candidates; use separately authorized C/ABC to read actual text. No automatic writeback to external List mounts.

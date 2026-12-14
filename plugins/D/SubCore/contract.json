@@ -1,8 +1,9 @@
 {
   "policy_authority": "MainCore",
   "plugin": "D",
-  "runtime_policy": "owner-gated-read-only-structural-inspection",
+  "runtime_policy": "owner-gated-private-environment-index",
   "contract": "de-index/1",
   "policy_mutation": false,
-  "ui": "reserved-only"
+  "ui": "reserved-only",
+  "result_authority": "candidate-only-no-target-grant"
 }
