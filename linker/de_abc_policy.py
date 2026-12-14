@@ -21,7 +21,7 @@ def command(p,request_id):
             raw=dict(contract_version=CONTRACT,operation_id=request_id,operation="READ",target=dict(kind="metadata_instance_query",plugin=p["plugin"],scope=p["scope"],query_digest=hashlib.sha256(canonical(b)).hexdigest()))
             require(REQUIRED["READ"]==need,"INVALID_CONFIG","Query mask differs from B")
             return normalize(raw)["command"]
-        op={"instance.create":"CREATE","instance.get":"READ","instance.update":"UPDATE","instance.delete":"DELETE"}[action]
+        op={"instance.create":"CREATE","instance.get":"READ","instance.update":"UPDATE","instance.delete":"DELETE","instance.maintain":"UPDATE"}[action]
         target=dict(kind="metadata_instance",plugin=p["plugin"],scope=p["scope"],id=b["id"])
         if op in ("UPDATE","DELETE"):target["expected_generation"]=b["expected"]
         raw=dict(contract_version=CONTRACT,operation_id=b.get("operation_id",request_id),operation=op,target=target)
