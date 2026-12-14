@@ -52,6 +52,7 @@ class InstanceRoute(unittest.TestCase):
         with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
             p=json.loads(c.execute("SELECT val FROM policy WHERE key='active'").fetchone()[0])
             p["de_instance_enabled"]=True
+            p["de_retrieval_enabled"]=True
             c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
             target_schema(c)
             c.execute("INSERT INTO de_instance_target VALUES(?,?,?,?,?,?,?)",
@@ -139,3 +140,52 @@ class InstanceRoute(unittest.TestCase):
         e["start"]["V"]=e["end"]["V"]=self.src["V"];e["end"]["W"]=100
         self.fault("OUT_OF_BOUNDS",self.call,"create",b)
         self.assertEqual(self.g.inspect("S","F"),self.m.m)
+
+    def test_tag_query_historical_survivors(self):
+        self.prepare("D");b=self.body()
+        self.call("create",b);self.approve_latest(None)
+        q=dict(key=dict(id="auth",revision=1),limit=1)
+        out=self.call("query",q)
+        self.assertEqual(base64.b64decode(out["items"][0]["data"][0]["data"]),b"ABC")
+        self.assertEqual(self.call("query",dict(q,cursor=out["next"]))["items"],[])
+        self.fault("VERSION_CONFLICT",self.call,"query",dict(q,cursor=dict(out["next"],V="a"*64)))
+        from linker.abc_managed_resource import insert
+        cmd=insert(self.src,1,"insert-source",b"X")
+        new=run(self.g,self.eid,self.sid,cmd,self.g.fixture_request(self.eid,self.sid,cmd,100),b"X",
+                self.g.fixture_source(self.eid,self.sid,cmd,b"X","generated",100))["manifest"]
+        out=self.call("query",q);d=out["items"][0]["data"][0]
+        self.assertEqual(base64.b64decode(d["data"]),b"ABC")
+        self.assertEqual(d["coverage"],"COMPLETE")
+        self.assertEqual(d["state"],"REPROJECTED")
+        self.assertEqual([(e["start"]["W"],e["end"]["W"]) for e in d["elements"]],[(1,2),(3,5)])
+        self.assertTrue(all(e["start"]["V"]==new["V"] for e in d["elements"]))
+        self.assertFalse(out["persisted_repair"])
+    def test_grammar_query_modes(self):
+        self.prepare("E");b=self.body();self.call("create",b);self.approve_latest(None)
+        key=b["instance"]["key"]
+        for mode,query in (("EXACT",key),("CONTAINS",dict(key,end=dict(key["end"],W=3))),
+                           ("WITHIN",dict(key,end=dict(key["end"],W=5))),
+                           ("OVERLAP",dict(key,start=dict(key["start"],W=3),end=dict(key["end"],W=5)))):
+            out=self.call("query",dict(key=query,mode=mode))
+            self.assertEqual(len(out["items"]),1)
+            item=out["items"][0];self.assertNotIn("data",item["key"])
+            self.assertEqual(item["describe"],b["instance"]["describe"])
+            self.assertEqual(base64.b64decode(item["data"][0]["data"]),b"ABC")
+    def test_query_final_source_revocation(self):
+        self.prepare("D");b=self.body();self.call("create",b);self.approve_latest(None)
+        from maincore.abc_beta import execute as actual
+        def race(c,r,*args,**kw):
+            out=actual(c,r,*args,**kw)
+            if r["payload"]["command"]["operation_id"].startswith("de-query-"):
+                fixture_takeover(self.g,"source","data",self.src["next_origin"]-1,0,8,"0000_auto")
+            return out
+        with patch("maincore.de_managed.abc_execute",side_effect=race):
+            self.fault("VERSION_CONFLICT",self.call,"query",dict(key=dict(id="auth",revision=1)))
+        self.fault("ACCESS_DENIED",self.call,"query",dict(key=dict(id="auth",revision=1)))
+    def test_query_explicit_opt_in(self):
+        self.prepare("D")
+        with closing(sqlite3.connect(self.m.root/"maincore.db")) as c,c:
+            p=json.loads(c.execute("SELECT val FROM policy WHERE key='active'").fetchone()[0])
+            p["de_retrieval_enabled"]=False
+            c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(p),))
+        self.fault("FEATURE_DISABLED",self.call,"query",dict(key=dict(id="auth",revision=1)))
