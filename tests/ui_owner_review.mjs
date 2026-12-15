@@ -61,6 +61,7 @@ try{
  await page.goto(run.url);
  await page.locator('[data-route="permission"]').click();
  await page.locator(".pm-code").filter({hasText:"R_auto"}).waitFor();
+ await page.locator('[data-provenance="NOT_VERIFIED"]').waitFor();
  const contents=await py("import base64\nfrom common import call\nimport security_client as a\nprint(base64.b64decode(call('G','native.read',dict(storage_id='review-file',length=64),session=a.session())['data']).decode())");
  assert.equal(contents.trim(),"owner authorized");
  const denied=await py("import base64\nfrom common import call,Fault\nimport security_client as a\ntry: call(\'G\',\'native.replace\',dict(storage_id=\'review-file\',resource=\'\',expected_sha256=\'0\'*64,data=\'eA==\'),session=a.session())\nexcept Fault as e: print(e.code)");

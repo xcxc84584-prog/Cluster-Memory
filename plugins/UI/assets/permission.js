@@ -151,6 +151,8 @@ export function createPermission({tr,offline,gateway=null}){
    const name=node("button","pm-name",n.name);name.type="button";name.title=n.path;name.setAttribute("aria-label",n.path);
    name.addEventListener("click",()=>batch?change(n.id):edit([n.id],name,false));
    const info=node("span","pm-file-info");info.append(name,node("small","",tr(n.kind==="folder"?"pmFolder":"pmFile")+" · "+tr(live?(n.policy?.status==="VERIFIED_POLICY"?(n.policy.explicit?"pm_explicit":"pm_inherited"):(n.registered?"pmRegistered":"pmChild")):n.rule===null?"pm_inherited":"pm_explicit")));
+   const provenanceKeys={VERIFIED:"pmProvVerified",NOT_VERIFIED:"pmProvNotVerified",NOT_CHECKED:"pmProvNotChecked",CONDITIONAL:"pmProvConditional"};
+   if(live&&provenanceKeys[n.policy?.provenance]){const proof=node("small","",tr(provenanceKeys[n.policy.provenance]));proof.dataset.provenance=n.policy.provenance;info.append(proof);}
    left.append(exp,info);
    const code=button(live?(n.policy?.status==="VERIFIED_POLICY"?encodeRule(ruleFor(n)):tr("sl_unavailable")):encodeRule(row.effective.rule),()=>batch?change(n.id):edit([n.id],code,false),"pm-code");
    code.title=live?(n.policy?.status==="VERIFIED_POLICY"?(n.policy.source??tr("pmDefaultDeny")):tr("pmAuthorityUnavailable")):row.effective.source?byId(row.effective.source)?.path??"":tr("pmDefaultDeny");
