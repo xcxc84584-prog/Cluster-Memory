@@ -4,6 +4,8 @@ from importlib.metadata import distributions
 import hashlib
 import json
 import os
+import re
+import stat
 import shutil
 import subprocess
 import sys
@@ -33,21 +35,75 @@ def bundle(source,out):
     verify(out)
     (out.parent/"SHA256SUMS").write_text(sha(out.read_bytes())+"  "+out.name+"\n",encoding="ascii")
 
+def _unique_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate manifest key")
+        result[key]=value
+    return result
+
+# Windows path semantics, including DOS device names with extensions.
+_DEVICE=re.compile(r"^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[0-9¹²³]|LPT[0-9¹²³])$",re.I)
+_INVALID=re.compile(r'[<>:"\\|?*\x00-\x1f]')
+
+def _check_archive_paths(infos):
+    files=set()
+    spellings={}
+    for entry in infos:
+        name=entry.filename
+        if entry.orig_filename!=name or entry.is_dir():
+            raise ValueError("Unsafe archive entry")
+        mode=stat.S_IFMT(entry.external_attr >> 16)
+        if mode not in (0,stat.S_IFREG) or entry.external_attr & 0x410:
+            raise ValueError("Non-regular archive entry")
+        parts=name.split("/")
+        for part in parts:
+            if (part in ("",".","..") or part.endswith((" ",".")) or _INVALID.search(part)
+                or _DEVICE.fullmatch(part.split(".")[0].rstrip(" "))):
+                raise ValueError("Unsafe Windows archive path")
+        for i in range(1,len(parts)+1):
+            prefix="/".join(parts[:i])
+            folded=prefix.casefold()
+            if folded in spellings and spellings[folded]!=prefix:
+                raise ValueError("Case-insensitive archive collision")
+            spellings[folded]=prefix
+            if i<len(parts) and folded in files:
+                raise ValueError("File/directory archive collision")
+        folded=name.casefold()
+        if folded in files:
+            raise ValueError("Duplicate archive path")
+        files.add(folded)
+    for name in files:
+        parts=name.split("/")
+        if any("/".join(parts[:i]) in files for i in range(1,len(parts))):
+            raise ValueError("File/directory archive collision")
+
 def verify(path):
     with zipfile.ZipFile(path) as z:
-        names=z.namelist()
-        if len(names)!=len(set(n.casefold() for n in names)) or sum(x.file_size for x in z.infolist())>512*1024**2:
+        infos=z.infolist()
+        if len(infos)>100000 or sum(x.file_size for x in infos)>512*1024**2:
             raise ValueError("Invalid archive bounds")
-        for name in names:
-            if any(x in name for x in ("\\",":","\0")) or any(p in ("",".","..") or p.endswith((" ",".")) for p in name.split("/")):
-                raise ValueError("Unsafe archive path")
-        manifest=json.loads(z.read("bundle.json"))
-        if (manifest["arch"]!="win-x64" or manifest["channel"]!="unsigned-preview" or manifest["schema"]!="cm-portable/1"
-            or set(names)!=(set(manifest["files"])|{"bundle.json"})):
+        _check_archive_paths(infos)
+        names=set(z.namelist())
+        if "bundle.json" not in names or z.getinfo("bundle.json").file_size>16*1024**2:
+            raise ValueError("Missing or oversized manifest")
+        manifest=json.loads(z.read("bundle.json"),object_pairs_hook=_unique_object)
+        if (not isinstance(manifest,dict) or set(manifest)!={"schema","channel","arch","commit","files"}
+            or manifest["arch"]!="win-x64" or manifest["channel"]!="unsigned-preview"
+            or manifest["schema"]!="cm-portable/1" or not isinstance(manifest["commit"],str)
+            or not re.fullmatch("[a-f0-9]{40}",manifest["commit"])
+            or not isinstance(manifest["files"],dict) or "bundle.json" in manifest["files"]
+            or names!=(set(manifest["files"])|{"bundle.json"})):
             raise ValueError("Unexpected bundle identity")
         for name,digest in manifest["files"].items():
-            if sha(z.read(name))!=digest:raise ValueError("Bundle integrity error")
+            if not isinstance(digest,str) or not re.fullmatch("[a-f0-9]{64}",digest):
+                raise ValueError("Invalid bundle digest")
+            with z.open(name) as stream:
+                if hashlib.file_digest(stream,"sha256").hexdigest()!=digest:
+                    raise ValueError("Bundle integrity error")
         return manifest
+
 
 def build():
     if sys.platform!="win32" or sys.version_info[:3]!=(3,11,9) or sys.maxsize<=2**32:
