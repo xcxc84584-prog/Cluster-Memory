@@ -23,7 +23,8 @@
     "permission.js",
     "log-model.js",
     "log-manager.js",
-    "log-sync.js"
+    "log-sync.js",
+    "gateway-client.js"
   ],
   "capability_contract": "ui-capabilities/1",
   "capabilities": [
@@ -64,7 +65,8 @@
     "permission.js",
     "log-model.js",
     "log-manager.js",
-    "log-sync.js"
+    "log-sync.js",
+    "gateway-client.js"
   ],
   "preferences": {
     "schema": "ui-preferences/1",
@@ -154,10 +156,10 @@
   },
   "logs": {
     "schema": "trlog-sync/1",
-    "authority": "initialized-local-principal + process-scoped browser bearer",
-    "connected": "explicit-local-log-console-only",
+    "authority": "HTTPGateway session + existing MainCore local-principal gate",
+    "connected": "authenticated-HTTPGateway",
     "sync": {
-      "route": "MainCore.log.sync",
+      "route": "GET /api/v1/logs -> MainCore.log.sync",
       "page_size": 200,
       "poll_ms": 3000,
       "cache_max_bytes": 4194304,
@@ -169,5 +171,10 @@
     "timezone": "UTC+08:00",
     "dictionary": "cluster-log-dictionary/v1",
     "delete": "disabled"
+  },
+  "gateway": {
+    "schema": "gateway-capabilities/1",
+    "session": "one-time bootstrap and time-limited bearer",
+    "route": "GET /api/v1/capabilities"
   }
 }

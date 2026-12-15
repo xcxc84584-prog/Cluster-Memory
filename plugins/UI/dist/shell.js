@@ -20,7 +20,7 @@ export function lineIcon(name){
   if(Object.hasOwn(PATHS,name))for(const d of PATHS[name]){const path=document.createElementNS(NS,"path");path.setAttribute("d",d);svg.append(path);}
   return svg;
 }
-export function createShell(body,{tr,getPreferences,updatePreferences,onSettings,offline=false,logSync=null,logsOnly=false}){
+export function createShell(body,{tr,getPreferences,updatePreferences,onSettings,offline=false,logSync=null,logsOnly=false,gateway=null}){
   let active=logsOnly?"log":routeFromHash(location.hash),disposed=false;
   const top=node("header","shell-top");
   const logo=brandLogo();logo.width=32;logo.height=32;logo.alt="";

@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage06-local-log-sync",
+  "status": "stage06-shared-gateway",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -110,9 +110,9 @@
       "dependencies": [
         "UI-SHELL-01"
       ],
-      "execution": "explicit-loopback-read-only-console",
+      "execution": "authenticated-shared-HTTPGateway",
       "CP": "trlog-sync/1",
-      "VU": "existing MainCore local principal gate, process token, exact origin/host, fixed watermark, bounded page, immutable storage IDs",
+      "VU": "gateway session, fixed route, immutable storage IDs and bounded pages",
       "TrLog": "English local status diagnostics; do not log bearer or raw data"
     }
   ]

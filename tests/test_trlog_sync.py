@@ -2,7 +2,7 @@ import json, tempfile, unittest, os, threading, http.client
 from unittest.mock import patch
 from common import Fault, request, call
 from maincore.__main__ import dispatch
-from plugins.UI.log_console import create_server
+from plugins.HTTPGateway.runtime import create_server
 
 class SyncTests(unittest.TestCase):
     def setUp(self):
@@ -26,32 +26,26 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(len({x["storage_id"] for x in p["records"]+q["records"]+r["records"]}),4)
         for payload in ({"after":"01"},{"after":0},{"through":"9999"},{"limit":201},{"operation":"log.delete"}):
             with self.assertRaises(Fault):self.send("log.sync",payload)
-    def test_actual_linker_console(self):
+    def test_actual_linker_gateway(self):
         self.append(2)
-        server,token=create_server(0)
+        server,bootstrap=create_server(0)
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
-        conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=20)
-        conn.request("POST","/__cm_log/sync",body="{}",headers={"Origin":server.origin,"Authorization":"Bearer "+token,"Content-Type":"application/json"})
-        r=conn.getresponse();self.assertEqual(r.status,200);self.assertEqual(len(json.loads(r.read())["data"]["records"]),2);conn.close()
-    def test_http_origin_bearer_and_fixed_route(self):
-        self.append(1)
-        calls=[]
-        def reader(target,op,p):
-            calls.append((target,op))
-            if target=="UI":return {}
-            return self.send(op,p)
-        server,token=create_server(0,reader)
-        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
-        def post(path="/__cm_log/sync",origin=None,auth=None):
-            conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=5)
-            headers={"Origin":origin or server.origin,"Authorization":auth or "Bearer "+token,"Content-Type":"application/json"}
-            conn.request("POST",path,body="{}",headers=headers)
-            r=conn.getresponse();out=(r.status,json.loads(r.read()));conn.close();return out
-        self.assertEqual(post(origin="http://evil.invalid")[0],403)
-        self.assertEqual(post(auth="Bearer bad")[0],403)
-        self.assertEqual(post(path="/log.delete")[0],403)
-        code,data=post();self.assertEqual(code,200);self.assertEqual(len(data["data"]["records"]),1)
-        self.assertEqual(calls.count(("MainCore","log.sync")),1)
+        def req(method,path,body=None,token=None,origin=None):
+            conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=20)
+            headers={"Origin":origin or server.origin}
+            if token:headers["Authorization"]="Bearer "+token
+            if body is not None:headers["Content-Type"]="application/json"
+            conn.request(method,path,body=body,headers=headers)
+            r=conn.getresponse();out=r.status,json.loads(r.read());conn.close();return out
+        self.assertEqual(req("GET","/api/v1/logs")[0],403)
+        self.assertEqual(req("POST","/api/v1/session/bootstrap",json.dumps({"bootstrap":bootstrap}),origin="http://evil.invalid")[0],403)
+        code,p=req("POST","/api/v1/session/bootstrap",json.dumps({"bootstrap":bootstrap}));self.assertEqual(code,200);token=p["data"]["token"]
+        self.assertEqual(req("POST","/api/v1/session/bootstrap",json.dumps({"bootstrap":bootstrap}))[0],403)
+        code,p=req("GET","/api/v1/logs?limit=2",token=token);self.assertEqual(code,200);self.assertEqual(len(p["data"]["records"]),2)
+        self.assertEqual(req("GET","/api/v1/tags",token=token)[0],501)
+        self.assertEqual(req("GET","/api/v1/logs?target=B",token=token)[0],400)
+        self.assertEqual(req("GET","/api/v1/logs",token=token,origin="http://evil.invalid")[0],403)
+        self.assertEqual(req("POST","/api/v1/session/revoke",token=token)[0],200)
+        self.assertEqual(req("GET","/api/v1/logs",token=token)[0],403)
 if __name__=="__main__":unittest.main()

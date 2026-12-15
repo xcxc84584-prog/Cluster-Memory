@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage06-sync1",
+  "version": "0.3.0-dev-stage06-gateway",
   "protocol": "linker/1",
-  "status": "stage06-local-log-sync",
+  "status": "stage06-shared-gateway",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -156,8 +156,8 @@
     },
     {
       "id": "P06.7",
-      "file": "log_console.py",
-      "operation": "log.console"
+      "file": "assets/gateway-client.js",
+      "operation": "gateway.request"
     }
   ]
 }

@@ -1,20 +1,13 @@
 /** Same-origin read-only transport. Credential remains in module memory. */
 import {MAX_BYTES,MAX_EVENTS,sizeOf,makeSnapshot} from "./log-model.js";
-const ROUTE="/__cm_log/sync";
 const decimal=x=>typeof x==="string"&&/^(0|[1-9]\d{0,18})$/.test(x)&&BigInt(x)<=9223372036854775807n;
 const error=code=>{throw new Error(code);};
-export function accessFromLocation(){
- const m=location.hash.match(/^#access=([A-Za-z0-9_-]{43})$/);
- if(m){history.replaceState(null,"",location.pathname+location.search+"#log");return m[1];}
- return null;
-}
-export function createLogSync(token,transport=(url,options)=>fetch(url,options)){
- if(typeof token!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(token))return null;
+export function createLogSync(adapter){
+ if(!adapter||typeof adapter.request!=="function")return null;
  let records=[],cursor="0",active=false,cached=makeSnapshot([]);
  async function request(after,through,signal){
-  const response=await transport(ROUTE,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({after,through,limit:200}),cache:"no-store",credentials:"omit",redirect:"error",signal});
-  const p=await response.json();
-  if(!response.ok||p.ok!==true)error(p.code==="LOG_CURSOR_RESET"?"LOG_CURSOR_RESET":"LOG_SYNC_FAILED");
+  const p=await adapter.request("logs.list",{after,through,limit:200},signal);
+  if(p.ok!==true)error(p.code==="LOG_CURSOR_RESET"?"LOG_CURSOR_RESET":"LOG_SYNC_FAILED");
   const d=p.data;
   if(d?.schema!=="trlog-sync/1"||!Array.isArray(d.records)||d.records.length>200||!decimal(d.through)||!decimal(d.next_after)||typeof d.has_more!=="boolean"||
     BigInt(d.through)<BigInt(after)||(through!==null&&through!==d.through)||BigInt(d.next_after)<BigInt(after)||BigInt(d.next_after)>BigInt(d.through)||
