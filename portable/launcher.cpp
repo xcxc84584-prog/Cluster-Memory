@@ -38,9 +38,14 @@ static int launch(int argc,wchar_t** argv,bool gui){
         DWORD len=GetEnvironmentVariableW(L"CM_HOME",buf.data(),DWORD(buf.size()));
         if(!len||len>=buf.size()||!SetEnvironmentVariableW(L"CM_HOME",fs::absolute(buf.data()).c_str()))return 7;
     }
+#ifdef CM_OWNER
+    if(!fs::is_regular_file(app/L"plugins"/L"OwnerBroker"/L"external_review.py"))return 4;
+    wstring line=quote(python.native())+L" -I -B -m plugins.OwnerBroker.external_review";
+#else
     wstring line=quote(python.native())+L" -I -B "+quote((app/L"cm.py").native());
     if(gui)line+=L" ui";
     else for(int i=1;i<argc;++i)line+=L" "+quote(argv[i]);
+#endif
     STARTUPINFOW si{};si.cb=sizeof(si);
     PROCESS_INFORMATION pi{};
     if(!CreateProcessW(python.c_str(),line.data(),nullptr,nullptr,!gui,gui?CREATE_NO_WINDOW:0,
@@ -54,7 +59,11 @@ static int launch(int argc,wchar_t** argv,bool gui){
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int){
     int code=1;
     try{code=launch(0,nullptr,true);}catch(...){}
+#ifdef CM_OWNER
+    if(code)MessageBoxW(nullptr,L"Unable to open the local Owner review. Check the complete extracted package.",L"Cluster Memory",MB_ICONERROR);
+#else
     if(code)MessageBoxW(nullptr,L"Unable to open the local UI. Run cm.exe doctor or cm.exe ui --port 0.",L"Cluster Memory",MB_ICONERROR);
+#endif
     return code;
 }
 #else

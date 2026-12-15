@@ -24,3 +24,10 @@ try {
 }
 & (Join-Path $base 'runtime/python.exe') -I -B (Join-Path $PSScriptRoot 'probe.py')
 if($LASTEXITCODE -ne 0){throw 'Embedded gateway verification failed'}
+
+if(!(Test-Path (Join-Path $base 'OwnerReview.exe') -PathType Leaf)){throw 'Owner launcher missing'}
+$env:TCL_LIBRARY=Join-Path $base 'runtime/tcl/tcl8.6'
+$env:TK_LIBRARY=Join-Path $base 'runtime/tcl/tk8.6'
+& (Join-Path $base 'runtime/python.exe') -I -B -c "import tkinter; from plugins.OwnerBroker.external_review import main; t=tkinter.Tcl(); assert t.eval('info patchlevel').startswith('8.6.'); print('Embedded Owner review Tcl runtime import PASS')"
+if($LASTEXITCODE -ne 0){throw 'Embedded Owner review dependencies failed'}
+Remove-Item Env:TCL_LIBRARY,Env:TK_LIBRARY -ErrorAction SilentlyContinue
