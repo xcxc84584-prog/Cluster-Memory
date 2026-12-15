@@ -38,7 +38,7 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
             if cap in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
                 required={"tags.list":{"D"},"grammars.list":{"E"}}.get(cap,{"D","E"})
                 enabled=bool(scope.agent and required-server.disabled)
-            if cap in ("agents.status","spaces.list") and not scope.agent:enabled=False
+            if cap in ("agents.status","spaces.list","dfcs.stats") and not scope.agent:enabled=False
             caps[cap]={"available":enabled,"code":"OK" if enabled else "NOT_SUPPORTED"}
         return {"schema":"gateway-capabilities/1","runtime_ready":server.ready,"capabilities":caps}
     if r["capability"] in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
