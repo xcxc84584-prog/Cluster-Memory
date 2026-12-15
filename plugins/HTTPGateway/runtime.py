@@ -71,6 +71,10 @@ def create_server(port=8000,reader=call):
             try:
                 self.server.admit()
                 admission.CP(self.headers,self.server.authority,self.server.origin,"POST")
+                if "POST "+self.path in routes:
+                    session.VU(self.headers)
+                    route="POST "+self.path
+                    raise Fault("NOT_SUPPORTED","Isolated owner service unavailable")
                 if self.path=="/api/v1/session/revoke":
                     route="POST session.revoke";session.VU(self.headers);session.revoke();self.cookie="cm_web=; Max-Age=0";self.answer(200,{"revoked":True});status=200;return
                 if self.path!="/api/v1/session/bootstrap":raise Fault("NOT_FOUND","Route not found")

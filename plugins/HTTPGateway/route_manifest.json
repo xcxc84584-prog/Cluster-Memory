@@ -42,5 +42,41 @@
   "GET /api/v1/agents": {
     "capability": "agents.status",
     "available": true
+  },
+  "GET /api/v1/owner/descriptor": {
+    "capability": "owner.descriptor",
+    "available": true
+  },
+  "POST /api/v1/owner/requests": {
+    "capability": "owner.requests",
+    "available": false
+  },
+  "POST /api/v1/owner/commit": {
+    "capability": "owner.commit",
+    "available": false
+  },
+  "POST /api/v1/mutations/prepare": {
+    "capability": "mutations.prepare",
+    "available": false
+  },
+  "POST /api/v1/mutations/commit": {
+    "capability": "mutations.commit",
+    "available": false
+  },
+  "POST /api/v1/spaces/mount": {
+    "capability": "spaces.mount",
+    "available": false
+  },
+  "POST /api/v1/spaces/unmount": {
+    "capability": "spaces.unmount",
+    "available": false
+  },
+  "POST /api/v1/agents/revoke": {
+    "capability": "agents.revoke",
+    "available": false
+  },
+  "POST /api/v1/logs/delete": {
+    "capability": "logs.delete",
+    "available": false
   }
 }

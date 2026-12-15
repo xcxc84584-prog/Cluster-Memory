@@ -44,6 +44,11 @@ class Scope:
             require(self.agent is not None,"AUTH_REQUIRED","No active agent")
             result = self.reader("MainCore","auth.status",{"session_id":self.agent["session_id"]})
             return {k:result[k] for k in ("rwxd","expires","policy_version")}
+        if cap == "owner.descriptor":
+            descriptor=self.reader("B","ui.descriptor",{})
+            return dict(enabled=descriptor["enabled"],policy_version=descriptor["policy_version"],
+                        managed_storage_enabled=descriptor["managed_storage_enabled"],
+                        approval_supported=False,reason="ISOLATED_OWNER_REQUIRED")
         if cap == "metrics.read":
             return server.metrics()
         raise Fault("NOT_SUPPORTED","Operation disabled")
