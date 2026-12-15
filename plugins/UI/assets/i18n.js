@@ -1246,6 +1246,16 @@ const extra={
     "Resumen",
     "अवलोकन"
   ],
+  "spaceMount": ["掛載文件","Mount file","ファイルをマウント","Monter un fichier","Montar archivo","फ़ाइल माउंट करें"],
+  "spaceUnmount": ["解除掛載","Unmount","マウント解除","Démonter","Desmontar","अनमाउंट करें"],
+  "spaceId": ["空間 ID","Storage ID","ストレージ ID","ID de stockage","ID de almacenamiento","स्टोरेज ID"],
+  "spacePath": ["本機絕對路徑（文件或目錄）","Absolute local path (file or folder)","ローカル絶対パス（ファイルまたはフォルダー）","Chemin local absolu (fichier ou dossier)","Ruta local absoluta (archivo o carpeta)","स्थानीय पूर्ण पथ (फ़ाइल या फ़ोल्डर)"],
+  "spaceReadOnly": ["只登記唯讀來源，不會新增文件權限。","Register a read-only source; no new file permission.","読み取り専用の登録。権限は追加されません。","Enregistrement en lecture seule, sans nouveaux droits.","Registro de solo lectura, sin permisos nuevos.","केवल-पठन स्रोत दर्ज करें; कोई नया अधिकार नहीं।"],
+  "spaceKeepSource": ["解除掛載只移除登記，不刪除原文件。","Unmount removes registration only, not the source.","登録のみ解除し、元ファイルは削除しません。","Démonter retire seulement l’enregistrement, pas la source.","Solo se elimina el registro, no el origen.","केवल पंजीकरण हटेगा, मूल फ़ाइल नहीं।"],
+  "spaceOptIn": ["需要本地管理模式及 RW 授權；請參閱 CLI 使用說明。","Requires local admin opt-in and RW authority; see CLI guide.","ローカル管理の有効化と RW 権限が必要です。","Activation locale et droits RW requis ; voir le guide CLI.","Requiere activación local y permisos RW; consulte la guía CLI.","स्थानीय प्रबंधन और RW अधिकार चाहिए; CLI मार्गदर्शिका देखें।"],
+  "spaceInput": ["請輸入有效 ID 與絕對路徑。","Enter a valid ID and absolute path.","有効な ID と絶対パスを入力してください。","Saisissez un ID valide et un chemin absolu.","Introduzca un ID válido y una ruta absoluta.","मान्य ID और पूर्ण पथ दर्ज करें।"],
+  "spaceDone": ["操作完成，已重新整理。","Operation completed; refreshed.","操作完了。更新しました。","Opération terminée ; actualisée.","Operación completada; lista actualizada.","कार्रवाई पूर्ण; सूची रीफ़्रेश हुई।"],
+  "spaceCheck": ["操作未確認成功；請核對清單後再操作。","Success not confirmed; check the list before retrying.","成功未確認。再操作の前に一覧を確認してください。","Succès non confirmé ; vérifiez la liste avant de réessayer.","Éxito no confirmado; compruebe la lista antes de repetir.","सफलता की पुष्टि नहीं; फिर प्रयास से पहले सूची देखें।"],
   "sysSpaces": [
     "掛載空間",
     "Spaces",

@@ -1,5 +1,7 @@
 """Fixed route CP and Linker AE. No generic target/operation passthrough."""
 from urllib.parse import parse_qs
+from pathlib import Path
+import os,re
 from common import require, Fault
 def CP(route,query,routes):
     require(route in routes,"NOT_FOUND","Route not found")
@@ -39,6 +41,8 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
                 required={"tags.list":{"D"},"grammars.list":{"E"}}.get(cap,{"D","E"})
                 enabled=bool(scope.agent and required-server.disabled)
             if cap in ("agents.status","spaces.list","dfcs.stats") and not scope.agent:enabled=False
+            if cap in ("spaces.mount","spaces.unmount"):
+                enabled=enabled and storage_enabled(scope,server)
             caps[cap]={"available":enabled,"code":"OK" if enabled else "NOT_SUPPORTED"}
         return {"schema":"gateway-capabilities/1","runtime_ready":server.ready,"capabilities":caps}
     if r["capability"] in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
@@ -60,3 +64,48 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
     if "target" not in r:
         return scope.read(r["capability"],trace,server)
     return reader(r["target"],r["operation"],p)
+
+def storage_enabled(scope,server):
+    # Capability is advisory; the signed G route always runs its own VU.
+    return bool(server.mount_admin and scope.agent and
+                str(scope.agent.get("rwxd","")) in ("1100","1101","1110","1111"))
+
+def storage_CP(route,p):
+    require(type(p) is dict,"INVALID_ARGUMENT","Storage object required")
+    fields={"storage_id","source"} if route=="POST /api/v1/spaces/mount" else {"storage_id"}
+    require(set(p)==fields,"INVALID_ARGUMENT","Unexpected storage fields")
+    identifier=p["storage_id"]
+    require(type(identifier) is str and re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}",identifier),
+            "INVALID_ID","Invalid storage identifier")
+    if "source" not in p:return {"storage_id":identifier}
+    source=p["source"]
+    require(type(source) is str and 1<=len(source)<=4096 and not any(ord(x)<32 for x in source)
+            and "://" not in source and not source.startswith(("//","\\\\")),
+            "INVALID_SOURCE","Use an absolute local file or directory")
+    path=Path(source)
+    require(path.is_absolute() and ".." not in path.parts,
+            "INVALID_SOURCE","Use an absolute local path without traversal")
+    if os.name=="nt":
+        require(re.fullmatch("[A-Za-z]:",path.drive) and
+                all(":" not in part and not part.endswith((" ",".")) and
+                    not re.fullmatch(r"(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])",part.split(".")[0].rstrip(" "),re.I)
+                    for part in path.parts[1:]),
+                "INVALID_SOURCE","Use an ordinary drive-local path")
+    return dict(storage_id=identifier,source=source,format="builtin-local@1.0.0",mode="read-only")
+
+def storage_AE(route,p,scope,server,trace):
+    require(route in ("POST /api/v1/spaces/mount","POST /api/v1/spaces/unmount"),
+            "NOT_SUPPORTED","Storage operation unavailable")
+    require(server.mount_admin,"NOT_SUPPORTED","Storage administration requires explicit local opt-in")
+    require(storage_enabled(scope,server),"ACCESS_DENIED","Read and write session permissions required")
+    payload=storage_CP(route,p)
+    op="space.mount" if "source" in payload else "space.unmount"
+    result=scope.signed("G",op,payload,trace)
+    require(result.get("storage_id")==payload["storage_id"],"PROTOCOL_ERROR","Storage response mismatch")
+    if op=="space.mount":
+        require(result.get("state")=="mounted" and result.get("mode")=="read-only",
+                "PROTOCOL_ERROR","Invalid mounted state")
+        return {k:result[k] for k in ("storage_id","state","mode","format")}
+    require(result.get("state")=="unmounted" and result.get("source_deleted") is False,
+            "PROTOCOL_ERROR","Invalid unmount response")
+    return dict(storage_id=result["storage_id"],state="unmounted",source_deleted=False)

@@ -1,5 +1,5 @@
 """Development loopback Gateway; single process, no authority or business storage."""
-import json, uuid
+import json, uuid, os
 from .tasks import HG_T004
 from .tasks.HG_T005 import Scope
 import hashlib
@@ -46,7 +46,7 @@ def create_server(port=8000,reader=call):
         def answer(self,status,data=None,code=None):
             self.response(status,json.dumps(reply.envelope(code is None,data,code,self.trace,self.request_id),ensure_ascii=True,separators=(",",":")).encode())
         def fault(self,e):
-            status={"SESSION_REVOKED":403,"SESSION_EXPIRED":401,"APPROVAL_REQUIRED":403,"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413,"RETRIEVAL_HISTORY_UNAVAILABLE":409,"REVISION_CHANGED":409,"VERSION_CONFLICT":409,"INVALID_SIGNATURE":401}.get(e.code,503)
+            status={"SESSION_REVOKED":403,"SESSION_EXPIRED":401,"APPROVAL_REQUIRED":403,"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413,"RETRIEVAL_HISTORY_UNAVAILABLE":409,"REVISION_CHANGED":409,"VERSION_CONFLICT":409,"INVALID_SIGNATURE":401,"INVALID_ID":400,"INVALID_SOURCE":400,"SOURCE_NOT_FOUND":404,"SPACE_NOT_FOUND":404,"SPACE_EXISTS":409,"RUNTIME_BUSY":503}.get(e.code,503)
             self.answer(status,code=e.code);return status
         def do_GET(self):
             start=time.monotonic();route="GET unknown";status=503
@@ -79,6 +79,16 @@ def create_server(port=8000,reader=call):
                 if self.path.startswith("/api/"):
                     self.server.observe(self.response_status,(time.monotonic()-start)*1000)
                     reply.TrLog(route,self.response_status,start,self.trace,self.written,self.request_id)
+        def json_body(self,limit):
+            lengths=self.headers.get_all("Content-Length") or []
+            require(not self.headers.get_all("Transfer-Encoding") and
+                    self.headers.get_all("Content-Type")==["application/json"] and
+                    len(lengths)==1 and lengths[0].isascii() and lengths[0].isdigit() and
+                    len(lengths[0])<=5 and 1<=int(lengths[0])<=limit,
+                    "INVALID_ARGUMENT","Invalid JSON body")
+            raw=self.rfile.read(int(lengths[0]))
+            require(len(raw)==int(lengths[0]),"INVALID_ARGUMENT","Incomplete JSON body")
+            return json.loads(raw,object_pairs_hook=admission.unique_object)
         def do_POST(self):
             start=time.monotonic();status=503;route="POST unknown"
             try:
@@ -87,14 +97,16 @@ def create_server(port=8000,reader=call):
                 if "POST "+self.path in routes:
                     session.VU(self.headers)
                     route="POST "+self.path
-                    raise Fault("NOT_SUPPORTED","Isolated owner service unavailable")
+                    if route not in ("POST /api/v1/spaces/mount","POST /api/v1/spaces/unmount") or not self.server.mount_admin:
+                        raise Fault("NOT_SUPPORTED","Authorized administration unavailable")
+                    p=self.json_body(16384)
+                    result=session.mutate(self.headers,lambda:dispatch.storage_AE(route,p,scope,self.server,self.trace))
+                    self.answer(200,result);status=200;return
                 if self.path=="/api/v1/session/revoke":
                     route="POST session.revoke";session.revoke(self.headers);self.cookie="cm_web=; Max-Age=0";self.answer(200,{"revoked":True});status=200;return
                 if self.path!="/api/v1/session/bootstrap":raise Fault("NOT_FOUND","Route not found")
                 route="POST session.bootstrap"
-                lengths=self.headers.get_all("Content-Length") or []
-                if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type")!="application/json" or len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0])>3 or not 1<=int(lengths[0])<=contract["request_max_bytes"]:raise Fault("INVALID_ARGUMENT","Invalid request body")
-                p=json.loads(self.rfile.read(int(lengths[0])),object_pairs_hook=admission.unique_object)
+                p=self.json_body(contract["request_max_bytes"])
                 if type(p) is not dict or set(p)!={"bootstrap"}:raise Fault("INVALID_ARGUMENT","Invalid bootstrap request")
                 browser=self.headers.get("X-CM-Session")=="cookie"
                 result=session.exchange(p["bootstrap"],browser)
@@ -103,8 +115,11 @@ def create_server(port=8000,reader=call):
             except Fault as e:status=self.fault(e)
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
-            finally:reply.TrLog(route,status,start,self.trace,self.written)
+            finally:
+                self.server.observe(self.response_status,(time.monotonic()-start)*1000)
+                reply.TrLog(route,self.response_status,start,self.trace,self.written,self.request_id)
     server=admission.GatewayServer(("127.0.0.1",port),Handler)
+    server.mount_admin=os.environ.get("CM_WEB_MOUNT_ADMIN")=="1"
     server.issue=session.issue
     server.disabled=set()
     server.ready=False

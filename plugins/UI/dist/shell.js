@@ -93,10 +93,10 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
 function systemPanel(tr,gateway){
  const root=node("section","sys-panel"),tabs=node("div","sys-tabs"),content=node("div","sys-content");
  root.append(tabs,node("p","sl-notice",tr("sysLimit")),content);
- let current="sysOverview",controller,epoch=0;
+ let current="sysOverview",controller,epoch=0,busy=false;
  const routes={sysOverview:"runtime.status",sysSpaces:"spaces.list",sysAgent:"agents.status",sysPerf:"metrics.read",sysDiag:"owner.descriptor"};
  function stop(){epoch++;controller?.abort();content.replaceChildren();}
- async function show(key=current){
+ async function show(key=current,notice=null){
   stop();current=key;const run=epoch;controller=new AbortController();
   root.children[1].textContent=tr("sysLimit");tabs.replaceChildren();
   for(const id of Object.keys(routes)){
@@ -119,7 +119,39 @@ function systemPanel(tr,gateway){
    for(const id of ["A","B","C","D","E","F","G","RDS","CLIHelp","HTTPGateway","UI"])card(id.length===1?id+" · "+tr("lmComp"+id):id,data?.disabled?.includes(id)?null:data?.components?.[id]);
   }else if(key==="sysSpaces"){
    if(data?.spaces?.length===0)status.textContent=tr("empty");
-   for(const space of data?.spaces??[])card(space.storage_id,[space.state,space.mode,space.format].filter(Boolean).join(" · "));
+   const capabilities=await gateway?.request("capabilities.describe",{},controller.signal);
+   if(run!==epoch)return;
+   const canMount=!!gateway?.mutate&&capabilities?.ok&&capabilities.data?.capabilities?.["spaces.mount"]?.available===true;
+   const canUnmount=!!gateway?.mutate&&capabilities?.ok&&capabilities.data?.capabilities?.["spaces.unmount"]?.available===true;
+   const controls=[];
+   async function change(cap,payload){
+    if(busy)return;
+    busy=true;controls.forEach(x=>x.disabled=true);status.textContent=tr("slLoading");
+    let response;
+    try{response=await gateway.mutate(cap,payload);}catch{response={ok:false,code:"OUTCOME_UNKNOWN"};}
+    finally{busy=false;}
+    if(run!==epoch)return;
+    // Do not replay on a network failure: list current state first.
+    await show(key,response?.ok?tr("spaceDone"):tr("spaceCheck")+" · "+(response?.code??"OUTCOME_UNKNOWN"));
+   }
+   const form=node("div","sys-card");
+   form.append(node("strong","",tr("spaceMount")),node("p","sl-notice",tr("spaceReadOnly")));
+   const idLabel=node("label","",tr("spaceId")),id=node("input","");id.id="mount-storage-id";id.maxLength=64;id.autocomplete="off";idLabel.htmlFor=id.id;
+   const pathLabel=node("label","",tr("spacePath")),path=node("input","");path.id="mount-source-path";path.maxLength=4096;path.autocomplete="off";pathLabel.htmlFor=path.id;
+   const add=button(tr("spaceMount"),()=>{
+    if(!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id.value)||!path.value){status.textContent=tr("spaceInput");return;}
+    if(confirm(tr("spaceReadOnly")))void change("spaces.mount",{storage_id:id.value,source:path.value});
+   });add.id="mount-submit";add.disabled=!canMount||busy;controls.push(add);
+   id.disabled=path.disabled=!canMount||busy;
+   form.append(idLabel,id,pathLabel,path,add);
+   if(!canMount)form.append(node("p","sl-notice",tr("spaceOptIn")));
+   content.append(form);
+   for(const space of data?.spaces??[]){
+    card(space.storage_id,[space.state,space.mode,space.format].filter(Boolean).join(" · "));
+    const remove=button(tr("spaceUnmount"),()=>{if(confirm(tr("spaceKeepSource")+" · "+space.storage_id))void change("spaces.unmount",{storage_id:space.storage_id});});
+    remove.dataset.unmount=space.storage_id;remove.disabled=!canUnmount||busy;controls.push(remove);content.lastElementChild.append(remove);
+   }
+   if(notice)status.textContent=notice;
   }else if(key==="sysAgent"){
    card("RWXD",data?.rwxd);card("UTC",data?.expires?new Date(data.expires*1000).toISOString():null);
    const revoke=button(tr("sysRevoke"),async()=>{

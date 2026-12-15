@@ -25,7 +25,7 @@ The Windows launcher uses %LOCALAPPDATA%/ClusterMemory/state unless CM_HOME is s
 
 Automatic first start initializes a read-only agent without roots or index management. To explicitly provision a new private index, use cm.exe init --index-management before first start in an empty state. Existing policy is never silently expanded. Follow DE-PRIVATE-INDEX.md and MANAGED-OWNER.md in the repository for managed grants and verified byte ranges. Open the intended agent session before starting the supervisor. If it expires, stop, use cm.exe auth open --rwxd 1000 and start again. An old deployment without declaration timestamps cannot supply historical counts. A dash indicates unknown coverage.
 
-Tag and Grammar pages show active private declarations. They exclude standalone mounted documents. Source handles reveal no path. Preview is bounded and requires a current managed range and signed read permissions. Search covers declaration ID, name and description. The browser never gains an Owner key. Permission edits remain drafts. Web mutations, agent revocation, log deletion and updates are unavailable. Web session revocation only ends browser access.
+Tag and Grammar pages show active private declarations. They exclude standalone mounted documents. Source handles reveal no path. Preview is bounded and requires a current managed range and signed read permissions. Search covers declaration ID, name and description. The browser never gains an Owner key. Permission edits remain drafts. Web Owner/text mutations, agent revocation, log deletion and updates are unavailable. Optional trusted-local mount registration is described below. Web session revocation only ends browser access.
 
 ## Recovery
 
@@ -46,3 +46,39 @@ python -m state_backup verify "D:\PrivateBackups\CM-2026-12-15"
 In the extracted preview, invoke the same module with the bundled runtime/python.exe (set CM_HOME explicitly). This is a maintenance utility, not a new public cm CLI command. Use a new destination on private storage outside the state root. The supervisor lease protects against concurrent supervisor startup but cannot prove independent writers have stopped. The explicit flag is the operator's assertion, not a safety guarantee. The utility copies regular files, verifies source and destination SHA-256 inventory, and excludes transient web-runtime files while recording the interrupted marker status. Empty directories are not included. A failed copy may remain without a valid manifest; do not use it as a recovery source. No automatic restore, migration, or key replacement occurs. Backup contains private keys, session caches and data: protect its directory ACLs, avoid cloud sharing, and never send the manifest or backup to support. Hashes are integrity checks, not publisher or backup authentication. Test a separate copy, not the verified backup itself.
 
 The developer ZIP builder now streams files into a same-directory staging archive, verifies it, and publishes a new file via an exclusive hard link; use a filesystem that supports hard links (e.g. NTFS). It refuses existing archives. SHA256SUMS is written separately, not a transaction with the archive. This is not a safe installer or automatic rollback.
+
+
+### Optional local mount registration (5.6 stage 01)
+
+The default startup remains read-only. In a trusted local Windows account, an operator may explicitly enable file/directory registration in System Settings > Spaces. This uses the **same G registry and signed session as the CLI**, not a new policy grant. Existing allowed roots are never expanded. No source file is copied, edited or deleted; no network adapter, credential, arbitrary target or operation is accepted by the browser routes. The browser does not receive the original source path back from the API. Input paths are absolute local paths.
+
+If you already have an initialized state with authorized roots, stop the supervisor in that state, open a RW session, set the process environment flag, then launch the UI:
+
+```powershell
+.\cm.exe stop
+.\cm.exe auth open --rwxd 1100
+$env:CM_WEB_MOUNT_ADMIN = '1'
+.\cm.exe ui
+```
+
+For a fresh development/preview state (only if the selected directory is new), specify a dedicated root, e.g.:
+
+```powershell
+$env:CM_HOME = 'D:\ClusterMemory-TestState'
+.\cm.exe init --root 'D:\AuthorizedDocuments'
+.\cm.exe auth open --rwxd 1100
+$env:CM_WEB_MOUNT_ADMIN = '1'
+.\cm.exe ui
+```
+
+The root must already exist. If the default double-click startup initialized a state without allowed roots, do not reset it or overwrite it: use a separate explicitly provisioned state. To disable mount administration, stop the supervisor, remove the environment flag, and restart it. The flag is captured when the Gateway starts and never grants RWXD, Owner permissions or a new root. A new CLI session requires restarting the supervisor to pin it. Browser actions require same-origin cookie plus CSRF proof. Recheck the list before retrying an uncertain operation; no automatic retry occurs.
+
+Equivalent CLI operations (the CLI does not need the web opt-in flag):
+
+```powershell
+.\cm.exe g space mount --id notes --source 'D:\AuthorizedDocuments\notes.md'
+.\cm.exe g space list
+.\cm.exe g space unmount --id notes
+```
+
+Only the registration is removed by unmount. An ID refers to the currently registered item; avoid concurrent reuse of an ID. G rechecks authorization immediately before the registry commit; MainCore and G are still separate databases, so this is not a cross-database atomic revocation guarantee. Trusted-local mode does not provide hostile same-account filesystem isolation or a trusted Owner approval UI. External writeback and protected Owner operations remain disabled.

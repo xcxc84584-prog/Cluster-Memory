@@ -65,11 +65,11 @@
   },
   "POST /api/v1/spaces/mount": {
     "capability": "spaces.mount",
-    "available": false
+    "available": true
   },
   "POST /api/v1/spaces/unmount": {
     "capability": "spaces.unmount",
-    "available": false
+    "available": true
   },
   "POST /api/v1/agents/revoke": {
     "capability": "agents.revoke",

@@ -1,6 +1,6 @@
 import {chromium} from "playwright";
 import {spawn} from "node:child_process";
-import {mkdtemp,rm} from "node:fs/promises";
+import {mkdtemp,rm,mkdir,writeFile,readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {once} from "node:events";
@@ -8,9 +8,11 @@ import {createInterface} from "node:readline";
 import assert from "node:assert/strict";
 const home=await mkdtemp(join(tmpdir(),"cm-live-"));
 const python=process.env.PYTHON??"python";
-const init=spawn(python,["cm.py","init","--index-management"],{env:{...process.env,CM_HOME:home},stdio:"ignore"});
+const allowed=join(home,"allowed");await mkdir(allowed);const file=join(allowed,"測試 file.txt");await writeFile(file,"unchanged");
+const env={...process.env,CM_HOME:join(home,"state"),CM_WEB_MOUNT_ADMIN:"1",CM_TRANSPORT:"oneshot",CM_GF_CONTROL:"oneshot"};
+const init=spawn(python,["cm.py","init","--index-management","--root",allowed],{env,stdio:"ignore"});
 assert.equal((await once(init,"exit"))[0],0);
-const server=spawn(python,["-m","plugins.HTTPGateway","--port","0"],{env:{...process.env,CM_HOME:home},stdio:["ignore","pipe","inherit"]});
+const server=spawn(python,["-m","plugins.HTTPGateway","--port","0"],{env,stdio:["ignore","pipe","inherit"]});
 let browser;
 try{
  const lines=createInterface({input:server.stdout});
@@ -29,6 +31,20 @@ try{
  await page.locator(".sl-stat strong").first().filter({hasText:/^0$/}).waitFor();
  await page.locator('[data-route="system"]').click();
  await page.locator(".sys-card strong").filter({hasText:"ready"}).waitFor();
+ await page.locator('[data-panel="sysSpaces"]').click();
+ await page.locator("#mount-storage-id").fill("browser-file");
+ await page.locator("#mount-source-path").fill(file);
+ page.on("dialog",d=>d.accept());
+ await page.locator("#mount-submit").click();
+ await page.locator('[data-unmount="browser-file"]').waitFor();
+ const cli=spawn(python,["cm.py","g","space","list"],{env,stdio:["ignore","pipe","inherit"]});
+ let stdout="";cli.stdout.on("data",b=>stdout+=b);
+ assert.equal((await once(cli,"close"))[0],0);
+ assert.equal(JSON.parse(stdout).result.spaces[0].storage_id,"browser-file");
+ await page.locator('[data-unmount="browser-file"]').click();
+ await page.locator('[data-unmount="browser-file"]').waitFor({state:"detached"});
+ await page.locator("#mount-submit").waitFor();
+ assert.equal(await readFile(file,"utf8"),"unchanged");
  assert.deepEqual(errors,[]);
 }finally{
  await browser?.close();
