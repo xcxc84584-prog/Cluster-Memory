@@ -63,7 +63,7 @@ def dispatch(r):
                     c.rollback(); c.execute("INSERT INTO logs(ts,event,body) VALUES(datetime('now'),?,?)",('VU_WARNING',json.dumps({'type':'VU_WARNING','operation':op,'timestamp':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),'account':pol['principal'],'code':getattr(e,'code','INVALID_AUTH'),'request_id':r['request_id'],'trace_id':r['trace_id'],'plugin':'MainCore'}))); c.commit()
                     if isinstance(e,ValueError): raise Fault('INVALID_AUTH','Malformed authentication input')
                     raise
-            if op=='policy.get': return {k:v for k,v in pol.items() if k not in ('b_route_rules','b_segment_rules','b_owner_public_key','b_state_id','managed_store_id','managed_grants')}
+            if op=='policy.get': return {k:v for k,v in pol.items() if k not in ('b_route_rules','b_segment_rules','b_external_rules','b_owner_public_key','b_state_id','managed_store_id','managed_grants')}
             if op=='log.append': return trlog_store.append(c,p.get('events',[]))
             if op=='log.list':
                 from .trlog_query_task import AE

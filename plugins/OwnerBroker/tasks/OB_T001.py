@@ -23,7 +23,7 @@ MAX_PENDING=16
 def CP(draft, descriptor):
     """Build only a restrictive B overlay replacement, not a filesystem grant."""
     require(type(draft) is dict and {"rules","expected_policy_version"}<=set(draft)
-            <= {"rules","segments","expected_policy_version"},
+            <= {"rules","segments","external_rules","expected_policy_version"},
             "INVALID_REQUEST","Exact owner draft fields required")
     require(descriptor.get("enabled") is True,"FEATURE_DISABLED","Owner authority not provisioned")
     require(type(draft["expected_policy_version"]) is int and
@@ -33,6 +33,9 @@ def CP(draft, descriptor):
               expected_policy_version=draft["expected_policy_version"],rules=rules(draft["rules"]))
     if "segments" in draft:
         body["segments"]=segments(draft["segments"])
+    if "external_rules" in draft:
+        from linker.external_policy_wire import rules as external_rules
+        body["external_rules"]=external_rules(draft["external_rules"])
     signed_body(dict(body,signature="0"*128),"replace")
     return body
 
@@ -77,8 +80,8 @@ class ApprovalTask:
     def _preview(request_id,raw,digest):
         return dict(schema=SCHEMA,request_id=request_id,digest=digest,
                     replacement=json.loads(raw),segments_mode="replace" if "segments" in json.loads(raw) else "preserve",
-                    scope="restrictive-route-and-managed-segment-overlay",
-                    warning="Replacement can remove existing restrictions; it is not a resource grant.")
+                    scope="restrictive-route-managed-segment-and-external-read-overlay",
+                    warning="Review entire replacement; enabling external policy denies all uncovered local reads. No OS grant.")
 
     def cancel(self,request_id):
         hex_value(request_id,32)
