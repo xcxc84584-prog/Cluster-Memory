@@ -134,8 +134,10 @@ class Pool:
 
 def stats(db,grant):
     ceiling=mask(grant["rwxd"])
-    rows=db.execute("SELECT rwxd,state,mode,COUNT(*),COALESCE(SUM(CASE WHEN data IS NOT NULL THEN stored_size ELSE 0 END),0),COALESCE(SUM(attempts),0),COALESCE(SUM(raw_size),0),COALESCE(SUM(stored_size),0),COUNT(delivered),COALESCE(SUM(CASE WHEN delivered IS NOT NULL THEN MAX(0,delivered-created)*1000 ELSE 0 END),0),COALESCE(SUM(CASE WHEN delivered IS NOT NULL THEN MAX(0,delivered-due)*1000 ELSE 0 END),0) FROM dfcs_delivery WHERE sid=? AND tecc=? AND policy=? GROUP BY rwxd,state,mode",
-                    (grant["session_id"],grant["tecc"],grant["policy_version"])).fetchall()
+    permitted=[format(i,"04b") for i in range(1,16) if i&ceiling==i]
+    slots=",".join("?" for _ in permitted)
+    rows=db.execute("SELECT rwxd,state,mode,COUNT(*),COALESCE(SUM(CASE WHEN data IS NOT NULL THEN stored_size ELSE 0 END),0),COALESCE(SUM(attempts),0),COALESCE(SUM(raw_size),0),COALESCE(SUM(stored_size),0),COUNT(delivered),COALESCE(SUM(CASE WHEN delivered IS NOT NULL THEN MAX(0,delivered-created)*1000 ELSE 0 END),0),COALESCE(SUM(CASE WHEN delivered IS NOT NULL THEN MAX(0,delivered-due)*1000 ELSE 0 END),0) FROM dfcs_delivery WHERE sid=? AND tecc=? AND policy=? AND rwxd IN ("+slots+") GROUP BY rwxd,state,mode",
+                    (grant["session_id"],grant["tecc"],grant["policy_version"],*permitted)).fetchall() if permitted else []
     pools=[dict(rwxd=format(i,"04b"),accessible=bool(i and i&ceiling==i),entries=0,bytes=0,states={},attempts=0,raw_bytes=0,stored_bytes=0,modes={},first_delivery_samples=0,first_delivery_total_ms=0.0,due_wait_total_ms=0.0) for i in range(16)]
     for code,state,mode,count,size,attempts,raw,stored,samples,delivery_ms,wait_ms in rows:
         i=mask(code);x=pools[i]
