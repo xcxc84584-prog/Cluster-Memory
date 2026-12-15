@@ -1,0 +1,8 @@
+# Cluster Memory v0.3.3 Portable Preview 2 (unsigned trusted-local test)
+
+- Main merge: ea7fcb6bd180076b1c27882f1313b81f8bd8966f
+- Qualified source: d280ee2645a64c973541bc78bfabdbc2a31025e6, PR #25, increments 01–08. Nine of nine original CI workflows succeeded; Windows external-policy regression 12 tests passed, recovery 3 tests passed. Original tested merge a35ee80cc72f3e666c127297f6e167aa2afd3d8d and main have identical trees.
+- Includes local Web UI, global log query, signed Owner review, Agent-created provenance, bounded external R/W/D, C/F/G coordinate patch, D/E external query/retrieve/reindex CLI, Windows OwnerReview.exe. The separate external List V1.1 UI candidate PR #26 is not included; its browser regression failed and a repair awaits verification.
+- Download the complete ZIP and verify SHA256SUMS; extract to a dedicated local directory. Start ClusterMemory.exe, or use cm.exe ui. OwnerReview.exe is a separate local confirmation program. Use a fresh isolated CM_HOME for testing; no automatic upgrade/migration or rollback guarantee. See docs/LOCAL-WEB.md and packaged README for initialization and flags. Never give an untrusted process unrestricted filesystem access.
+- Windows x64, unsigned preview only; not a production release or hostile-agent sandbox. External mutations bounded to 64 KiB; Windows coordinate engine; limited approval modes, no complete automatic recovery, full external index rebuild, independent OS signer or clean-client formal qualification.
+- Existing Preview 1 unchanged. This publisher reuses the exact previously tested portable archive, no rebuild or asset replacement. SHA256SUMS and provenance accompany the ZIP.

@@ -1,0 +1,103 @@
+name: Publish verified portable preview 2
+on:
+  push:
+    branches: ['release/0.3.3-portable-preview.2']
+    paths: ['.github/workflows/publish-portable-preview-2.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: portable-preview-0.3.3-2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      github.repository == 'xcxc84584-prog/Cluster-Memory' &&
+      github.ref == 'refs/heads/release/0.3.3-portable-preview.2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      HEAD_SHA: d280ee2645a64c973541bc78bfabdbc2a31025e6
+      MAIN_SHA: ea7fcb6bd180076b1c27882f1313b81f8bd8966f
+      TESTED_SHA: a35ee80cc72f3e666c127297f6e167aa2afd3d8d
+      ARTIFACT_ID: '16850169551'
+      ARTIFACT_SHA: 'a5791ecb5b11526a81a1f0b4747148b5b1fe28936b29af5a7c6ca10c9a8a0c5b'
+      TAG: v0.3.3-portable-preview.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require exact successful qualification and equal source trees
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for id in 49478218535 49478218507 49478218499 49478218551 49478218481 49478218517 49478218493 49478218486 49478218494; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$HEAD_SHA" '.head_sha == $sha and .event == "pull_request" and .status == "completed" and .conclusion == "success"' >/dev/null
+          done
+          head_tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$HEAD_SHA" --jq .tree.sha)"
+          tested_tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TESTED_SHA" --jq .tree.sha)"
+          test -n "$head_tree"
+          test "$head_tree" = "$tested_tree"
+          main_tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$MAIN_SHA" --jq .tree.sha)"
+          test "$main_tree" = "$head_tree"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$MAIN_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" | jq -e --arg sha "$HEAD_SHA" --arg digest "sha256:$ARTIFACT_SHA" '.name == "unsigned-trusted-local-test" and .expired == false and .workflow_run.id == 49478218494 and .workflow_run.head_sha == $sha and .digest == $digest' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          echo "$ARTIFACT_SHA  artifact.zip" | sha256sum --check --strict
+      - name: Verify original portable bundle without running it
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          from portable.package import verify
+          name="ClusterMemory-0.3.3-trusted-local-unsigned-win-x64.zip"
+          out=Path("release-assets")
+          out.mkdir()
+          with zipfile.ZipFile("artifact.zip") as outer:
+              if sorted(outer.namelist())!=sorted([name,"SHA256SUMS"]):
+                  raise ValueError("Unexpected CI artifact members")
+              for member in (name,"SHA256SUMS"):
+                  info=outer.getinfo(member)
+                  if info.file_size>512*1024**2 or (member=="SHA256SUMS" and info.file_size>512):
+                      raise ValueError("Unexpected artifact member size")
+                  with outer.open(info) as src,(out/member).open("xb") as dst:
+                      shutil.copyfileobj(src,dst,1024*1024)
+          with (out/name).open("rb") as stream:
+              digest=hashlib.file_digest(stream,"sha256").hexdigest()
+          if (out/"SHA256SUMS").read_text("ascii").strip()!=digest+"  "+name:
+              raise ValueError("CI checksum mismatch")
+          manifest=verify(out/name)
+          if manifest["commit"]!=os.environ["TESTED_SHA"]:
+              raise ValueError("Wrong tested commit")
+          needed={"cm.exe","ClusterMemory.exe","OwnerReview.exe","runtime/python.exe","app/cm.py","app/plugins/UI/dist/manifest.json","README.md","SBOM.json"}
+          if not needed.issubset(manifest["files"]):
+              raise ValueError("Missing portable runtime component")
+          provenance=dict(schema="cm-preview-provenance/1",source_commit=os.environ["HEAD_SHA"],
+                          main_commit=os.environ["MAIN_SHA"],tested_commit=manifest["commit"],artifact_id=int(os.environ["ARTIFACT_ID"]),
+                          artifact_sha256=os.environ["ARTIFACT_SHA"],archive_sha256=digest,
+                          preview_only=True,publisher_signature=False,formal_beta_qualified=False)
+          (out/"provenance.json").write_text(json.dumps(provenance,indent=2)+"\n")
+          print(json.dumps(provenance))
+          PY
+      - name: Publish explicitly marked unsigned pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Never replace a tag, release or existing asset.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing replacement" >&2; exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG" >/dev/null; then
+            echo "Tag already exists; refusing replacement" >&2; exit 1
+          fi
+          gh release create "$TAG" release-assets/* --target "$MAIN_SHA" --prerelease --latest=false --title "Cluster Memory v0.3.3 Portable Preview 2 (unsigned)" --notes-file DDM/LOCAL-WEB/PORTABLE-PREVIEW-2.md
+          gh release view "$TAG" --json url,tagName,isPrerelease,isDraft,assets
