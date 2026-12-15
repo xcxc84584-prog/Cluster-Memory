@@ -61,6 +61,8 @@ def metadata(path):
     elif group=="maintenance":
         d.update(owner="G",operation="maintenance."+("tick" if tail=="serve" else tail),rwxd="0110",requires=["signed_session","owner_maintenance"])
     elif group=="help":d.update(owner="CLIHelp",operation=tail or "list",availability="metadata-only")
+    elif group in ("start","ui","stop","restart","version","doctor"):
+        d.update(owner="Runtime",operation="web."+group,availability="trusted-local-preview")
     elif group=="runtime":d.update(owner="Runtime",operation=tail,requires=["Windows"])
     elif group=="config":
         d.update(operation="log.config."+("get" if tail=="list" else "set"),rwxd="0100" if tail=="set" else None,requires=["signed_session"] if tail=="set" else [])

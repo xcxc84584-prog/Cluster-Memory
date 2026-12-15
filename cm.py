@@ -50,6 +50,9 @@ def build_parser():
     ac.add_argument('--expected-current-revision');ac.add_argument('--expected-iteration')
     ac.add_argument('--data-file',help='Explicit local input file, maximum 1 MiB; never mounted or written')
     ac.add_argument('--data-id');ac.add_argument('--encoding',choices=['utf8','utf16le','utf16be','binary'])
+    for command in ("start","stop","restart","ui","doctor","version"):
+        lifecycle=sp.add_parser(command,help="Trusted-local web supervisor: "+command)
+        if command in ("ui","restart"):lifecycle.add_argument("--port",type=int,default=8000)
     sp.add_parser('status'); logs=sp.add_parser('log',help='Query TrLog or build UTC performance series')
     logs.add_argument('--limit',type=int); logs.add_argument('--before',type=int,help='Cursor from next_before')
     logs.add_argument('--event'); logs.add_argument('--plugin'); logs.add_argument('--trace-id')
@@ -139,7 +142,10 @@ def main():
         if mode not in ('json','compact','raw'): raise Fault("CLI_INVALID_CHOICE","output must be json, compact or raw")
         a=vars(ap.parse_args(argv)); group=a.pop('group')
         if mode=='raw' and not (group=='g' and a.get('kind')=='native' and a.get('action')=='read' and a.get('delivery')=='DD'): raise Fault('INVALID_REQUEST','Raw output requires native read')
-        if group=='init':
+        if group in ("start","stop","restart","ui","doctor","version"):
+            from web_supervisor import control
+            result=control(group,a.get("port",8000))
+        elif group=='init':
             result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists'],'owner_policy_public_key':a['owner_policy_public_key'],'locator_enabled':a['locator'],'index_management_enabled':a['index_management']}); auth.enroll(); result['session']=auth.open_session()
         elif group=='auth':
             action=a['action']; result=auth.enroll() if action=='enroll' else auth.open_session(a['rwxd']) if action=='open' else auth.status() if action=='status' else auth.revoke(a['environment'])
