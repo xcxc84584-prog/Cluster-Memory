@@ -66,4 +66,71 @@ class Owner(unittest.TestCase):
         pol=dict(b_owner_public_key=self.pub,b_route_rules=[dict(target="*",operation="*",permission="1111_auto"),dict(target="G",operation="space.list",permission="1000_auto")])
         self.assertEqual(effective(pol,"G","space.list",8,8,{}),8)
         self.fault("ACCESS_DENIED",effective,pol,"G","space.list",4,4,{})
+    def test_broker_confirmation_cas_and_no_replay(self):
+        from plugins.OwnerBroker.tasks.OB_T001 import ApprovalTask
+        seen=[]
+        def confirm(preview):
+            seen.append(preview)
+            # A mutated display object cannot modify the canonical approved body.
+            preview["replacement"]["rules"].clear()
+            return True
+        broker=ApprovalTask(call,self.key,confirm)
+        d=call("B","ui.descriptor",{})
+        draft=dict(expected_policy_version=d["policy_version"],rules=[
+            dict(target="G",operation="space.list",permission="1000_auto")])
+        p=broker.prepare(draft)
+        draft["rules"].clear()
+        a=broker.AE(p["request_id"],p["digest"])
+        self.assertEqual(a["policy_version"],d["policy_version"]+1)
+        self.assertTrue(a["sessions_invalidated"])
+        self.assertEqual(a["rules"],[dict(target="G",operation="space.list",permission="1000_auto")])
+        self.assertEqual(len(seen),1)
+        self.fault("REPLAY_DENIED",broker.AE,p["request_id"],p["digest"])
+        self.fault("POLICY_CHANGED",broker.prepare,draft)
+        self.fault("ACCESS_DENIED",ApprovalTask(call,Ed25519PrivateKey.generate(),confirm).prepare,
+                   dict(expected_policy_version=a["policy_version"],rules=[]))
+
+    def test_broker_deny_expiry_conflict_revoke(self):
+        from plugins.OwnerBroker.tasks.OB_T001 import ApprovalTask
+        from unittest.mock import patch
+        d=call("B","ui.descriptor",{})
+        draft=dict(expected_policy_version=d["policy_version"],rules=[])
+        def run(broker,p,code):
+            self.fault(code,broker.AE,p["request_id"],p["digest"])
+            self.fault("REPLAY_DENIED",broker.AE,p["request_id"],p["digest"])
+        b=ApprovalTask(call,self.key,lambda _:False)
+        run(b,b.prepare(draft),"ACCESS_DENIED")
+        b=ApprovalTask(call,self.key,lambda _:True)
+        p=b.prepare(draft)
+        self.fault("ACCESS_DENIED",b.AE,p["request_id"],"0"*64)
+        self.fault("REPLAY_DENIED",b.AE,p["request_id"],p["digest"])
+        with patch("plugins.OwnerBroker.tasks.OB_T001.time.monotonic",return_value=1):
+            p=b.prepare(draft)
+        with patch("plugins.OwnerBroker.tasks.OB_T001.time.monotonic",return_value=1000):
+            run(b,p,"PERMIT_EXPIRED")
+        p=b.prepare(draft)
+        self.assertTrue(b.cancel(p["request_id"]))
+        self.fault("REPLAY_DENIED",b.AE,p["request_id"],p["digest"])
+        def revoke(_):
+            b.revoke_pending()
+            return True
+        b=ApprovalTask(call,self.key,revoke)
+        run(b,b.prepare(draft),"ACCESS_DENIED")
+        def concurrent_update(_):
+            call("B","ui.replace",self.sign("replace",d,[]))
+            return True
+        b=ApprovalTask(call,self.key,concurrent_update)
+        run(b,b.prepare(draft),"POLICY_CHANGED")
+        self.assertEqual(call("B","ui.descriptor",{})["policy_version"],d["policy_version"]+1)
+
+    def test_broker_rejects_unsupported_permission_and_route_passthrough(self):
+        from plugins.OwnerBroker.tasks.OB_T001 import ApprovalTask
+        b=ApprovalTask(call,self.key,lambda _:True)
+        d=call("B","ui.descriptor",{})
+        draft=dict(expected_policy_version=d["policy_version"],rules=[])
+        self.fault("INVALID_REQUEST",b.prepare,dict(draft,target="MainCore",operation="init"))
+        self.fault("INVALID_PERMISSION",b.prepare,dict(draft,rules=[
+            dict(target="G",operation="space.list",permission="1000_agent")]))
+        self.assertEqual(call("B","ui.descriptor",{})["policy_version"],d["policy_version"])
+
 if __name__=="__main__":unittest.main()

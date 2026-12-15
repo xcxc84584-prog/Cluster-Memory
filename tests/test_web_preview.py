@@ -76,6 +76,37 @@ class Preview(unittest.TestCase):
         self.assertEqual(self.ask("session/revoke","")[0],200)
         self.assertEqual(self.ask("metrics")[0],403)
 
+    def test_replacement_session_cannot_be_revoked_by_stale_request(self):
+        from email.message import Message
+        from plugins.HTTPGateway.tasks.HG_T001 import Session
+        from common import Fault
+        s=Session()
+        first=s.exchange(s.bootstrap)["token"]
+        old=Message()
+        old["Authorization"]="Bearer "+first
+        s.VU(old)
+        second=s.exchange(s.issue())["token"]
+        new=Message()
+        new["Authorization"]="Bearer "+second
+        with self.assertRaises(Fault):
+            s.revoke(old)
+        s.VU(new)
+        s.revoke(new)
+        with self.assertRaises(Fault):
+            s.VU(new)
+
+    def test_duplicate_bootstrap_keys_and_safe_error_guidance(self):
+        key=self.gateway()
+        duplicate='{"bootstrap":"'+key+'","bootstrap":"'+key+'"}'
+        status,_,data=self.ask("session/bootstrap",duplicate)
+        self.assertEqual(status,400)
+        error=json.loads(data)["error"]
+        self.assertEqual(error["code"],"INVALID_ARGUMENT")
+        self.assertIn("remediation",error)
+        self.assertIn("cause",error)
+        self.assertNotIn(key,data.decode())
+        self.assertEqual(self.login(key)[0],200)
+
     def test_lifecycle(self):
         def cli(*args):
             out=subprocess.check_output([sys.executable,str(ROOT/"cm.py"),*args],cwd=self.base,timeout=40)

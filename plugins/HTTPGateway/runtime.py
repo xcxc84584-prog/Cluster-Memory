@@ -84,12 +84,12 @@ def create_server(port=8000,reader=call):
                     route="POST "+self.path
                     raise Fault("NOT_SUPPORTED","Isolated owner service unavailable")
                 if self.path=="/api/v1/session/revoke":
-                    route="POST session.revoke";session.VU(self.headers);session.revoke();self.cookie="cm_web=; Max-Age=0";self.answer(200,{"revoked":True});status=200;return
+                    route="POST session.revoke";session.revoke(self.headers);self.cookie="cm_web=; Max-Age=0";self.answer(200,{"revoked":True});status=200;return
                 if self.path!="/api/v1/session/bootstrap":raise Fault("NOT_FOUND","Route not found")
                 route="POST session.bootstrap"
                 lengths=self.headers.get_all("Content-Length") or []
                 if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type")!="application/json" or len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0])>3 or not 1<=int(lengths[0])<=contract["request_max_bytes"]:raise Fault("INVALID_ARGUMENT","Invalid request body")
-                p=json.loads(self.rfile.read(int(lengths[0])))
+                p=json.loads(self.rfile.read(int(lengths[0])),object_pairs_hook=admission.unique_object)
                 if type(p) is not dict or set(p)!={"bootstrap"}:raise Fault("INVALID_ARGUMENT","Invalid bootstrap request")
                 browser=self.headers.get("X-CM-Session")=="cookie"
                 result=session.exchange(p["bootstrap"],browser)
