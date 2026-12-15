@@ -102,6 +102,7 @@ def handle(c,op,p,pol):
         from . import b_external_read_review
         b_external_read_review.admit(c,r,pol,sid,expiry)
         result={'session_id':sid,'tecc':e[1],'rwxd':granted,'expires':expiry,'policy_version':row[4]}
+        if r['target']=='G':result['environment_id']=row[0]
         if r['target']=='G' and 'b_external_rules' in pol:result['external_rules']=pol['b_external_rules']
         return result
     if op=='auth.external.read':

@@ -3,13 +3,14 @@ import os,sqlite3,subprocess,base64,re,itertools
 from pathlib import Path
 from common import Fault,require,call
 from . import network_adapters as net
-from linker.external_policy_wire import check as external_check
+from linker.external_policy_wire import check as external_check,reserved
+from .external_mutation import owned
 
 def external_path(c,p,review=False):
     policy=c.grant.get("external_rules")
     if policy is not None:
         require(not p.is_file() or p.stat().st_nlink==1,"ACCESS_DENIED","Hard-linked external file unavailable under path policy")
-        try:external_check(policy,p)
+        try:external_check(policy,p,owned=owned(c,p) if p.is_file() else False)
         except Fault as exc:
             if not (review and exc.code=='APPROVAL_REQUIRED'):raise
     return p
@@ -17,8 +18,10 @@ def external_path(c,p,review=False):
 def external_adapter(c,s):
     require(c.grant.get("external_rules") is None or s["adapter"]=="local","ACCESS_DENIED","Nonlocal adapter unavailable under external path policy")
 def root_path(c,s):
+    require(not reserved(s),'ACCESS_DENIED','Internal recovery path unavailable')
     try: p=Path(s).resolve(strict=True)
     except OSError: raise Fault('SOURCE_NOT_FOUND','Local source not found')
+    require(not reserved(p),'ACCESS_DENIED','Internal recovery path unavailable')
     require(any(p.is_relative_to(Path(r)) for r in c.policy['roots']),'ACCESS_DENIED','Outside authorized roots'); return p
 def resource(c,space,name,review=False):
     external_adapter(c,space)
@@ -57,7 +60,7 @@ def listing(c,s):
         p=external_path(c,root_path(c,src))
         if p.is_file(): return [p.name]
         with os.scandir(p) as it:
-            if c.grant.get('external_rules') is None:return [e.name for e in itertools.islice(it,n)]
+            if c.grant.get('external_rules') is None:return [e.name for e in itertools.islice(it,n) if not reserved(e.path)]
             out=[]
             for e in itertools.islice(it,n):
                 try:external_path(c,root_path(c,e.path))
@@ -76,7 +79,7 @@ def read(c,s,p):
     if a=='local':
         path=resource(c,s,name,review=True); require(path.is_file(),'INVALID_RESOURCE','Regular file required')
         needs_review=False
-        try:external_check(c.grant.get("external_rules"),path)
+        try:external_check(c.grant.get("external_rules"),path,owned=owned(c,path))
         except Fault as exc:
             if exc.code!="APPROVAL_REQUIRED":raise
             needs_review=True

@@ -13,9 +13,9 @@ REQUEST_BUDGET=4096
 G_NEED={"format.declare":4,"format.list":8,"format.inspect":8,
         "space.mount":14,"space.probe":10,"space.list":8,"space.inspect":8,
         "space.unmount":4,"space.test":10,"native.list":8,"native.read":8,
-        "native.stream":8,"resource.snapshot":8,"resource.stream":8,
+        "native.stream":8,"native.revision":8,"native.create":4,"native.replace":4,"native.delete":1,"resource.snapshot":8,"resource.stream":8,
         "dfcs.poll":8,"dfcs.ack":8,"dfcs.stats":8,"maintenance.tick":6,"maintenance.status":6,"de.snapshot":8}
-DIAGNOSTIC={"native.list","native.read","native.stream","dfcs.poll","dfcs.ack","dfcs.stats"}
+DIAGNOSTIC={"native.list","native.read","native.stream","native.revision","dfcs.poll","dfcs.ack","dfcs.stats"}
 
 def schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS session_activity(
