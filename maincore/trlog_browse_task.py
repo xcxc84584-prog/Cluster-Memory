@@ -10,7 +10,7 @@ from .trlog_store import REPLY_BYTES
 MAX_ID=2**63-1
 MIN_TIME=-62135596800000
 MAX_TIME=253402300799999
-FIELDS={"through","cursor","limit","keyword","level","method","status","agent","component","operation","start","end","day","order","ids","stats","head"}
+FIELDS={"through","cursor","limit","keyword","level","method","status","agent","component","operation","start","end","day","order","ids","stats","head","facets","select_ids"}
 
 def decimal(v,low=0,high=MAX_ID):
     require(type(v) is str and 1<=len(v)<=20 and re.fullmatch(r"-?(0|[1-9][0-9]*)",v) and str(int(v))==v and low<=int(v)<=high,
@@ -24,10 +24,14 @@ def CP(p):
     require(p.get("order","desc") in ("asc","desc"),"INVALID_ARGUMENT","Invalid log ordering")
     for k in ("keyword","level","method","status","agent","component","operation"):
         if k in p: require(type(p[k]) is str and len(p[k])<=(4096 if k=="keyword" else 256),"INVALID_ARGUMENT","Invalid log filter")
-    for k in ("stats","head"):
+    for k in ("stats","head","facets","select_ids"):
         require(p.get(k,"0") in ("0","1"),"INVALID_ARGUMENT","Invalid browse flag")
     if p.get("head")=="1":
         require(set(p)=={"head"},"INVALID_ARGUMENT","Head request accepts no filters")
+    if p.get("facets")=="1":
+        require(set(p)=={"facets","through"},"INVALID_ARGUMENT","Facets require an exact snapshot")
+    if p.get("select_ids")=="1":
+        require("through" in p and not (set(p)&{"cursor","ids","head","facets"}),"INVALID_ARGUMENT","Selection requires a frozen query without cursor or IDs")
     through=decimal(p["through"]) if "through" in p else None
     cursor=None
     if "cursor" in p:
@@ -80,6 +84,16 @@ def AE(c,p):
     c.create_function("cm_log_ms",1,epoch,deterministic=True)
     c.create_function("cm_log_field",2,project,deterministic=True)
     c.create_function("cm_log_lower",1,lambda body:json.dumps(json.loads(body),ensure_ascii=False,separators=(",",":")).lower(),deterministic=True)
+    if p.get("facets")=="1":
+        # Bounded global options, not options fabricated from the visible page.
+        options={};truncated={}
+        for field in ("level","method","status","agent","component"):
+            rows=c.execute("""SELECT DISTINCT cm_log_field(body,?) AS value FROM logs
+                WHERE id<=? AND length(cm_log_field(body,?)) BETWEEN 1 AND 256
+                ORDER BY value LIMIT 257""",(field,through,field)).fetchall()
+            options[field]=[r[0] for r in rows[:256]]
+            truncated[field]=len(rows)>256
+        return {"schema":"trlog-facets/1","through":str(through),"options":options,"truncated":truncated}
     where=["id<=?"];args=[through]
     operation=p.get("operation","")
     if operation:where.append("cm_log_field(body,'operation')=?");args.append(operation)
@@ -95,6 +109,11 @@ def AE(c,p):
     if start is not None:where.append("cm_log_ms(body)>=?");args.append(start)
     if end is not None:where.append("cm_log_ms(body)<=?");args.append(end)
     filtered=" AND ".join(where);filtered_args=tuple(args)
+    if p.get("select_ids")=="1":
+        # Selection transfers IDs only. Fail the entire request at the cap.
+        selected=c.execute("SELECT id FROM logs WHERE "+filtered+" ORDER BY id LIMIT 10001",filtered_args).fetchall()
+        require(len(selected)<=10000,"RESOURCE_LIMIT","Full result selection exceeds 10000 IDs; narrow the search")
+        return {"schema":"trlog-selection/1","through":str(through),"ids":[str(row[0]) for row in selected]}
     stats=None
     if p.get("stats","1")=="1":
         total,warn,error,invalid=c.execute("SELECT COUNT(*),COALESCE(SUM(cm_log_field(body,'level')='WARN'),0),COALESCE(SUM(cm_log_field(body,'level')='ERROR'),0),COALESCE(SUM(cm_log_ms(body)=?),0) FROM logs WHERE "+filtered,(MIN_TIME-1,*filtered_args)).fetchone()
