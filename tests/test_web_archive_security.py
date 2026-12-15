@@ -81,3 +81,24 @@ class PortableArchiveSecurity(unittest.TestCase):
             commit="a"*40,files={"file":"0"*64})))
         with self.assertRaises(ValueError):
             verify(self.path)
+
+    def test_streamed_bundle_no_overwrite_and_failure_cleanup(self):
+        from portable.package import bundle
+        from unittest.mock import patch
+        source=self.path.parent/"source"
+        source.mkdir()
+        (source/"測試.bin").write_bytes(b"x"*2097153)
+        with patch.dict("os.environ",GITHUB_SHA="a"*40):
+            bundle(source,self.path)
+            original=self.path.read_bytes()
+            with self.assertRaises(FileExistsError):
+                bundle(source,self.path)
+            self.assertEqual(self.path.read_bytes(),original)
+            self.assertEqual(verify(self.path)["commit"],"a"*40)
+            (source/"CON.txt").write_bytes(b"invalid")
+            invalid=self.path.parent/"invalid.zip"
+            with self.assertRaises(ValueError):
+                bundle(source,invalid)
+            self.assertFalse(invalid.exists())
+            self.assertFalse(list(self.path.parent.glob(".cm-package-*.tmp")))
+
