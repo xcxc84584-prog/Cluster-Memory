@@ -161,12 +161,17 @@ def mutate(c,p,op):
         latest=sample(path);require(latest[:2]==old[:2],"VERSION_CONFLICT","Resource changed before commit")
         check(c.grant["external_rules"],path,need,owned(c,path,latest))
         if op=="native.patch":require(revision(c,p,path,latest)==p["expected_revision"],"REVISION_CHANGED","Pinned revision changed before commit")
+    published=False
     try:
         if create:
             os.link(stage,path) # exclusive publication, no overwrite
+            published=True
             stage.unlink()      # single link is required for provenance
-        elif op in ("native.replace","native.patch"):replace(path,stage,backup,old)
-        else:os.rename(path,backup) # recoverable removal, never recursive
+        elif op in ("native.replace","native.patch"):
+            replace(path,stage,backup,old);published=True
+        else:
+            os.rename(path,backup);published=True # recoverable removal, never recursive
+        # Filesystem result must be identified before granting any new provenance.
         schema(c)
         c.db.execute("DELETE FROM external_provenance WHERE path=?",(str(path),))
         if create or op in ("native.replace","native.patch") and was_owned:remember(c,path)
@@ -180,7 +185,12 @@ def mutate(c,p,op):
             fd=os.open(recovery,os.O_RDONLY)
             try:os.fsync(fd)
             finally:os.close(fd)
-    except FileExistsError as exc:raise Fault("DESTINATION_EXISTS","Create destination appeared") from exc
+    except Fault as exc:
+        if published:raise Fault("OUTCOME_UNKNOWN","Filesystem published; inspect recovery before retry") from exc
+        raise
+    except FileExistsError as exc:
+        if published:raise Fault("OUTCOME_UNKNOWN","Filesystem published; inspect recovery before retry") from exc
+        raise Fault("DESTINATION_EXISTS","Create destination appeared") from exc
     except OSError as exc:raise Fault("OUTCOME_UNKNOWN","Filesystem commit not confirmed; inspect recovery directory") from exc
     c.log("USER_OPERATION",None,phase="WRITEBACK",status="success",operation=op)
     return dict(operation=op,state="quarantined" if op=="native.delete" else "committed",

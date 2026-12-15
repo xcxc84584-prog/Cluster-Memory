@@ -1,10 +1,10 @@
 """Real signed Owner -> MainCore -> G read regression, no mock policy."""
-import hashlib,json,os,tempfile,unittest,base64,sqlite3,time
+import hashlib,json,os,tempfile,unittest,base64,sqlite3,time,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from common import call,Fault
+from common import call,Fault,ROOT
 import security_client as auth
 from plugins.OwnerBroker.tasks.OB_T001 import ApprovalTask
 from plugins.OwnerBroker.external_review import prepare_patch,inspect
@@ -21,7 +21,7 @@ class ExternalPolicy(unittest.TestCase):
         env.start();self.addCleanup(env.stop)
         self.key=Ed25519PrivateKey.generate()
         call("MainCore","init",dict(roots=[str(self.folder)],hosts=[],diagnostic=True,
-             owner_policy_public_key=self.key.public_key().public_bytes_raw().hex()))
+             owner_policy_public_key=self.key.public_key().public_bytes_raw().hex(),locator_enabled=True,external_lists_enabled=True))
         auth.enroll();auth.open_session("1110")
         self.signed("space.mount",dict(storage_id="folder",source=str(self.folder)))
         self.signed("space.mount",dict(storage_id="alias",source=str(self.private)))
@@ -189,6 +189,75 @@ class ExternalPolicy(unittest.TestCase):
         self.assertEqual((Path(gone["recovery"])/"previous.bin").read_bytes(),b"x")
         self.replace([self.row(self.folder,"folder","1000_auto")])
         with self.assertRaises(Fault):auth.open_session("1111")
+    def test_pinned_range_patch_and_stale_revision(self):
+        self.replace([self.row(self.folder,"folder","1100_auto")])
+        p=dict(storage_id="folder",resource="public.txt")
+        before=self.signed("native.revision",p)
+        req=dict(p,expected_revision=before["revision"],expected_sha256=before["sha256"],offset=1,length=3,data="WA==")
+        self.denied("OUT_OF_BOUNDS","native.patch",dict(req,offset=6,length=1))
+        self.denied("REVISION_CHANGED","native.patch",dict(req,expected_revision="0"*64))
+        result=self.signed("native.patch",req)
+        self.assertEqual(self.public.read_bytes(),b"pXic")
+        self.assertEqual((Path(result["recovery"])/"previous.bin").read_bytes(),b"public")
+        after=self.signed("native.revision",p)
+        self.assertEqual(result["revision"],after["revision"])
+        self.assertNotEqual(after["revision"],before["revision"])
+        self.assertEqual(result["index_status"],"REVALIDATION_REQUIRED")
+        self.denied("VERSION_CONFLICT","native.patch",req)
+        self.denied("REVISION_CHANGED","native.patch",dict(req,expected_sha256=after["sha256"]))
+        self.replace([self.row(self.folder,"folder","1000_auto")])
+        self.denied("ACCESS_DENIED","native.patch",dict(req,expected_revision=after["revision"],expected_sha256=after["sha256"]))
+    def test_agent_created_external_list_refresh_and_stale_hash(self):
+        from linker.de_file_wire import CONTRACT
+        self.replace([self.row(self.folder,"folder","1100_agent")])
+        fmt="builtin-local@1.0.0";cv="unicode-codepoint/1"
+        call("F","function.bind",dict(format_ref=fmt,function_id="utf8@1.0.0",coordinate_version=cv),session=auth.session())
+        for plugin,kind in (("D","tag"),("E","grammar")):
+            def content(w):
+                element=dict(kind="coordinate",point=dict(S="source",F="doc",L=1,W=w,V="a"*64))
+                declaration=dict(id="AUTH",revision=1)
+                body=dict(data=[dict(id="d",element=element)])
+                if kind=="tag":body["declaration"]=declaration
+                else:body.update(key=element,describe=[dict(target="d",declaration=declaration)])
+                return json.dumps(dict(contract=CONTRACT,kind=kind,items=[dict(id="i",body=body)])).encode()
+            p=dict(storage_id="folder",resource=kind+".json")
+            self.signed("native.create",dict(p,data=base64.b64encode(content(1)).decode("ascii")))
+            scope=dict(p,format_ref=fmt)
+            a=call(plugin,"list.inspect",scope,session=auth.session())
+            self.assertFalse(a["actionable"]);self.assertEqual(a["target_identity"],"NOT_VERIFIED")
+            old=a["source"]["sha256"]
+            self.signed("native.replace",dict(p,expected_sha256=old,data=base64.b64encode(content(2)).decode("ascii")))
+            with self.assertRaises(Fault) as err:call(plugin,"list.inspect",dict(scope,expected_sha256=old),session=auth.session())
+            self.assertEqual(err.exception.code,"REVISION_CHANGED")
+            fresh=call(plugin,"list.inspect",scope,session=auth.session())
+            self.assertNotEqual(a["source"]["revision"],fresh["source"]["revision"])
+            self.assertEqual(int(fresh["document"]["items"][0]["body"]["data"][0]["element"]["point"]["W"]),2)
+    @unittest.skipUnless(os.name=="nt","Integrated C/F locator requires Windows")
+    def test_coordinate_patch_uses_real_c_f_and_rejects_stale_points(self):
+        self.replace([self.row(self.folder,"folder","1100_agent")])
+        p=dict(storage_id="folder",resource="coordinate.txt")
+        raw="甲乙丙".encode("utf8")
+        self.signed("native.create",dict(p,data=base64.b64encode(raw).decode("ascii")))
+        fmt="builtin-local@1.0.0";cv="unicode-codepoint/1"
+        binding=call("F","function.bind",dict(format_ref=fmt,function_id="utf8@1.0.0",coordinate_version=cv),session=auth.session())
+        scope=dict(p,format_ref=fmt,coordinate_version=cv,binding_token=binding["binding_token"])
+        a=call("C","locate.calculate",dict(scope,address=0),session=auth.session())
+        z=call("C","locate.calculate",dict(scope,address=3),session=auth.session())
+        before=self.signed("native.revision",p)
+        self.assertEqual(a["revision"],before["revision"])
+        args=[sys.executable,str(ROOT/"cm.py"),"c","patch","--id",p["storage_id"],"--resource",p["resource"],
+              "--format",fmt,"--coordinate-version",cv,"--binding-token",binding["binding_token"],
+              "--start-coordinate",json.dumps(a["coordinate"]),"--end-coordinate",json.dumps(z["coordinate"]),
+              "--expected-sha256",before["sha256"],"--stdin"]
+        cp=subprocess.run(args,input="新".encode("utf8"),capture_output=True,cwd=ROOT,timeout=180)
+        result=json.loads(cp.stdout)
+        self.assertEqual(cp.returncode,0,result)
+        self.assertEqual(self.read("folder","coordinate.txt"),"新乙丙".encode("utf8"))
+        self.assertEqual(result["result"]["geometry"]["length"],3)
+        with self.assertRaises(Fault) as err:call("C","locate.reverse",dict(scope,coordinate=a["coordinate"]),session=auth.session())
+        self.assertEqual(err.exception.code,"REVISION_CHANGED")
+        fresh=call("C","locate.calculate",dict(scope,address=0),session=auth.session())
+        self.assertNotEqual(fresh["revision"],a["revision"])
     def test_unsupported_modes_wrong_state_and_empty_overlay(self):
         for permission in ("0010_auto","0100_allow","0001_allow","1000_auto+1000_agent"):
             with self.assertRaises(Fault):self.replace([self.row(self.private,"file",permission)])
