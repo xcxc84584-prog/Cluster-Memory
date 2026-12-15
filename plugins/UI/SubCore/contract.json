@@ -22,7 +22,8 @@
     "permission-model.js",
     "permission.js",
     "log-model.js",
-    "log-manager.js"
+    "log-manager.js",
+    "log-sync.js"
   ],
   "capability_contract": "ui-capabilities/1",
   "capabilities": [
@@ -62,7 +63,8 @@
     "permission-model.js",
     "permission.js",
     "log-model.js",
-    "log-manager.js"
+    "log-manager.js",
+    "log-sync.js"
   ],
   "preferences": {
     "schema": "ui-preferences/1",
@@ -151,17 +153,21 @@
     "owner_commit_stage": 14
   },
   "logs": {
-    "schema": "ui-log-snapshot/1",
-    "authority": "none",
-    "connected": false,
-    "offline_import": {
-      "max_bytes": 4194304,
-      "max_events": 10000
+    "schema": "trlog-sync/1",
+    "authority": "initialized-local-principal + process-scoped browser bearer",
+    "connected": "explicit-local-log-console-only",
+    "sync": {
+      "route": "MainCore.log.sync",
+      "page_size": 200,
+      "poll_ms": 3000,
+      "cache_max_bytes": 4194304,
+      "cache_max_events": 10000,
+      "overflow": "explicit failure; no silent truncation",
+      "cursor": "decimal sqlite log row id; fixed upper watermark"
     },
     "page_size": 25,
     "timezone": "UTC+08:00",
     "dictionary": "cluster-log-dictionary/v1",
-    "delete": "disabled",
-    "live_stage": 15
+    "delete": "disabled"
   }
 }

@@ -36,19 +36,26 @@ export function dayRange(day,hour=null){
  return {start,end:start+(hour===null?24:1)*3600000-1};
 }
 const str=x=>typeof x==="string"?x:"";
-export function makeSnapshot(raw){
+export function makeSnapshot(raw,storageIds=null){
+ if(storageIds!==null&&(!Array.isArray(storageIds)||!Array.isArray(raw)||storageIds.length!==raw.length))fail("INVALID_LOG_ID");
  if(!Array.isArray(raw)||raw.length>MAX_EVENTS)fail("LOG_LIMIT");
  validateJSON(raw);if(sizeOf(raw)>MAX_BYTES)fail("LOG_LIMIT");
  const fields=new Set(raw.flatMap(e=>obj(e)?Object.keys(e):[]));if(fields.size>256)fail("LOG_LIMIT");
- const ids=new Set(),rows=raw.map(e=>{
-  if(!obj(e)||typeof e.event_id!=="string"||!e.event_id.length||e.event_id.length>256||ids.has(e.event_id))fail("INVALID_LOG_ID");
-  ids.add(e.event_id);
+ const ids=new Set(),rows=raw.map((e,i)=>{
+  const id=storageIds===null?e?.event_id:"log:"+storageIds[i];
+  if(!obj(e)||typeof id!=="string"||!id.length||id.length>256||ids.has(id))fail("INVALID_LOG_ID");
+  ids.add(id);
   const time=timestamp(e.timestamp),http=Number.isInteger(e.http_status)&&e.http_status>=100&&e.http_status<=599?e.http_status:null;
-  return {id:e.event_id,time,level:str(e.level)||(["ERROR","WARN","DEBUG","INFO"].includes(e.type)?e.type:e.type==="VU_WARNING"?"WARN":"UNKNOWN"),
-   method:str(e.http_method).toUpperCase(),status:http,agent:str(e.agent_id),component:str(e.component)||str(e.plugin),operation:str(e.operation_id),parent:str(e.parent_event_id),
+  return {id,time,level:str(e.level)||(["ERROR","WARN","DEBUG","INFO"].includes(e.type)?e.type:e.type==="VU_WARNING"?"WARN":"UNKNOWN"),
+   method:str(e.http_method).toUpperCase(),status:http,agent:str(e.agent_id),component:str(e.component)||str(e.plugin),operation:str(e.operation_id)||str(e.trace_id),parent:str(e.parent_event_id),
    sequence:Number.isSafeInteger(e.sequence)?e.sequence:null,message:str(e.message),duration:typeof e.duration_ms==="number"&&e.duration_ms>=0?e.duration_ms:null,
    search:JSON.stringify(e).toLowerCase(),raw:structuredClone(e)};
  });
+ if(storageIds!==null){
+  const original=new Map(),ambiguous=new Set();
+  for(const r of rows){const k=str(r.raw.event_id);if(k){if(original.has(k))ambiguous.add(k);else original.set(k,r.id);}}
+  for(const r of rows)if(r.parent){r.parent=!ambiguous.has(r.parent)&&original.has(r.parent)?original.get(r.parent):"unresolved:"+r.parent;}
+ }
  return {rows};
 }
 const within=(r,range)=>(range.start===null||r.time>=range.start)&&(range.end===null||r.time<=range.end);

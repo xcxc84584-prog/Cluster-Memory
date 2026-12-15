@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage06",
+  "version": "0.3.0-dev-stage06-sync1",
   "protocol": "linker/1",
-  "status": "stage06-log-preview-only",
+  "status": "stage06-local-log-sync",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -148,6 +148,16 @@
       "id": "P06.5",
       "file": "assets/log-manager.js",
       "operation": "log.delete-preview"
+    },
+    {
+      "id": "P06.6",
+      "file": "assets/log-sync.js",
+      "operation": "log.sync"
+    },
+    {
+      "id": "P06.7",
+      "file": "log_console.py",
+      "operation": "log.console"
     }
   ]
 }
