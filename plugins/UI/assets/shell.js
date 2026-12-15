@@ -131,8 +131,20 @@ function systemPanel(tr,gateway){
    revoke.disabled=!gateway?.revoke;content.append(revoke);
   }else if(key==="sysPerf"){
    if(data)card("HTTP · ms",(performance.now()-start).toFixed(1));
-   for(const k of ["requests","active","bytes","bytes_per_second","cpu_seconds","rss_bytes","DFCS"])card(k,data?.[k]);
+   for(const k of ["requests","active","bytes","bytes_per_second","cpu_seconds","rss_bytes","completed_api_requests","failed_api_requests","busy_connections","api_error_rate","latency_samples","p50_ms","p95_ms","p99_ms"])card(k,data?.[k]);
    requestAnimationFrame(a=>requestAnimationFrame(b=>{if(run===epoch)card("UI · ms",(b-a).toFixed(2));}));
+   const dfcs=await gateway?.request("dfcs.stats",{},controller.signal);
+   if(run!==epoch)return;
+   const d=dfcs?.ok&&dfcs.data?.scope==="current_session"&&dfcs.data?.pools?.length===16?dfcs.data:null;
+   card("DFCS · current_session · bytes",d?.active_bytes);
+   card("DFCS · capacity_bytes",d?.capacity_bytes);
+   card("DFCS · max_entries",d?.max_entries);
+   for(const pool of d?.pools??[]){
+    if(pool.accessible!==true){card("RWXD · "+pool.rwxd,null);continue;}
+    card("RWXD · "+pool.rwxd,"UD "+(pool.modes?.UD??0)+" / GT "+(pool.modes?.GT??0)+" · "+pool.bytes+" B");
+    card(pool.rwxd+" · first_delivery_mean_ms",pool.first_delivery_mean_ms);
+    card(pool.rwxd+" · due_wait_mean_ms",pool.due_wait_mean_ms);
+   }
   }else{
    card("HTTP",gateway?location.origin:null);card("B · V",data?.policy_version);
    card("Owner · Ed25519",data?.enabled);card("Owner · IPC",null);
