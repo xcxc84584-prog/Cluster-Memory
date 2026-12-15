@@ -29,7 +29,7 @@ def AE(c,p):
     require(v==p["expected_revision"] and digest==p["expected_sha256"],
             "REVISION_CHANGED","Pinned target version or digest differs")
     a,n=p["offset"],p["length"]
-    require(a+n<=len(data),"OUT_OF_BOUNDS","Range exceeds source")
+    require(n<=c.policy["max_read_bytes"] and a+n<=len(data),"OUT_OF_BOUNDS","Range exceeds source or diagnostic read limit")
     raw=data[a:a+n]
     # Both proofs refer to these exact sampled bytes; R_allow is not extended.
     vu(c,p,8,True)

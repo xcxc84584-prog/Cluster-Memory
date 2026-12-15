@@ -264,6 +264,80 @@ class ExternalPolicy(unittest.TestCase):
         self.assertEqual(err.exception.code,"REVISION_CHANGED")
         fresh=call("C","locate.calculate",dict(scope,address=0),session=auth.session())
         self.assertNotEqual(fresh["revision"],a["revision"])
+    def test_pinned_range_read_and_stale_digest(self):
+        self.replace([self.row(self.folder,"folder","1100_auto")])
+        p=dict(storage_id="folder",resource="public.txt")
+        before=self.signed("native.revision",p)
+        request=dict(p,offset=1,length=3,expected_revision=before["revision"],expected_sha256=before["sha256"])
+        result=self.signed("native.range",request)
+        self.assertEqual(base64.b64decode(result["data"]),b"ubl")
+        self.assertEqual(result["source_authorization"],"READ_VERIFIED")
+        self.assertFalse(result["mutation_authorized"])
+        self.denied("REVISION_CHANGED","native.range",dict(request,expected_sha256="0"*64))
+        self.denied("OUT_OF_BOUNDS","native.range",dict(request,offset=6,length=1))
+        self.replace([self.row(self.public,"file","1000_allow")])
+        self.denied("APPROVAL_REQUIRED","native.range",request)
+        self.replace([self.row(self.public,"file","0100_auto")])
+        self.denied("ACCESS_DENIED","native.range",request)
+    @unittest.skipUnless(os.name=="nt","Integrated C/F locator requires Windows")
+    def test_external_list_retrieve_reindex_real_closed_loop(self):
+        from linker.de_file_wire import CONTRACT
+        from linker.external_list_client import execute
+        self.replace([self.row(self.folder,"folder","1100_agent")])
+        fmt="builtin-local@1.0.0";cv="unicode-codepoint/1"
+        bind=call("F","function.bind",dict(format_ref=fmt,function_id="utf8@1.0.0",coordinate_version=cv),session=auth.session())
+        token=bind["binding_token"]
+        target=dict(storage_id="folder",resource="target.txt")
+        self.signed("native.create",dict(target,data=base64.b64encode(b"alpha beta gamma").decode("ascii")))
+        def locate(address):
+            return call("C","locate.calculate",dict(target,format_ref=fmt,coordinate_version=cv,binding_token=token,address=address),session=auth.session())["coordinate"]
+        old=dict(kind="coordinate_range",start=locate(0),end=locate(5))
+        declaration=dict(id="AUTH",revision=1)
+        entries={}
+        for plugin,kind in (("D","tag"),("E","grammar")):
+            body=dict(data=[dict(id="d",element=old)])
+            if plugin=="D":body["declaration"]=declaration
+            else:body.update(key=old,describe=[dict(target="d",declaration=declaration)])
+            ls=dict(storage_id="folder",resource=kind+".json")
+            doc=dict(contract=CONTRACT,kind=kind,items=[dict(id="i",body=body)])
+            self.signed("native.create",dict(ls,data=base64.b64encode(json.dumps(doc).encode()).decode("ascii")))
+            entries[plugin]=dict(ls,format_ref=fmt)
+        def pins(plugin):
+            scope=entries[plugin]
+            x=call(plugin,"list.inspect",scope,session=auth.session())
+            v=self.signed("native.revision",target)
+            return dict(scope,expected_sha256=x["source"]["sha256"],expected_binding=token,
+                        instance_id="i",data_id="d",target_id=target["storage_id"],target_resource=target["resource"],
+                        target_format=fmt,target_binding=token,coordinate_version=cv,target_revision=v["revision"],target_sha256=v["sha256"])
+        for plugin in entries:
+            p=pins(plugin)
+            q=execute(plugin,"query",dict(entries[plugin],key=declaration if plugin=="D" else old,mode="EXACT",after="",limit=1),auth.session())
+            self.assertEqual(q["items"][0]["id"],"i");self.assertFalse(q["actionable"])
+            x=execute(plugin,"retrieve",p,auth.session())
+            self.assertEqual(base64.b64decode(x["data"]),b"alpha")
+            self.assertFalse(x["mutation_authorized"])
+        v=self.signed("native.revision",target)
+        self.signed("native.patch",dict(target,expected_revision=v["revision"],expected_sha256=v["sha256"],offset=0,length=5,data=base64.b64encode(b"ALPHA!").decode("ascii")))
+        for plugin in entries:
+            p=pins(plugin)
+            with self.assertRaises(Fault) as err:execute(plugin,"retrieve",p,auth.session())
+            self.assertEqual(err.exception.code,"REVISION_CHANGED")
+            repair=dict(p,start_offset=0,end_offset=6,expected_range_sha256=hashlib.sha256(b"ALPHA!").hexdigest())
+            with self.assertRaises(Fault) as err:execute(plugin,"reindex",dict(repair,expected_range_sha256="0"*64),auth.session())
+            self.assertEqual(err.exception.code,"VERSION_CONFLICT")
+            result=execute(plugin,"reindex",repair,auth.session())
+            self.assertEqual(result["grammar_key_updated"],plugin=="E")
+            with self.assertRaises(Fault) as err:execute(plugin,"retrieve",p,auth.session())
+            self.assertEqual(err.exception.code,"REVISION_CHANGED")
+            fresh=pins(plugin)
+            self.assertEqual(base64.b64decode(execute(plugin,"retrieve",fresh,auth.session())["data"]),b"ALPHA!")
+            if plugin=="E":
+                q=execute(plugin,"query",dict(entries[plugin],key=result["new_element"],mode="EXACT",after="",limit=1),auth.session())
+                self.assertEqual(q["items"][0]["id"],"i")
+        auth.open_session("1000")
+        p=pins("D")
+        with self.assertRaises(Fault) as err:execute("D","reindex",dict(p,start_offset=0,end_offset=6,expected_range_sha256=hashlib.sha256(b"ALPHA!").hexdigest()),auth.session())
+        self.assertEqual(err.exception.code,"ACCESS_DENIED")
     def test_unsupported_modes_wrong_state_and_empty_overlay(self):
         for permission in ("0010_auto","0100_allow","0001_allow","1000_auto+1000_agent"):
             with self.assertRaises(Fault):self.replace([self.row(self.private,"file",permission)])

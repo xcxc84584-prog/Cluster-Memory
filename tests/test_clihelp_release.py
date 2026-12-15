@@ -28,6 +28,11 @@ class Ledger(unittest.TestCase):
         self.assertEqual(d["g native read"]["rwxd"],"1000")
         for name,need in (("revision","1000"),("create","0100"),("replace","0100"),("delete","0001"),("patch","0100")):
             self.assertEqual(d["g native "+name]["rwxd"],need)
+        self.assertEqual(d["g native range"]["rwxd"],"1000")
+        for name in ("d","e"):
+            self.assertEqual(d[name+" list query"]["rwxd"],"1000")
+            self.assertEqual(d[name+" list retrieve"]["rwxd"],"1000")
+            self.assertEqual(d[name+" list reindex"]["rwxd"],"1100")
         self.assertEqual(d["c patch"]["rwxd"],"1100")
         self.assertIn("signed_external_policy",d["c patch"]["requires"])
         self.assertNotIn("diagnostic_read",d["g native patch"]["requires"])

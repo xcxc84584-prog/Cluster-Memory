@@ -4,6 +4,7 @@ are never managed index coordinates or implicit grants.
 """
 import base64,hashlib,os,secrets
 from common import call,require
+from security_wire import canonical
 from linker.de_file_wire import query,encode
 from linker.de_live_wire import hash_value
 from linker.c_locator_wire import point
@@ -28,10 +29,14 @@ def execute(plugin,action,p,session):
         limit=p["limit"];after=p["after"]
         require(type(limit) is int and 1<=limit<=32 and type(after) is str and len(after)<=256,
                 "INVALID_REQUEST","Bounded candidate page required")
+        require(not after or ("expected_sha256" in scope and "expected_binding" in scope),
+                "INVALID_REQUEST","Continuation requires pinned List SHA and binding")
         rows=sorted((x for x in matches if x["id"]>after),key=lambda x:x["id"])
-        return dict(items=rows[:limit],next_after=rows[limit-1]["id"] if len(rows)>limit else None,
+        result=dict(items=rows[:limit],next_after=rows[limit-1]["id"] if len(rows)>limit else None,
                     source=source,binding=binding,target_identity="NOT_VERIFIED",
                     declaration_authorization="NOT_EVALUATED",actionable=False,trace_id=trace)
+        require(len(canonical(result))<=750000,"RESOURCE_LIMIT","Candidate page exceeds response budget")
+        return result
     require(os.name=="nt","UNSUPPORTED_PLATFORM","External coordinate retrieval and reindex require Windows C/F")
     require("expected_sha256" in scope and "expected_binding" in scope,
             "INVALID_REQUEST","Explicit List digest and binding required")
@@ -118,4 +123,4 @@ def execute(plugin,action,p,session):
     return dict(commit=commit,instance_id=p["instance_id"],data_id=p["data_id"],
                 old_element=previous,new_element=fresh,grammar_key_updated=key_updated,
                 target_revision=v,target_range_sha256=proof["sha256"],trace_id=trace,
-                index_status="REVALIDATION_REQUIRED",mutation_authorized=False)
+                index_status="REVALIDATION_REQUIRED",reusable_mutation_authority=False)
