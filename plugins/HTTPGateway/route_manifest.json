@@ -102,5 +102,9 @@
   "GET /api/v1/spaces/children": {
     "capability": "spaces.children",
     "available": true
+  },
+  "GET /api/v1/lists/external": {
+    "capability": "lists.external",
+    "available": true
   }
 }

@@ -338,6 +338,23 @@ class ExternalPolicy(unittest.TestCase):
             repair=dict(p,start_offset=0,end_offset=6,expected_range_sha256=hashlib.sha256(b"ALPHA!").hexdigest())
             with self.assertRaises(Fault) as err:execute(plugin,"reindex",dict(repair,expected_range_sha256="0"*64),auth.session())
             self.assertEqual(err.exception.code,"VERSION_CONFLICT")
+            if plugin=="D":
+                from plugins.HTTPGateway.tasks.HG_T006 import AE
+                from plugins.HTTPGateway.tasks.HG_T005 import Scope
+                import secrets
+                # Real signed core via the HTTP projection; no mock proof.
+                scope=Scope(call)
+                request=dict(kind="tag",view="plan",**entries[plugin],
+                             expected_sha256=p["expected_sha256"],expected_binding=p["expected_binding"],
+                             instance_id="i",data_id="d",target_resource=target["resource"],
+                             start_offset="0",end_offset="6")
+                before=(self.folder/"tag.json").read_bytes()
+                plan=AE(request,scope,secrets.token_hex(16))
+                self.assertEqual(plan["text"],"ALPHA!")
+                self.assertEqual(plan["target_identity"],"VERIFIED_NEW_RANGE")
+                self.assertFalse(plan["mutation_authorized"])
+                self.assertEqual(plan["proposal"]["parameters"],repair)
+                self.assertEqual((self.folder/"tag.json").read_bytes(),before)
             result=cli(plugin,"reindex",repair) if plugin=="D" else execute(plugin,"reindex",repair,auth.session())
             self.assertEqual(result["grammar_key_updated"],plugin=="E")
             with self.assertRaises(Fault) as err:execute(plugin,"retrieve",p,auth.session())
