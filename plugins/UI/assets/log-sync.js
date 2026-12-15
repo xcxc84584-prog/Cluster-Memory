@@ -47,7 +47,12 @@ export function createLogBrowser(adapter){
   if(signal?.aborted)error("SYNC_CANCELLED");
   if(p?.ok!==true)error(p?.code??"LOG_SYNC_FAILED");return p.data;
  }
- async function head(signal){const d=await ask({head:"1"},signal);if(d?.schema!=="trlog-head/1"||!decimal(d.through))error("INVALID_SYNC");return d.through;}
+ async function head(signal,cursor){
+  if(decimal(cursor)&&adapter.eventHead){
+   const id=await adapter.eventHead(cursor,signal);
+   if(decimal(id))return id;
+  }
+  const d=await ask({head:"1"},signal);if(d?.schema!=="trlog-head/1"||!decimal(d.through))error("INVALID_SYNC");return d.through;}
  async function query(payload,signal){
   const d=await ask(payload,signal);
   if(d?.schema!=="trlog-browse/1"||!decimal(d.through)||payload.through!=null&&payload.through!==d.through||!Array.isArray(d.records)||d.records.length>(payload.limit??25)||!(d.next_cursor===null||typeof d.next_cursor==="string"&&/^-?\d{1,15}:\d{1,19}$/.test(d.next_cursor)&&d.next_cursor!==payload.cursor))error("INVALID_SYNC");

@@ -1,5 +1,6 @@
 """Development loopback Gateway; single process, no authority or business storage."""
 import json, uuid
+from .tasks import HG_T004
 from .tasks.HG_T005 import Scope
 import hashlib
 import time
@@ -52,6 +53,11 @@ def create_server(port=8000,reader=call):
                 if path.startswith("/api/"):
                     route="GET "+path if "GET "+path in routes else "GET unknown"
                     session.VU(self.headers)
+                    if route=="GET /api/v1/events":
+                        dispatch.CP(route,url.query,routes)
+                        HG_T004.AE(self,session,reader)
+                        status=200
+                        return
                     data=dispatch.AE("GET "+path,url.query,routes,reader,scope,self.trace,self.server);session.VU(self.headers);self.answer(200,data);status=200;return
                 name="index.html" if path=="/" else path.removeprefix("/assets/") if path.startswith("/assets/") else path[1:]
                 if name not in names or "/" in name:raise Fault("NOT_FOUND","Resource not found")

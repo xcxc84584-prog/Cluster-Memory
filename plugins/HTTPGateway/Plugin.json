@@ -50,6 +50,17 @@
         "TrLog"
       ],
       "operation": "http.status"
+    },
+    {
+      "id": "HG_T004",
+      "file": "tasks/HG_T004.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "http.events"
     }
   ],
   "operations": []

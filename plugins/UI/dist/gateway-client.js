@@ -9,7 +9,13 @@ export function createGatewayAdapter(token,transport=(url,options)=>fetch(url,op
  if(typeof token!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(token))return null;
  const headers=cookie?{"X-CM-CSRF":token}:{"Authorization":"Bearer "+token};
  const credentials=cookie?"same-origin":"omit";
- return {async revoke(){
+ return {async eventHead(cursor,signal){
+  if(!cookie)return null;
+  const r=await transport("/api/v1/events",{headers:{...headers,"Last-Event-ID":cursor},credentials,cache:"no-store",redirect:"error",signal});
+  if(!r.ok||!r.headers.get("Content-Type")?.startsWith("text/event-stream"))return null;
+  const m=(await r.text()).match(/^data: ([0-9]{1,19})$/m);
+  return m?.[1]??null;
+ },async revoke(){
   try{return (await transport("/api/v1/session/revoke",{method:"POST",headers,credentials,redirect:"error"})).ok;}catch{return false;}
  },async request(cap,payload={},signal){
   if(!Object.hasOwn(ROUTES,cap))return {ok:false,code:"NOT_SUPPORTED"};

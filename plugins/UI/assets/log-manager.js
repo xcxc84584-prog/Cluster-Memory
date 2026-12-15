@@ -125,7 +125,7 @@ export function createLogManager({tr,offline,logSync=null}){
  }
  async function poll(){
   if(!visible||!logSync||syncBusy||dialog.open||paused||page!==0){schedule();return;}
-  const epoch=syncEpoch;try{const high=await logSync.head();if(visible&&epoch===syncEpoch&&!paused&&page===0&&high!==watermark){watermark=null;cursors=[null];void loadPage();return;}}
+  const epoch=syncEpoch;try{controller=new AbortController();const high=await logSync.head(controller.signal,watermark);if(visible&&epoch===syncEpoch&&!paused&&page===0&&high!==watermark){watermark=null;cursors=[null];void loadPage();return;}}
   catch{if(visible&&epoch===syncEpoch){syncState="lmSyncFailed";notice.textContent=tr(syncState);}}
   schedule();
  }

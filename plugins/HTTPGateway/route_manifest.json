@@ -78,5 +78,13 @@
   "POST /api/v1/logs/delete": {
     "capability": "logs.delete",
     "available": false
+  },
+  "GET /api/v1/metrics": {
+    "capability": "metrics.read",
+    "available": true
+  },
+  "GET /api/v1/events": {
+    "capability": "events.subscribe",
+    "available": true
   }
 }
