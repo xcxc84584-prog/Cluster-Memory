@@ -8,6 +8,13 @@ def CP(headers,authority,origin,method):
     origins=headers.get_all("Origin") or []
     require((origins==[origin] if method=="POST" else origins in ([],[origin])),"ACCESS_DENIED","Invalid Origin")
     require(headers.get("Sec-Fetch-Site") not in ("cross-site","same-site"),"ACCESS_DENIED","Cross-origin request denied")
+def unique_object(pairs):
+    result={}
+    for key,value in pairs:
+        require(key not in result,"INVALID_ARGUMENT","Duplicate JSON field")
+        result[key]=value
+    return result
+
 class Session:
     def __init__(self,bootstrap_ttl=60,session_ttl=3600):
         self.lock=Lock()
@@ -49,9 +56,13 @@ class Session:
             return
         a=headers.get_all("Authorization") or []
         require(len(a)==1 and self.token is not None and time.monotonic()<self.session_expires and hmac.compare_digest(a[0].encode(),("Bearer "+self.token).encode()),"ACCESS_DENIED","Session invalid or expired")
-    def revoke(self):
+    def revoke(self,headers):
+        # Verify and revoke under one lock: a stale authenticated request must
+        # not revoke a replacement session created by a concurrent bootstrap.
         with self.lock:
+            self._verify(headers)
             self.token=None
+            self.csrf=None
             self.session_expires=0
 
 from http.server import ThreadingHTTPServer
