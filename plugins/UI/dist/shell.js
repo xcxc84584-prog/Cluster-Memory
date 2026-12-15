@@ -116,10 +116,10 @@ function systemPanel(tr,gateway){
   status.textContent=data?tr("slReady"):tr("sl_unavailable");
   if(key==="sysOverview"){
    card("MainCore",data?.maincore);card("B · V",data?.policy_version);
-   for(const id of ["A","B","C","D","E","F","G","RDS","CLIHelp","HTTPGateway","UI"])card(id,data?.disabled?.includes(id)?null:data?.components?.[id]);
+   for(const id of ["A","B","C","D","E","F","G","RDS","CLIHelp","HTTPGateway","UI"])card(id.length===1?id+" · "+tr("lmComp"+id):id,data?.disabled?.includes(id)?null:data?.components?.[id]);
   }else if(key==="sysSpaces"){
    if(data?.spaces?.length===0)status.textContent=tr("empty");
-   for(const space of data?.spaces??[])card(space.storage_id,space.state);
+   for(const space of data?.spaces??[])card(space.storage_id,[space.state,space.mode,space.format].filter(Boolean).join(" · "));
   }else if(key==="sysAgent"){
    card("RWXD",data?.rwxd);card("UTC",data?.expires?new Date(data.expires*1000).toISOString():null);
    const revoke=button(tr("sysRevoke"),async()=>{

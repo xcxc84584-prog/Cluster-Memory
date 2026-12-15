@@ -56,8 +56,8 @@
       "sha256": "0bb7314d9dd7c112fae7f2a78ac55634c6866f3b41581b8ec7229358c4ce33fa"
     },
     "shell.js": {
-      "bytes": 9752,
-      "sha256": "d6a0a1cd30188ef02b188d9437cc961b2dff3045bee82cafc8be1b21ce357bb3"
+      "bytes": 9847,
+      "sha256": "9a339e5fb2e9f8d5b054b6e7e6b24ea9f7ded4df3b0db61c680d54b3fffa45cb"
     },
     "permission-model.js": {
       "bytes": 6493,
@@ -72,8 +72,8 @@
       "sha256": "972a051f19b1af48d41ffaa101032a1bf6e37c6ee07ea8fc29bf013295f35cb3"
     },
     "log-manager.js": {
-      "bytes": 17006,
-      "sha256": "1e1f181f7b022329dd344f78627aeda64142e07334f72d45325e693588da8cf3"
+      "bytes": 16967,
+      "sha256": "9a7ee0fa639959afb02420cb8a3eeb57b3bab0d03f0c80728601cb1690b9abd3"
     },
     "log-sync.js": {
       "bytes": 5505,
@@ -84,12 +84,12 @@
       "sha256": "a5ce9da693339c772cd24e81d50578e26167e13232729cefd2006efac3fd0697"
     },
     "list-model.js": {
-      "bytes": 6837,
-      "sha256": "c58b6ca167115503bcffe1037c53c3da446402430c075747c6c76b2442705c08"
+      "bytes": 7323,
+      "sha256": "62aaa1ab98fa788bdad31b783e8af4371bf1d3059e176070d0d9d8f83ed232b4"
     },
     "list-manager.js": {
-      "bytes": 14334,
-      "sha256": "ad0e50dfd6639188d9ef2fc896cfa0f37343a5f5f09483b72896ab858d3b5223"
+      "bytes": 14855,
+      "sha256": "23fa2e3fa661c192ba1064d3b1b1967d894d69b58ae49f20517a672f31705229"
     }
   }
 }

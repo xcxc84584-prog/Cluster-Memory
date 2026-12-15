@@ -17,3 +17,9 @@ test("fixed levels, unknown coverage and edge intersection",()=>{
  assert.ok(intersects(rect,{...rect,left:10}));
  assert.ok(!intersects(rect,{...rect,left:11,right:12}));
 });
+import {dateRange,localDay} from "../plugins/UI/dist/list-model.js";
+test("calendar and filter use the same selected offset",()=>{
+ assert.equal(localDay("2026-12-31T20:00:00Z","+05:45"),"2027-01-01");
+ assert.equal(dateRange("2027-01-01","2027-01-01","+05:45").start,"2026-12-31T18:15:00.000Z");
+ assert.throws(()=>dateRange("","","-15:00"));
+});

@@ -34,7 +34,7 @@ class Session:
         self.session_expires=time.monotonic()+self.session_ttl
         if cookie:
             self.csrf=secrets.token_urlsafe(32)
-            return {"csrf":self.csrf,"expires_in":self.session_ttl}
+            return {"csrf":self.csrf,"expires_in":self.session_ttl,"_cookie":self.token}
         return {"token":self.token,"expires_in":self.session_ttl}
     def VU(self,headers):
         with self.lock:

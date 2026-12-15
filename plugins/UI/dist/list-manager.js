@@ -1,6 +1,6 @@
 /** One list controller for D and E. Gateway authorization is external. */
 import {node,button,dropdown,closeDropdown,icon} from "./components.js";
-import {createListAdapter,emptyFilter,queryArgs,SORTS,heatLevel,intersects} from "./list-model.js";
+import {createListAdapter,emptyFilter,queryArgs,SORTS,heatLevel,intersects,offsets,localDay} from "./list-model.js";
 export function createListManager({tr,navigate,gateway}){
  const api=createListAdapter(gateway),root=node("section","sl-page"),head=node("div","sl-head"),title=node("h2",""),switches=node("div","sl-switches"),notice=node("p","sl-notice"),stats=node("div","sl-stats"),tools=node("div","sl-tools"),chips=node("div","sl-chips"),table=node("div","sl-table"),rows=node("div","sl-rows"),foot=node("div","sl-foot"),dialog=node("dialog","sl-dialog");
  notice.setAttribute("role","status");dialog.setAttribute("aria-labelledby","sl-title");head.append(title,switches);root.append(head,notice,stats,tools,chips,table,rows,foot,dialog);
@@ -10,8 +10,8 @@ export function createListManager({tr,navigate,gateway}){
  let matrix=false,box=false,cancelDrag=()=>{},selection=new Map(),back=null;
  const bar=node("div","matrix-tools");
  table.before(bar);
- function close(){back=null;dialog.classList.remove("selection-dialog");detailEpoch++;detailCtrl?.abort();detailCtrl=null;closeDropdown();if(dialog.open)dialog.close();dialog.replaceChildren();}
- dialog.addEventListener("cancel",e=>{e.preventDefault();if(back)back();else close();});dialog.addEventListener("close",()=>{if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();});
+ function close(){back=null;dialog.classList.remove("selection-dialog");detailEpoch++;detailCtrl?.abort();detailCtrl=null;closeDropdown();if(dialog.open){dialog.close();if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();}dialog.replaceChildren();}
+ dialog.addEventListener("cancel",e=>{e.preventDefault();if(back)back();else close();});
  async function load(cursor=null,token=null,reset=true){
   if(!visible)return;
   const run=++epoch;ctrl?.abort();ctrl=new AbortController();const signal=ctrl.signal;close();
@@ -19,7 +19,17 @@ export function createListManager({tr,navigate,gateway}){
   try{
    const args=queryArgs(kind,keyword,filter,sort,cursor,token);const r=await api.page(kind,args,signal);
    if(run!==epoch||!visible)return;
-   if(reset)selection=new Map(r.items.filter(e=>selection.has(e.id)).map(e=>[e.id,e]));
+   if(reset&&selection.size){
+    // Only reconcile when a selection exists. D/E admits at most 256 declarations.
+    const kept=new Map();let batch=r;
+    for(let i=0;i<11;i++){
+     for(const item of batch.items)if(selection.has(item.id))kept.set(item.id,item);
+     if(!batch.next||kept.size===selection.size)break;
+     batch=await api.page(kind,{...args,cursor:batch.next,snapshot_id:r.token},signal);
+     if(run!==epoch||!visible)return;
+    }
+    selection=kept;
+   }
    result=r;phase="slReady";paint();console.info("UI list: QUERY_OK duration_ms="+Math.round(performance.now()-t)+" result_count="+r.items.length);
   }catch(e){if(run!==epoch||!visible)return;selection.clear();result=null;stack=[];phase=err(e);paint();console.info("UI list: QUERY_UNAVAILABLE");}
  }
@@ -55,7 +65,7 @@ export function createListManager({tr,navigate,gateway}){
   show(from);list.scrollTop=top;restore?.focus({preventScroll:true});
  }
  function gridView(){
-  cancelDrag();table.hidden=matrix;bar.replaceChildren();rows.classList.toggle("matrix",matrix);
+  cancelDrag();rows.scrollTop=0;table.hidden=matrix;bar.replaceChildren();rows.classList.toggle("matrix",matrix);
   rows.classList.toggle("boxing",matrix&&box);
   tools.querySelector("#sl-list").setAttribute("aria-pressed",String(!matrix));
   tools.querySelector("#sl-matrix").setAttribute("aria-pressed",String(matrix));
@@ -121,7 +131,7 @@ export function createListManager({tr,navigate,gateway}){
   if(filter.start||filter.end)chips.append(button(tr("sl_"+filter.time)+" "+filter.start+" — "+filter.end+" ×",()=>{filter={...filter,start:"",end:""};void load();},"button lm-chip"));
   rows.replaceChildren();gridView();foot.replaceChildren();const sortBox=dropdown(tr("slSort"),SORTS.map(value=>({value,label:tr("sl_"+value)})),sort,v=>{sort=v;void load();});foot.append(sortBox);
   if(!result){rows.append(node("p","pm-empty",tr(phase)));return;}
-  if(!matrix)for(const e of result.items){const x=button("",()=>void openDetail(e,x),"sl-row");x.dataset.entry=e.id;const a=node("span","sl-main"),n=node("strong","sl-ellipsis",e.name),ag=node("small","sl-ellipsis",e.agent_id);n.title=e.name;ag.title=e.agent_id;a.append(n,ag);x.append(a,node("span","sl-date",e.created_at?.slice(0,10)??"—"),node("span","sl-count",String(e.count??"—")));rows.append(x);}
+  if(!matrix)for(const e of result.items){const x=button("",()=>void openDetail(e,x),"sl-row");x.dataset.entry=e.id;const a=node("span","sl-main"),n=node("strong","sl-ellipsis",e.name),ag=node("small","sl-ellipsis",e.agent_id);n.title=e.name;ag.title=e.agent_id;a.append(n,ag);x.append(a,node("span","sl-date",localDay(e.created_at,filter.offset)),node("span","sl-count",String(e.count??"—")));rows.append(x);}
   if(!result.items.length)rows.append(node("p","pm-empty",tr("empty")));
   const prev=b("lmPrevious",()=>{stack.pop();const last=stack.at(-1);if(last)void load(last.cursor,last.token,false);else void load("0",result.token,false);});
   const next=b("lmNext",()=>{const r=result;stack.push({cursor:r.next,token:r.token});void load(r.next,r.token,false);});prev.disabled=!stack.length;next.disabled=result.next===null;foot.append(prev,node("span","",String(stack.length+1)),next);
@@ -133,7 +143,8 @@ export function createListManager({tr,navigate,gateway}){
    heading("lmFilter");const grid=node("div","sl-filter-grid"),agent=node("label","lm-field",tr("lmAgent")),input=node("input","pm-input");input.value=draft.agent;input.maxLength=256;input.addEventListener("input",()=>draft.agent=input.value);agent.append(input);
    const times=dropdown(tr("slTime"),["created","updated","retrieved"].map(value=>({value,label:tr("sl_"+value)})),draft.time,v=>{draft.time=v;draw();});
    grid.append(agent,times);for(const [key,k] of [["start","lmStart"],["end","lmEnd"]]){const label=node("label","lm-field",tr(k)),d=node("input","pm-input");d.type="date";d.value=draft[key];d.addEventListener("change",()=>draft[key]=d.value);label.append(d);grid.append(label);}
-   const error=node("p","pm-error");error.setAttribute("role","alert");const actions=node("div","pm-actions");actions.append(b("lmReset",()=>{draft=emptyFilter();draw();}),b("lmApply",()=>{try{queryArgs(kind,keyword,draft,sort);filter={...draft};close();void load();}catch{error.textContent=tr("lmInvalidTime");}}));dialog.append(grid,node("small","sl-notice","UTC+08:00"),error,actions);
+   const error=node("p","pm-error");error.setAttribute("role","alert");const actions=node("div","pm-actions");actions.append(b("lmReset",()=>{draft=emptyFilter();draw();}),b("lmApply",()=>{try{queryArgs(kind,keyword,draft,sort);filter={...draft};close();void load();}catch{error.textContent=tr("lmInvalidTime");}}));const zone=dropdown("UTC",offsets.map(value=>({value,label:"UTC"+value})),draft.offset??"+08:00",v=>{draft.offset=v;draw();});
+   dialog.append(grid,zone,error,actions);
   }draw();show(from);
  }
  function detailField(parent,k,v){const a=node("div","sl-detail-field");a.append(node("small","",tr(k)),node("pre","",v===null?"—":String(v)));parent.append(a);}
@@ -145,10 +156,10 @@ export function createListManager({tr,navigate,gateway}){
    for(const [k,v] of [["slDefinition",d.definition],["slNotes",d.notes],["slUpdated",d.updated_at],["slRetrieved",d.last_retrieved_at]])detailField(body,k,v);
    for(const src of d.sources){const section=node("div","sl-source");if(!["available","pending"].includes(src.status)){section.append(node("p","sl-notice",tr("sl_"+src.status)));body.append(section);continue;}
     if(src.status==="available"){detailField(section,"slPath",src.path);detailField(section,"slPosition",typeof src.position==="string"?src.position:JSON.stringify(src.position));detailField(section,"slVersion",src.version);}
-    const text=node("pre","sl-text");text.hidden=true;const open=b("slRead",async()=>{if(!text.hidden){text.hidden=true;text.textContent="";return;}open.disabled=true;try{const x=await api.source(p,e,src,sig);if(run!==detailEpoch||!dialog.open||result!==p)return;text.textContent=x.status==="available"?x.text:tr("sl_"+x.status);text.hidden=false;}catch(ex){if(run===detailEpoch){text.textContent=tr(err(ex));text.hidden=false;if(["ACCESS_DENIED","POLICY_CHANGED","GENERATION_CONFLICT","STALE_RESPONSE"].includes(ex.message)){close();result=null;phase=err(ex);paint();}}}finally{open.disabled=false;}});
+    const text=node("pre","sl-text");text.hidden=true;const open=b("slRead",async()=>{if(!text.hidden){text.hidden=true;text.textContent="";return;}open.disabled=true;try{const x=await api.source(p,e,src,sig);if(run!==detailEpoch||!dialog.open||result!==p)return;text.textContent=x.status==="available"?x.text:tr("sl_"+x.status);text.hidden=false;}catch(ex){if(run===detailEpoch){text.textContent=tr(err(ex));text.hidden=false;if(["ACCESS_DENIED","POLICY_CHANGED","GENERATION_CONFLICT","STALE_RESPONSE"].includes(ex.message)){close();selection.clear();result=null;phase=err(ex);paint();}}}finally{open.disabled=false;}});
     section.append(open,text);body.append(section);
    }if(d.source_more)body.append(node("p","sl-notice",tr("slMoreSources")));
-  }catch(ex){if(run===detailEpoch){if(["ACCESS_DENIED","POLICY_CHANGED","GENERATION_CONFLICT","STALE_RESPONSE"].includes(ex.message)){close();result=null;phase=err(ex);paint();}else status.textContent=tr(err(ex));}}
+  }catch(ex){if(run===detailEpoch){if(["ACCESS_DENIED","POLICY_CHANGED","GENERATION_CONFLICT","STALE_RESPONSE"].includes(ex.message)){close();selection.clear();result=null;phase=err(ex);paint();}else status.textContent=tr(err(ex));}}
  }
  function activate(k){if(!visible||kind!==k){clearTimeout(timer);selection.clear();kind=k;visible=true;filter=emptyFilter();keyword="";sort="created-desc";render();void load();}else render();}
  function deactivate(){cancelDrag();selection.clear();visible=false;epoch++;ctrl?.abort();clearTimeout(timer);close();result=null;stack=[];}

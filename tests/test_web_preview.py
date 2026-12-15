@@ -97,3 +97,24 @@ class Preview(unittest.TestCase):
         self.assertEqual(verify(path)["commit"],"a"*40)
         with zipfile.ZipFile(path,"a") as archive:archive.writestr("../escape",b"")
         with self.assertRaises(ValueError):verify(path)
+
+    def test_offline_guard(self):
+        from portable.release_guard import verify_candidate,GATES
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.exceptions import InvalidSignature
+        import hashlib
+        src=self.base/"app"
+        src.mkdir()
+        path=self.base/"preview.zip"
+        with patch.dict(os.environ,GITHUB_SHA="a"*40):bundle(src,path)
+        key=Ed25519PrivateKey.generate()
+        doc=dict(version="0.3.3",channel="trusted-local-preview",arch="win-x64",commit="a"*40,
+                 sha256=hashlib.sha256(path.read_bytes()).hexdigest(),gates=dict.fromkeys(GATES,"PASS"))
+        def check(installed=(0,3,2),signer=key):
+            statement=json.dumps(doc).encode()
+            return verify_candidate(path,statement,signer.sign(statement),key.public_key().public_bytes_raw(),installed)
+        self.assertEqual(check(),doc)
+        with self.assertRaises(InvalidSignature):check(signer=Ed25519PrivateKey.generate())
+        with self.assertRaises(ValueError):check((0,4,0))
+        doc["gates"]["W09"]="BLOCKED"
+        with self.assertRaises(ValueError):check()

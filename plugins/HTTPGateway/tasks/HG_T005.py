@@ -64,7 +64,7 @@ class Scope:
                         components=self.components, disabled=sorted(server.disabled), mode="trusted-local-preview")
         if cap == "spaces.list":
             result = self.signed("G","space.list",{},trace)
-            return {"spaces":[dict(storage_id=s["storage_id"],state=s["state"]) for s in result["spaces"]]}
+            return {"spaces":[dict(storage_id=s["storage_id"],state=s["state"],mode=s.get("mode"),format=s.get("format")) for s in result["spaces"]]}
         if cap == "agents.status":
             require(self.agent is not None,"AUTH_REQUIRED","No active agent")
             result = self.reader("MainCore","auth.status",{"session_id":self.agent["session_id"]})

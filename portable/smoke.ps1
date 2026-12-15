@@ -22,3 +22,5 @@ try {
 } finally {
     Invoke-ClusterCli stop
 }
+& (Join-Path $base 'runtime/python.exe') -I -B (Join-Path $PSScriptRoot 'probe.py')
+if($LASTEXITCODE -ne 0){throw 'Embedded gateway verification failed'}

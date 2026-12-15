@@ -14,9 +14,9 @@ export function createLogManager({tr,offline,logSync=null}){
  const current=()=>result?.rows??[];
  const args=()=>({keyword,...filters,operation,start:range.start===null?null:String(range.start),end:range.end===null?null:String(range.end),day:String(dayRange(day).start),order,limit:PAGE_SIZE,stats:"1"});
  function note(key){last=key;status.textContent=tr(key);console.info("UI log: "+key);}
- function close(){generation++;exportController?.abort();exportController=null;busy=false;closeDropdown();if(dialog.open)dialog.close();modal=null;}
+ function close(){generation++;exportController?.abort();exportController=null;busy=false;closeDropdown();if(dialog.open){dialog.close();if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();}modal=null;}
  dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
- dialog.addEventListener("close",()=>{if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();});
+
  function open(view,from){if(!logSync)return;modal=view;trigger=from;paintDialog();if(!dialog.open)dialog.showModal();dialog.querySelector("[data-lm-focus]")?.focus();}
  function field(type,label,value,change){const wrap=node("label","lm-field",tr(label));const input=node("input","pm-input");input.type=type;if(type==="datetime-local")input.step="0.001";input.value=value;input.setAttribute("aria-label",tr(label));input.addEventListener("change",()=>change(input.value));wrap.append(input);return wrap;}
  function refresh(){clearTimeout(debounce);page=0;cursors=[null];watermark=null;void loadPage();}

@@ -16,14 +16,25 @@ function instant(x){
  return Date.parse(x);
 }
 const nullableTime=x=>x===null?null:instant(x);
-export function dateRange(start="",end=""){
- const day=x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x))fail("INVALID_TIME");return instant(x+"T00:00:00+08:00");};
+export const offsets=Array.from({length:105},(_,i)=>{
+ const n=(i-48)*15;
+ return (n<0?"-":"+")+String(Math.floor(Math.abs(n)/60)).padStart(2,"0")+":"+String(Math.abs(n)%60).padStart(2,"0");
+});
+export function localDay(iso,offset="+08:00"){
+ if(!iso)return "—";
+ const i=offsets.indexOf(offset);
+ if(i<0)fail("INVALID_TIME");
+ return new Date(instant(iso)+(i-48)*900000).toISOString().slice(0,10);
+}
+export function dateRange(start="",end="",offset="+08:00"){
+ if(!offsets.includes(offset))fail("INVALID_TIME");
+ const day=x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x))fail("INVALID_TIME");return instant(x+"T00:00:00"+offset);};
  const a=start===""?null:day(start),b=end===""?null:day(end)+86400000;
  if(a!==null&&b!==null&&a>=b)fail("INVALID_TIME");return {start:a===null?null:new Date(a).toISOString(),end:b===null?null:new Date(b).toISOString()};
 }
 export function queryArgs(kind,keyword,filter,sort,cursor=null,snapshot=null){
  if(!["tag","grammar"].includes(kind)||!str(keyword,4096)||!obj(filter)||!str(filter.agent,256)||!["created","updated","retrieved"].includes(filter.time)||!SORTS.includes(sort)||cursor!==null&&!id(cursor)||snapshot!==null&&!id(snapshot)||!!cursor!==!!snapshot)fail("INVALID_FILTER");
- const r=dateRange(filter.start,filter.end);
+ const r=dateRange(filter.start,filter.end,filter.offset);
  return {schema:SCHEMA,keyword,agent_id:filter.agent||null,time_type:filter.time,start:r.start,end:r.end,sort,limit:PAGE_SIZE,cursor,snapshot_id:snapshot};
 }
 function row(e,kind,historical){

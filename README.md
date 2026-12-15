@@ -1,5 +1,9 @@
 # Cluster Memory v0.1.6-alpha-win1
 
+## Local Web development preview
+
+See the [quick start and recovery guide](docs/LOCAL-WEB.md) and [acceptance matrix](DDM/LOCAL-WEB/Acceptance.md). The development package is unsigned. Permission edits stay local drafts. The full v0.4.0 Beta is blocked.
+
 Local Windows CLI prototype. MainCore and G run in separate processes through the Linker JSON REQ/REP. Trusted local OS account only; NOT a hostile-agent security boundary.
 
 ## Agent CLI discovery (release integration branch)

@@ -30,8 +30,10 @@ def create_server(port=8000,reader=call):
             super().setup()
             self.trace=uuid.uuid4().hex
             self.connection.settimeout(10)
+            self.written=0
         def log_message(self,*args): pass
         def response(self,status,data,content_type="application/json"):
+            self.written=len(data)
             self.send_response(status)
             if getattr(self,"cookie",None):
                 self.send_header("Set-Cookie",self.cookie+"; Path=/api/v1/; HttpOnly; SameSite=Strict")
@@ -71,7 +73,7 @@ def create_server(port=8000,reader=call):
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
             finally:
-                if self.path.startswith("/api/"):reply.TrLog(route,status,start,self.trace)
+                if self.path.startswith("/api/"):reply.TrLog(route,status,start,self.trace,self.written)
         def do_POST(self):
             start=time.monotonic();status=503;route="POST unknown"
             try:
@@ -91,12 +93,12 @@ def create_server(port=8000,reader=call):
                 if type(p) is not dict or set(p)!={"bootstrap"}:raise Fault("INVALID_ARGUMENT","Invalid bootstrap request")
                 browser=self.headers.get("X-CM-Session")=="cookie"
                 result=session.exchange(p["bootstrap"],browser)
-                if browser:self.cookie="cm_web="+session.token
+                if browser:self.cookie="cm_web="+result.pop("_cookie")
                 self.answer(200,result);status=200
             except Fault as e:status=self.fault(e)
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
-            finally:reply.TrLog(route,status,start,self.trace)
+            finally:reply.TrLog(route,status,start,self.trace,self.written)
     server=admission.GatewayServer(("127.0.0.1",port),Handler)
     server.issue=session.issue
     server.disabled=set()
