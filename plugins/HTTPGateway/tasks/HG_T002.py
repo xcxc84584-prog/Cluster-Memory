@@ -68,7 +68,7 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
 def storage_enabled(scope,server):
     # Capability is advisory; the signed G route always runs its own VU.
     return bool(server.mount_admin and scope.agent and
-                str(scope.agent.get("rwxd","")) in ("1100","1101","1110","1111"))
+                str(scope.agent.get("rwxd","")) in ("1110","1111"))
 
 def storage_CP(route,p):
     require(type(p) is dict,"INVALID_ARGUMENT","Storage object required")
@@ -97,7 +97,7 @@ def storage_AE(route,p,scope,server,trace):
     require(route in ("POST /api/v1/spaces/mount","POST /api/v1/spaces/unmount"),
             "NOT_SUPPORTED","Storage operation unavailable")
     require(server.mount_admin,"NOT_SUPPORTED","Storage administration requires explicit local opt-in")
-    require(storage_enabled(scope,server),"ACCESS_DENIED","Read and write session permissions required")
+    require(storage_enabled(scope,server),"ACCESS_DENIED","Read, write and execute session permissions required")
     payload=storage_CP(route,p)
     op="space.mount" if "source" in payload else "space.unmount"
     result=scope.signed("G",op,payload,trace)
