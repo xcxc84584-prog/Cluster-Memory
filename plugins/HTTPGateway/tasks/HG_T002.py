@@ -23,13 +23,15 @@ def CP(route,query,routes):
         require(set(p)<={"kind","snapshot_id","id","version"},"INVALID_ARGUMENT","Unknown detail field")
     elif route=="GET /api/v1/lists/source":
         require(set(p)<={"kind","snapshot_id","id","version","source_id","source_version"},"INVALID_ARGUMENT","Unknown source field")
-    elif route=="GET /api/v1/capabilities":
+    else:
         require(not p,"INVALID_ARGUMENT","No query fields accepted")
     return p
-def AE(route,query,routes,reader):
+def AE(route,query,routes,reader,scope=None,trace=None,server=None):
     p=CP(route,query,routes)
     r=routes[route]
     if not r["available"]: raise Fault("NOT_SUPPORTED","Authorized core adapter is not implemented")
     if r["capability"]=="capabilities.describe":
         return {"schema":"gateway-capabilities/1","runtime_ready":False,"capabilities":{x["capability"]:{"available":x["available"],"code":"OK" if x["available"] else "NOT_SUPPORTED"} for x in routes.values()}}
+    if "target" not in r:
+        return scope.read(r["capability"],trace,server)
     return reader(r["target"],r["operation"],p)

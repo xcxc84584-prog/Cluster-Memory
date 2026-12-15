@@ -30,5 +30,17 @@
     "target": "MainCore",
     "operation": "log.browse",
     "available": true
+  },
+  "GET /api/v1/status": {
+    "capability": "runtime.status",
+    "available": true
+  },
+  "GET /api/v1/spaces": {
+    "capability": "spaces.list",
+    "available": true
+  },
+  "GET /api/v1/agents": {
+    "capability": "agents.status",
+    "available": true
   }
 }

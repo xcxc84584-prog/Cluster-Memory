@@ -1,0 +1,49 @@
+"""Read-only status projection. Never expose paths, identities or signing material."""
+import json
+from pathlib import Path
+import security_client
+from common import Fault, require
+
+ROOT = Path(__file__).resolve().parents[2]
+COMPONENTS = "A B C D E F G RDS CLIHelp HTTPGateway UI".split()
+
+def catalog():
+    versions = {}
+    for name in COMPONENTS:
+        try:
+            plugin = json.loads((ROOT/name/"Plugin.json").read_text("utf8"))
+            if plugin["id"] == name:
+                versions[name] = plugin["version"]
+        except (OSError, ValueError, KeyError):
+            continue
+    return versions
+
+class Scope:
+    """Pin a single local agent at startup, never follow later enrollment changes."""
+    def __init__(self, reader):
+        self.reader = reader
+        self.components = catalog()
+        try:
+            self.agent = security_client.session()
+        except Fault:
+            self.agent = None
+
+    def signed(self, target, operation, payload, trace):
+        require(self.agent is not None, "AUTH_REQUIRED", "No active agent")
+        return self.reader(target, operation, payload, session=self.agent, trace=trace)
+
+    def read(self, cap, trace, server):
+        if cap == "runtime.status":
+            result = self.reader("MainCore","status",{})
+            return dict(maincore=result["maincore"], policy_version=result["policy_version"],
+                        components=self.components, mode="trusted-local-preview")
+        if cap == "spaces.list":
+            result = self.signed("G","space.list",{},trace)
+            return {"spaces":[dict(storage_id=s["storage_id"],state=s["state"]) for s in result["spaces"]]}
+        if cap == "agents.status":
+            require(self.agent is not None,"AUTH_REQUIRED","No active agent")
+            result = self.reader("MainCore","auth.status",{"session_id":self.agent["session_id"]})
+            return {k:result[k] for k in ("rwxd","expires","policy_version")}
+        if cap == "metrics.read":
+            return server.metrics()
+        raise Fault("NOT_SUPPORTED","Operation disabled")

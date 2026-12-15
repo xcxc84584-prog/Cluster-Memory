@@ -1,5 +1,6 @@
 """Development loopback Gateway; single process, no authority or business storage."""
-import json
+import json, uuid
+from .tasks.HG_T005 import Scope
 import hashlib
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -20,11 +21,13 @@ def create_server(port=8000,reader=call):
     assets=manifest["manifest"]["assets"]
     ui_root=ROOT.parent/"UI"
     reader("MainCore","status",{})
+    scope=Scope(reader)
     names=set(assets)
     session=admission.Session(contract["bootstrap_ttl_seconds"],contract["session_ttl_seconds"])
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
+            self.trace=uuid.uuid4().hex
             self.connection.settimeout(10)
         def log_message(self,*args): pass
         def response(self,status,data,content_type="application/json"):
@@ -32,9 +35,9 @@ def create_server(port=8000,reader=call):
             for k,v in {"Content-Type":content_type,"Content-Length":str(len(data)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":CSP,"X-Frame-Options":"DENY","Connection":"close"}.items(): self.send_header(k,v)
             self.end_headers();self.wfile.write(data);self.close_connection=True
         def answer(self,status,data=None,code=None):
-            self.response(status,json.dumps(reply.envelope(code is None,data,code),ensure_ascii=True,separators=(",",":")).encode())
+            self.response(status,json.dumps(reply.envelope(code is None,data,code,self.trace),ensure_ascii=True,separators=(",",":")).encode())
         def fault(self,e):
-            status={"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413}.get(e.code,503)
+            status={"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413}.get(e.code,503)
             self.answer(status,code=e.code);return status
         def do_GET(self):
             start=time.monotonic();route="GET unknown";status=503
@@ -45,7 +48,7 @@ def create_server(port=8000,reader=call):
                 if path.startswith("/api/"):
                     route="GET "+path if "GET "+path in routes else "GET unknown"
                     session.VU(self.headers)
-                    data=dispatch.AE("GET "+path,url.query,routes,reader);self.answer(200,data);status=200;return
+                    data=dispatch.AE("GET "+path,url.query,routes,reader,scope,self.trace,self.server);self.answer(200,data);status=200;return
                 name="index.html" if path=="/" else path.removeprefix("/assets/") if path.startswith("/assets/") else path[1:]
                 if name not in names or "/" in name:raise Fault("NOT_FOUND","Resource not found")
                 p=ui_root/"dist"/name
@@ -58,7 +61,7 @@ def create_server(port=8000,reader=call):
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
             finally:
-                if self.path.startswith("/api/"):reply.TrLog(route,status,start)
+                if self.path.startswith("/api/"):reply.TrLog(route,status,start,self.trace)
         def do_POST(self):
             start=time.monotonic();status=503;route="POST unknown"
             try:
@@ -75,7 +78,7 @@ def create_server(port=8000,reader=call):
             except Fault as e:status=self.fault(e)
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
-            finally:reply.TrLog(route,status,start)
+            finally:reply.TrLog(route,status,start,self.trace)
     server=HTTPServer(("127.0.0.1",port),Handler)
     server.authority="127.0.0.1:"+str(server.server_port)
     server.origin="http://"+server.authority
