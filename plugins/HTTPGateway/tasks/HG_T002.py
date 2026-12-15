@@ -20,7 +20,7 @@ def CP(route,query,routes):
     elif route in ("GET /api/v1/tags","GET /api/v1/grammars"):
         require(set(p)<={"schema","keyword","agent_id","time_type","start","end","sort","limit","cursor","snapshot_id"},"INVALID_ARGUMENT","Unknown list query field")
     elif route=="GET /api/v1/lists/detail":
-        require(set(p)<={"kind","snapshot_id","id","version"},"INVALID_ARGUMENT","Unknown detail field")
+        require(set(p)<={"kind","snapshot_id","id","version","source_cursor"},"INVALID_ARGUMENT","Unknown detail field")
     elif route=="GET /api/v1/lists/source":
         require(set(p)<={"kind","snapshot_id","id","version","source_id","source_version"},"INVALID_ARGUMENT","Unknown source field")
     else:
