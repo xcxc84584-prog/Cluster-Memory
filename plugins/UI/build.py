@@ -26,7 +26,7 @@ def build(check=False):
                                str(ROOT / "src/adapter.ts"), str(ROOT / "src/app.ts")], check=True)
         for name in contract.get("static_assets", ("index.html", "styles.css")):
             if name not in ("index.html", "styles.css", "logo.svg", "theme.js", "i18n.js",
-                            "preferences.js", "components.js", "design.js", "loading-state.js", "loading.js", "shell.js", "permission-model.js", "permission.js"):
+                            "preferences.js", "components.js", "design.js", "loading-state.js", "loading.js", "shell.js", "permission-model.js", "permission.js", "log-model.js", "log-manager.js", "log-sync.js", "gateway-client.js"):
                 raise SystemExit("Unexpected static asset")
             # Normalize Git checkout CRLF without changing asset semantics.
             (out / name).write_bytes((ROOT / "assets" / name).read_bytes().replace(b"\r\n", b"\n"))

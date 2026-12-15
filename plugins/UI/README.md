@@ -23,3 +23,8 @@ The shell replaces the Stage 02 design-only landing view. Open `/?view=design#pe
 
 ## Stage 05 Permission Manager V1.4
 Only explicit offline design mode (`/?view=design#permission`) enables a volatile, initially empty permission draft. Enter illustrative Windows absolute paths manually; no filesystem probing, mounting, permissions, persistence of paths, or Owner signing occurs. Normal runtime view displays unavailable until a trusted inventory/Owner bridge exists. Per-bit RWXD modes and mask conversion are draft semantics; current B owner policy supports auto/allow only, not agent or arbitrary inherited file rules. Batch changes preserve each resource's prior effective draft value and preview direct/effective counts. Confirmations mutate only in-memory UI draft. Reload clears it. Stage 14 must define the real signed contract; never forward this draft directly to B.
+
+
+
+## Stage 06 shared HTTPGateway
+Start `python -m plugins.HTTPGateway --port 8000` from an initialized checkout. The printed one-use bootstrap expires after 60 seconds; exchange for an in-memory one-hour session. UI uses a shared allowlisted adapter. Old UI log_console is a deprecated launcher alias only. Logs use GET /api/v1/logs through Linker/MainCore, no import. The Gateway capability route reports actual transport availability, not global Runtime Ready. D/E list routes explicitly NOT_SUPPORTED pending signed authorized projections. No generic passthrough. Current browser log cache remains bounded at 4 MiB / 10k rows; server-side query/streaming is a separate follow-up. No Owner mutation, no full production security/packaging claim.

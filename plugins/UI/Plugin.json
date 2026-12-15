@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage05",
+  "version": "0.3.0-dev-stage06-gateway",
   "protocol": "linker/1",
-  "status": "stage05-permission-draft-only",
+  "status": "stage06-shared-gateway",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -123,6 +123,41 @@
       "id": "P05.5",
       "file": "assets/permission.js",
       "operation": "permission.draft-confirm"
+    },
+    {
+      "id": "P06.1",
+      "file": "assets/log-manager.js",
+      "operation": "log.render"
+    },
+    {
+      "id": "P06.2",
+      "file": "assets/log-model.js",
+      "operation": "log.query"
+    },
+    {
+      "id": "P06.3",
+      "file": "assets/log-model.js",
+      "operation": "log.chain"
+    },
+    {
+      "id": "P06.4",
+      "file": "assets/log-model.js",
+      "operation": "log.export"
+    },
+    {
+      "id": "P06.5",
+      "file": "assets/log-manager.js",
+      "operation": "log.delete-preview"
+    },
+    {
+      "id": "P06.6",
+      "file": "assets/log-sync.js",
+      "operation": "log.sync"
+    },
+    {
+      "id": "P06.7",
+      "file": "assets/gateway-client.js",
+      "operation": "gateway.request"
     }
   ]
 }

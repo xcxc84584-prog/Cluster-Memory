@@ -6,7 +6,7 @@ import {node,button,icon,DialogHost,dropdown,closeDropdown} from "./components.j
 import {createShell} from "./shell.js";
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 let mountedShell=null;
-export function mountDesign({offline=false}={}) {
+export function mountDesign({offline=false,logSync=null,logsOnly=false,gateway=null}={}) {
   let prefs=readPreferences();
   const root=document.documentElement, dialog=document.getElementById("settings-dialog");
   const body=document.getElementById("design-root");
@@ -20,7 +20,7 @@ export function mountDesign({offline=false}={}) {
   }
   function update(patch) { prefs={...prefs,...patch};apply();savePreferences(prefs); }
   const host=new DialogHost(dialog,render);
-  shell=createShell(body,{tr,getPreferences:()=>prefs,updatePreferences:update,onSettings:trigger=>host.open("settings",trigger),offline});
+  shell=createShell(body,{tr,getPreferences:()=>prefs,updatePreferences:update,onSettings:trigger=>host.open("settings",trigger),offline,logSync,logsOnly,gateway});
   mountedShell=shell;
   function render(page) {
     closeDropdown();dialog.replaceChildren();

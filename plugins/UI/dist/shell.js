@@ -1,6 +1,7 @@
 /** Stage 04 shell: no core calls; all navigation is a bounded local UI state. */
 import {node,button,brandLogo,stateView} from "./components.js";
 import {createPermission} from "./permission.js";
+import {createLogManager} from "./log-manager.js";
 export const ROUTES=Object.freeze(["permission","log","tags","grammars","system"]);
 export const DEFAULT_ROUTE="permission";
 export const routeFromHash=hash=>typeof hash==="string"&&ROUTES.includes(hash.slice(1))&&hash.startsWith("#")?hash.slice(1):DEFAULT_ROUTE;
@@ -19,8 +20,8 @@ export function lineIcon(name){
   if(Object.hasOwn(PATHS,name))for(const d of PATHS[name]){const path=document.createElementNS(NS,"path");path.setAttribute("d",d);svg.append(path);}
   return svg;
 }
-export function createShell(body,{tr,getPreferences,updatePreferences,onSettings,offline=false}){
-  let active=routeFromHash(location.hash),disposed=false;
+export function createShell(body,{tr,getPreferences,updatePreferences,onSettings,offline=false,logSync=null,logsOnly=false,gateway=null}){
+  let active=logsOnly?"log":routeFromHash(location.hash),disposed=false;
   const top=node("header","shell-top");
   const logo=brandLogo();logo.width=32;logo.height=32;logo.alt="";
   const brand=node("div","shell-brand");
@@ -35,7 +36,7 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
   const navButtons=new Map();
   for(const id of ROUTES){
     const b=button("",()=>navigate(id),"shell-nav");b.dataset.route=id;
-    const label=node("span","shell-nav-label");b.append(lineIcon(id),label);navButtons.set(id,{b,label});navList.append(b);
+    const label=node("span","shell-nav-label");b.append(lineIcon(id),label);navButtons.set(id,{b,label});if(logsOnly&&id!=="log")b.disabled=true;navList.append(b);
   }
   const sideFoot=node("div","shell-side-foot");
   const envLabel=node("div","shell-sub");
@@ -51,7 +52,7 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
   const reserved=node("p","shell-reserved");
   const status=stateView("unavailable","");status.id="status";
   placeholder.append(ghost,title,reserved,status);
-  const permission=createPermission({tr,offline});workspace.append(crumb,placeholder,permission.root);
+  const permission=createPermission({tr,offline}),logs=createLogManager({tr,offline,logSync});workspace.append(crumb,placeholder,permission.root,logs.root);
   layout.append(side,edge,workspace);
   const foot=node("footer","shell-foot");foot.append(node("span","","CLUSTER MEMORY"),node("span","","UI V1.3"));
   body.classList.add("shell-app");body.replaceChildren(top,layout,foot);
@@ -68,20 +69,21 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
     crumb.textContent="Memory / "+tr(active);title.textContent=tr(active);reserved.textContent=tr("placeholder");
     status.textContent=tr(offline?"unavailable":"noLive");
     status.dataset.code=offline?"NOT_CONNECTED":"RESERVED";
-    placeholder.hidden=active==="permission";permission.root.hidden=active!=="permission";
+    placeholder.hidden=active==="permission"||active==="log";permission.root.hidden=active!=="permission";logs.root.hidden=active!=="log";
     if(active==="permission")permission.render();else permission.close();
+    if(active==="log")logs.activate();else logs.deactivate();
   }
   function navigate(id){
-    if(disposed||!ROUTES.includes(id))return false;
+    if(disposed||!ROUTES.includes(id)||(logsOnly&&id!=="log"))return false;
     if(active!==id){active=id;location.hash=id;render();console.info("UI navigation: ROUTE_CHANGED");}
     return true;
   }
   function syncHash(){
     if(disposed)return;
-    const next=routeFromHash(location.hash);
+    const next=logsOnly?"log":routeFromHash(location.hash);
     if(location.hash!=="#"+next)history.replaceState(null,"","#"+next);
     if(active!==next){active=next;render();}
   }
   window.addEventListener("hashchange",syncHash);syncHash();render();
-  return {render,navigate,dispose(){disposed=true;window.removeEventListener("hashchange",syncHash);}};
+  return {render,navigate,dispose(){disposed=true;logs.deactivate();window.removeEventListener("hashchange",syncHash);}};
 }

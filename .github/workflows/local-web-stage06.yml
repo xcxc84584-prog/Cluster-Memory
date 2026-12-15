@@ -1,0 +1,33 @@
+name: Local Web Stage 06
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  log-preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --global typescript@5.8.3
+      - run: python -m plugins.UI.build --check
+      - run: python -m unittest discover -s tests -p 'test_trlog*.py'
+      - run: node --experimental-default-type=module --test tests/ui_stage06.test.mjs tests/ui_stage06_sync.test.mjs
+      - name: Provision browser test only
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.52.0
+          npx playwright install --with-deps chromium
+      - name: Log browser regression
+        if: runner.os == 'Linux'
+        run: node tests/ui_stage06_browser.mjs

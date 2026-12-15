@@ -1,0 +1,17 @@
+{
+  "schema": "gateway-ec/1",
+  "events": [
+    {
+      "id": "HG-READ-01",
+      "tasks": [
+        "HG_T001",
+        "HG_T002",
+        "HG_T003"
+      ],
+      "API": true,
+      "CLI": false,
+      "MCP": false,
+      "TrLog": "English stderr metadata; no raw paths or data"
+    }
+  ]
+}

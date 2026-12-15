@@ -1,0 +1,82 @@
+"""Development loopback Gateway; single process, no authority or business storage."""
+import json
+import hashlib
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+from common import call, Fault
+from .tasks import HG_T001 as admission, HG_T002 as dispatch, HG_T003 as reply
+ROOT=Path(__file__).resolve().parent
+CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'"
+MIME={".js":"text/javascript; charset=utf-8",".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml"}
+def create_server(port=8000,reader=call):
+    contract=json.loads((ROOT/"SubCore/contract.json").read_text(encoding="utf-8"))
+    routes=json.loads((ROOT/"route_manifest.json").read_text(encoding="utf-8"))
+    manifest=reader("UI","assets.manifest",{})
+    # Only the public manifest returned by Linker is consumed; no UI task import.
+    from common import require
+    require(manifest.get("integrity")=="VERIFIED_LOCAL_HASHES","HASH_MISMATCH","UI assets not verified")
+    assets=manifest["manifest"]["assets"]
+    ui_root=ROOT.parent/"UI"
+    reader("MainCore","status",{})
+    names=set(assets)
+    session=admission.Session(contract["bootstrap_ttl_seconds"],contract["session_ttl_seconds"])
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(10)
+        def log_message(self,*args): pass
+        def response(self,status,data,content_type="application/json"):
+            self.send_response(status)
+            for k,v in {"Content-Type":content_type,"Content-Length":str(len(data)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":CSP,"X-Frame-Options":"DENY","Connection":"close"}.items(): self.send_header(k,v)
+            self.end_headers();self.wfile.write(data);self.close_connection=True
+        def answer(self,status,data=None,code=None):
+            self.response(status,json.dumps(reply.envelope(code is None,data,code),ensure_ascii=True,separators=(",",":")).encode())
+        def fault(self,e):
+            status={"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413}.get(e.code,503)
+            self.answer(status,code=e.code);return status
+        def do_GET(self):
+            start=time.monotonic();route="GET unknown";status=503
+            try:
+                admission.CP(self.headers,self.server.authority,self.server.origin,"GET")
+                url=urlsplit(self.path);path=url.path
+                if path=="/health":self.answer(200,{"gateway":"running","runtime_ready":False});return
+                if path.startswith("/api/"):
+                    route="GET "+path if "GET "+path in routes else "GET unknown"
+                    session.VU(self.headers)
+                    data=dispatch.AE("GET "+path,url.query,routes,reader);self.answer(200,data);status=200;return
+                name="index.html" if path=="/" else path.removeprefix("/assets/") if path.startswith("/assets/") else path[1:]
+                if name not in names or "/" in name:raise Fault("NOT_FOUND","Resource not found")
+                p=ui_root/"dist"/name
+                if p.is_symlink() or not p.is_file():raise Fault("NOT_FOUND","Resource not found")
+                meta=assets[name]
+                with p.open("rb") as stream:data=stream.read(meta["bytes"]+1)
+                require(len(data)==meta["bytes"] and hashlib.sha256(data).hexdigest()==meta["sha256"],"HASH_MISMATCH","UI asset changed")
+                self.response(200,data,MIME.get(p.suffix,"application/octet-stream"))
+            except Fault as e:status=self.fault(e)
+            except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
+            except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
+            finally:
+                if self.path.startswith("/api/"):reply.TrLog(route,status,start)
+        def do_POST(self):
+            start=time.monotonic();status=503;route="POST unknown"
+            try:
+                admission.CP(self.headers,self.server.authority,self.server.origin,"POST")
+                if self.path=="/api/v1/session/revoke":
+                    route="POST session.revoke";session.VU(self.headers);session.revoke();self.answer(200,{"revoked":True});status=200;return
+                if self.path!="/api/v1/session/bootstrap":raise Fault("NOT_FOUND","Route not found")
+                route="POST session.bootstrap"
+                lengths=self.headers.get_all("Content-Length") or []
+                if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type")!="application/json" or len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0])>3 or not 1<=int(lengths[0])<=contract["request_max_bytes"]:raise Fault("INVALID_ARGUMENT","Invalid request body")
+                p=json.loads(self.rfile.read(int(lengths[0])))
+                if type(p) is not dict or set(p)!={"bootstrap"}:raise Fault("INVALID_ARGUMENT","Invalid bootstrap request")
+                self.answer(200,session.exchange(p["bootstrap"]));status=200
+            except Fault as e:status=self.fault(e)
+            except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
+            except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
+            finally:reply.TrLog(route,status,start)
+    server=HTTPServer(("127.0.0.1",port),Handler)
+    server.authority="127.0.0.1:"+str(server.server_port)
+    server.origin="http://"+server.authority
+    return server,session.bootstrap
