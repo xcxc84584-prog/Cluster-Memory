@@ -183,6 +183,12 @@ class Preview(unittest.TestCase):
             statement=json.dumps(doc).encode()
             return verify_candidate(path,statement,signer.sign(statement),key.public_key().public_bytes_raw(),installed)
         self.assertEqual(check(),doc)
+        duplicate=json.dumps(doc).replace('"version": "0.3.3"','"version": "0.3.3", "version": "0.3.3"').encode()
+        with self.assertRaises(ValueError):
+            verify_candidate(path,duplicate,key.sign(duplicate),key.public_key().public_bytes_raw(),(0,3,2))
+        doc["version"]="00.3.3"
+        with self.assertRaises(ValueError):check()
+        doc["version"]="0.3.3"
         with self.assertRaises(InvalidSignature):check(signer=Ed25519PrivateKey.generate())
         with self.assertRaises(ValueError):check((0,4,0))
         doc["gates"]["W09"]="BLOCKED"
