@@ -1,5 +1,6 @@
 """Development loopback Gateway; single process, no authority or business storage."""
 import json
+import hashlib
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -13,11 +14,13 @@ def create_server(port=8000,reader=call):
     contract=json.loads((ROOT/"SubCore/contract.json").read_text(encoding="utf-8"))
     routes=json.loads((ROOT/"route_manifest.json").read_text(encoding="utf-8"))
     manifest=reader("UI","assets.manifest",{})
-    # UI owns asset manifest; read only verified public distribution assets.
-    from plugins.UI.runtime import ROOT as ui_root, load_contract
-    _,ui=load_contract()
+    # Only the public manifest returned by Linker is consumed; no UI task import.
+    from common import require
+    require(manifest.get("integrity")=="VERIFIED_LOCAL_HASHES","HASH_MISMATCH","UI assets not verified")
+    assets=manifest["manifest"]["assets"]
+    ui_root=ROOT.parent/"UI"
     reader("MainCore","status",{})
-    names=set(ui["assets"])
+    names=set(assets)
     session=admission.Session(contract["bootstrap_ttl_seconds"],contract["session_ttl_seconds"])
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -47,7 +50,10 @@ def create_server(port=8000,reader=call):
                 if name not in names or "/" in name:raise Fault("NOT_FOUND","Resource not found")
                 p=ui_root/"dist"/name
                 if p.is_symlink() or not p.is_file():raise Fault("NOT_FOUND","Resource not found")
-                self.response(200,p.read_bytes(),MIME.get(p.suffix,"application/octet-stream"))
+                meta=assets[name]
+                with p.open("rb") as stream:data=stream.read(meta["bytes"]+1)
+                require(len(data)==meta["bytes"] and hashlib.sha256(data).hexdigest()==meta["sha256"],"HASH_MISMATCH","UI asset changed")
+                self.response(200,data,MIME.get(p.suffix,"application/octet-stream"))
             except Fault as e:status=self.fault(e)
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
