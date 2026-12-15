@@ -90,5 +90,9 @@
   "GET /api/v1/init": {
     "capability": "runtime.init",
     "available": true
+  },
+  "GET /api/v1/dfcs/stats": {
+    "capability": "dfcs.stats",
+    "available": true
   }
 }
