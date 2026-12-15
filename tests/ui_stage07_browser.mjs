@@ -15,4 +15,17 @@ const server=createServer(async(req,res)=>{
  try{res.writeHead(200,{"Content-Type":mime[n.split(".").pop()]||"application/octet-stream"}).end(await readFile(resolve(root,n)));}catch{res.writeHead(404).end();}
 });
 await new Promise(r=>server.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true});
-try{for(const width of [320,390,1280]){const p=await browser.newPage({viewport:{width,height:760},reducedMotion:"reduce"});const errors=[];p.on("pageerror",e=>errors.push(String(e)));await p.goto("http://127.0.0.1:"+server.address().port+"/?view=gateway#access="+"A".repeat(43));await p.locator('[data-route="tags"]').click();await p.locator(".sl-row").first().waitFor();assert.equal(await p.locator(".sl-row").count(),1);await p.locator("#sidebar-edge").click();await p.locator(".sl-row").first().click();await p.locator(".sl-detail-body").getByText("Definition",{exact:true}).waitFor();await p.keyboard.press("Escape");await p.locator('[data-kind="grammar"]').click();await p.locator(".sl-notice").first().getByText("正式授權清單接口尚未接通",{exact:true}).waitFor().catch(async()=>{await p.waitForFunction(()=>document.querySelector(".sl-notice").textContent==="正式授權清單接口尚未接通");});assert.equal(await p.locator(".sl-row").count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await p.close();}}finally{await browser.close();await new Promise(r=>server.close(r));}
+try{for(const width of [320,390,1280]){const p=await browser.newPage({viewport:{width,height:760},reducedMotion:"reduce"});const errors=[];p.on("pageerror",e=>errors.push(String(e)));await p.goto("http://127.0.0.1:"+server.address().port+"/?view=gateway#access="+"A".repeat(43));await p.locator('[data-route="tags"]').click();await p.locator(".sl-row").first().waitFor();assert.equal(await p.locator(".sl-row").count(),1);await p.locator("#sidebar-edge").click();await p.locator(".sl-row").first().click();await p.locator(".sl-detail-body").getByText("Definition",{exact:true}).waitFor();await p.keyboard.press("Escape");await p.locator("#sl-matrix").click();
+assert.equal(await p.locator(".sl-row").count(),0);
+await p.locator("#sl-box").click();
+const cell=p.locator(".matrix .heat");
+await cell.focus();await p.keyboard.press("Space");
+assert.equal(await cell.getAttribute("aria-pressed"),"true");
+await cell.click();
+await p.locator(".selection-list button").click();
+await p.locator(".sl-detail-body").getByText("Definition",{exact:true}).waitFor();
+await p.keyboard.press("Escape");
+await p.locator(".selection-list button").waitFor();
+await p.keyboard.press("Escape");
+await p.locator("#sl-list").click();
+await p.locator('[data-kind="grammar"]').click();await p.locator(".sl-notice").first().getByText("正式授權清單接口尚未接通",{exact:true}).waitFor().catch(async()=>{await p.waitForFunction(()=>document.querySelector(".sl-notice").textContent==="正式授權清單接口尚未接通");});assert.equal(await p.locator(".sl-row").count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await p.close();}}finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -168,7 +168,6 @@ const entries = {
     "slRefresh": "重新整理",
     "slList": "清單",
     "slMatrix": "矩陣",
-    "slMatrixNext": "矩陣保留至 PR8",
     "slNameAgent": "名稱／建立者",
     "slCreated": "建立時間",
     "slCount": "檢索次數",
@@ -372,7 +371,6 @@ const entries = {
     "slRefresh": "Refresh",
     "slList": "List",
     "slMatrix": "Matrix",
-    "slMatrixNext": "Matrix reserved for PR8",
     "slNameAgent": "Name / Creator",
     "slCreated": "Created",
     "slCount": "Retrievals",
@@ -576,7 +574,6 @@ const entries = {
     "slRefresh": "更新",
     "slList": "一覧",
     "slMatrix": "行列",
-    "slMatrixNext": "行列は PR8",
     "slNameAgent": "名前／作成者",
     "slCreated": "作成日時",
     "slCount": "検索回数",
@@ -780,7 +777,6 @@ const entries = {
     "slRefresh": "Actualiser",
     "slList": "Liste",
     "slMatrix": "Matrice",
-    "slMatrixNext": "Matrice prévue PR8",
     "slNameAgent": "Nom / Créateur",
     "slCreated": "Création",
     "slCount": "Récupérations",
@@ -984,7 +980,6 @@ const entries = {
     "slRefresh": "Actualizar",
     "slList": "Lista",
     "slMatrix": "Matriz",
-    "slMatrixNext": "Matriz prevista PR8",
     "slNameAgent": "Nombre / Creador",
     "slCreated": "Creado",
     "slCount": "Recuperaciones",
@@ -1188,7 +1183,6 @@ const entries = {
     "slRefresh": "ताज़ा करें",
     "slList": "सूची",
     "slMatrix": "मैट्रिक्स",
-    "slMatrixNext": "मैट्रिक्स PR8 में",
     "slNameAgent": "नाम / निर्माता",
     "slCreated": "निर्माण",
     "slCount": "पुनर्प्राप्तियाँ",
@@ -1227,6 +1221,105 @@ const entries = {
     "lmExportLimit": "निर्यात सीमा पार; दायरा घटाएँ।"
   }
 };
+const extra={
+  "slBox": [
+    "框選",
+    "Box select",
+    "範囲選択",
+    "Sélection par zone",
+    "Seleccionar área",
+    "क्षेत्र चुनें"
+  ],
+  "slReturn": [
+    "返回選取清單",
+    "Back to selection",
+    "選択に戻る",
+    "Retour à la sélection",
+    "Volver a la selección",
+    "चयन पर लौटें"
+  ],
+  "sysOverview": [
+    "系統總覽",
+    "Overview",
+    "概要",
+    "Aperçu",
+    "Resumen",
+    "अवलोकन"
+  ],
+  "sysSpaces": [
+    "掛載空間",
+    "Spaces",
+    "スペース",
+    "Espaces",
+    "Espacios",
+    "स्थान"
+  ],
+  "sysAgent": [
+    "代理與工作階段",
+    "Agent sessions",
+    "セッション",
+    "Sessions",
+    "Sesiones",
+    "सत्र"
+  ],
+  "sysPerf": [
+    "效能",
+    "Performance",
+    "性能",
+    "Performances",
+    "Rendimiento",
+    "प्रदर्शन"
+  ],
+  "sysDiag": [
+    "診斷",
+    "Diagnostics",
+    "診断",
+    "Diagnostic",
+    "Diagnóstico",
+    "निदान"
+  ],
+  "sysLimit": [
+    "受限預覽，未授權的操作已停用",
+    "Restricted preview. Unauthorized actions disabled.",
+    "制限付きプレビュー。未許可の操作は無効です。",
+    "Aperçu limité. Actions non autorisées désactivées.",
+    "Vista limitada. Acciones sin autorización desactivadas.",
+    "सीमित पूर्वावलोकन। अनधिकृत कार्य बंद हैं।"
+  ],
+  "sysRevoke": [
+    "撤銷網頁工作階段",
+    "Revoke web session",
+    "ウェブセッションを終了",
+    "Révoquer la session web",
+    "Revocar sesión web",
+    "वेब सत्र रद्द करें"
+  ],
+  "sysStop": [
+    "停止服務",
+    "Stop service",
+    "停止",
+    "Arrêter",
+    "Detener",
+    "रोकें"
+  ],
+  "sysUpdate": [
+    "更新程式",
+    "Update",
+    "更新",
+    "Mettre à jour",
+    "Actualizar",
+    "अपडेट"
+  ],
+  "sysRefresh": [
+    "重新整理",
+    "Refresh",
+    "再読み込み",
+    "Actualiser",
+    "Actualizar datos",
+    "रीफ़्रेश"
+  ]
+};
+LOCALES.forEach((l,i)=>{for(const [key,values] of Object.entries(extra))entries[l][key]=values[i];});
 export const MESSAGES = Object.freeze(Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,Object.freeze(v)])));
 export const isLocale = locale => LOCALES.includes(locale);
 export function t(locale,key) {

@@ -27,14 +27,14 @@ export function queryArgs(kind,keyword,filter,sort,cursor=null,snapshot=null){
  return {schema:SCHEMA,keyword,agent_id:filter.agent||null,time_type:filter.time,start:r.start,end:r.end,sort,limit:PAGE_SIZE,cursor,snapshot_id:snapshot};
 }
 function row(e,kind,historical){
- if(!obj(e)||e.type!==kind||!id(e.id)||!str(e.name)||!id(e.agent_id)||!ver(e.version)||!count(e.retrieval_count)||!count(e.source_count))fail("INVALID_ENTRY");
- instant(e.created_at);
+ if(!obj(e)||e.type!==kind||!id(e.id)||!str(e.name)||!id(e.agent_id)||!ver(e.version)||e.retrieval_count!==null&&!count(e.retrieval_count)||!count(e.source_count))fail("INVALID_ENTRY");
+ nullableTime(e.created_at);
  if(historical&&(!count(e.range_retrieval_count)||e.range_retrieval_count===0||e.range_retrieval_count>e.retrieval_count))fail("INVALID_COUNT");
  return Object.freeze({id:e.id,type:kind,name:e.name,agent_id:e.agent_id,created_at:e.created_at,version:e.version,retrieval_count:e.retrieval_count,source_count:e.source_count,count:historical?e.range_retrieval_count:e.retrieval_count});
 }
 export function validatePage(d,kind,args){
  const historical=args.time_type==="retrieved"&&(args.start!==null||args.end!==null);
- if(!obj(d)||!sized(d)||d.schema!==SCHEMA||d.kind!==kind||!id(d.snapshot_id)||args.snapshot_id!==null&&args.snapshot_id!==d.snapshot_id||!Array.isArray(d.items)||d.items.length>PAGE_SIZE||!count(d.total)||!count(d.matched)||d.matched>d.total||d.items.length>d.matched||!str(d.total_retrieval_count,40)||!/^(0|[1-9]\d*)$/.test(d.total_retrieval_count)||d.next_cursor!==null&&!id(d.next_cursor)||d.next_cursor!==null&&d.next_cursor===args.cursor)fail("INVALID_PAGE");
+ if(!obj(d)||!sized(d)||d.schema!==SCHEMA||d.kind!==kind||!id(d.snapshot_id)||args.snapshot_id!==null&&args.snapshot_id!==d.snapshot_id||!Array.isArray(d.items)||d.items.length>PAGE_SIZE||!count(d.total)||!count(d.matched)||d.matched>d.total||d.items.length>d.matched||d.total_retrieval_count!==null&&(!str(d.total_retrieval_count,40)||!/^(0|[1-9]\d*)$/.test(d.total_retrieval_count))||d.next_cursor!==null&&!id(d.next_cursor)||d.next_cursor!==null&&d.next_cursor===args.cursor)fail("INVALID_PAGE");
  if(historical&&d.retrieval_coverage!=="complete")fail("RETRIEVAL_HISTORY_UNAVAILABLE");
  const seen=new Set(),items=d.items.map(e=>{const x=row(e,kind,historical);if(seen.has(x.id))fail("INVALID_ENTRY");seen.add(x.id);return x;});
  return Object.freeze({token:d.snapshot_id,kind,total:d.total,matched:d.matched,totalCount:d.total_retrieval_count,items:Object.freeze(items),next:d.next_cursor,historical});
@@ -44,7 +44,7 @@ function context(d,p,e){
 }
 export function validateDetail(d,p,e){
  context(d,p,e);
- if(!str(d.definition,16384)||!str(d.notes,16384)||!Array.isArray(d.sources)||d.sources.length>100||d.sources.length>e.source_count)fail("INVALID_DETAIL");
+ if(!str(d.definition,16384)||d.notes!==null&&!str(d.notes,16384)||!Array.isArray(d.sources)||d.sources.length>100||d.sources.length>e.source_count)fail("INVALID_DETAIL");
  nullableTime(d.updated_at);nullableTime(d.last_retrieved_at);
  const seen=new Set(),sources=d.sources.map(s=>{
   if(!obj(s)||!id(s.source_id)||seen.has(s.source_id)||!STATES.includes(s.status)||Object.hasOwn(s,"text"))fail("INVALID_SOURCE");seen.add(s.source_id);
@@ -75,4 +75,13 @@ export function createListAdapter(gateway){
   async detail(p,e,signal){return validateDetail(await ask("lists.detail",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version},signal),p,e);},
   async source(p,e,s,signal){if(s.status!=="available")fail("ACCESS_DENIED");return validateSource(await ask("lists.source.preview",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version,source_id:s.id,source_version:s.version},signal),p,e,s);}
  };
+}
+
+export function heatLevel(n){
+ if(n===null)return -1;
+ if(!count(n))fail("INVALID_COUNT");
+ return [1,10,50,100,200].filter(v=>n>=v).length;
+}
+export function intersects(a,b){
+ return a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
 }
