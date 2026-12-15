@@ -50,6 +50,8 @@ def metadata(path):
         require(tail=="list inspect","CATALOG_INVALID","Unknown List command metadata")
         d.update(owner=group.upper(),operation="list.inspect",rwxd="1000",availability="owner-gated-structural-inspection",
                  requires=["signed_session","owner_external_lists","oneshot","mounted_local_file","explicit_utf8_binding"])
+    elif group=="c" and tail=="patch":
+        d.update(owner="C",operation="locate.reverse | G.native.patch",rwxd="1100",availability="owner-gated-coordinate-writeback-client",requires=["signed_session","owner_locator","oneshot","Windows","explicit_F_binding","signed_external_policy","expected_sha256","pinned_coordinate_revision","bounded_64_KiB"],components=["C","F","G"])
     elif group=="c" and tail=="calibrate":
         d.update(owner="C",operation="managed.calibrate",rwxd="1000",availability="owner-gated-managed",requires=["signed_session","owner_managed_provisioning","resource_grant"])
     elif group=="c":

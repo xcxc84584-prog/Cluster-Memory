@@ -138,14 +138,14 @@ def mutate(c,p,op):
     if op=="native.patch":
         require(revision(c,p,path,old)==p["expected_revision"],"REVISION_CHANGED","Pinned source revision differs")
         require(p["offset"]+p["length"]<=len(old[2]),"OUT_OF_BOUNDS","Patch exceeds source")
-    # A unique same-volume recovery directory is hidden from G resource access.
-    recovery=Path(tempfile.mkdtemp(prefix=".cm-writeback-",dir=path.parent))
-    stage=recovery/"new.bin";backup=recovery/"previous.bin"
     raw=base64.b64decode(p["data"],validate=True) if "data" in p else None
     if op=="native.patch":
         off,n=p["offset"],p["length"]
         raw=old[2][:off]+raw+old[2][off+n:]
         require(len(raw)<=LIMIT,"RESOURCE_LIMIT","Patched file exceeds 65536 bytes")
+    # Validate resulting size before allocating recovery state.
+    recovery=Path(tempfile.mkdtemp(prefix=".cm-writeback-",dir=path.parent))
+    stage=recovery/"new.bin";backup=recovery/"previous.bin"
     durable(recovery/"intent.json",canonical(dict(operation=op,path=str(path),before=old[1] if old else None,
                  after=hashlib.sha256(raw).hexdigest() if raw is not None else None,request_id=c.r["request_id"])))
     if raw is not None:durable(stage,raw)
@@ -170,6 +170,7 @@ def mutate(c,p,op):
         schema(c)
         c.db.execute("DELETE FROM external_provenance WHERE path=?",(str(path),))
         if create or op in ("native.replace","native.patch") and was_owned:remember(c,path)
+        new_revision=None if raw is None else revision(c,p,path,sample(path))
         if os.name!="nt":
             fd=os.open(path.parent,os.O_RDONLY)
             try:os.fsync(fd)
@@ -185,4 +186,4 @@ def mutate(c,p,op):
     return dict(operation=op,state="quarantined" if op=="native.delete" else "committed",
                 sha256=None if raw is None else hashlib.sha256(raw).hexdigest(),recovery=str(recovery),
                 agent_created=create or op in ("native.replace","native.patch") and was_owned,
-                index_status="REVALIDATION_REQUIRED",previous_revision=p.get("expected_revision"))
+                index_status="REVALIDATION_REQUIRED",previous_revision=p.get("expected_revision"),revision=new_revision)

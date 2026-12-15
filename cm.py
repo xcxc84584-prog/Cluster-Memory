@@ -110,6 +110,11 @@ def build_parser():
         co.add_argument('--binding-token',required=action=='reverse');co.add_argument('--expected-revision')
         if action=='calculate':co.add_argument('--address',type=int,required=True)
         else:co.add_argument('--coordinate',required=True,help='JSON point with S,F,L,W,V')
+    patch=cs.add_parser('patch',help='Resolve two pinned C coordinates then request independent G writeback')
+    patch.add_argument('--id',required=True);patch.add_argument('--resource',default='');patch.add_argument('--format',required=True)
+    patch.add_argument('--coordinate-version',required=True);patch.add_argument('--binding-token',required=True)
+    patch.add_argument('--start-coordinate',required=True);patch.add_argument('--end-coordinate',required=True)
+    patch.add_argument('--expected-sha256',required=True);patch.add_argument('--stdin',action='store_true',required=True)
     cal=cs.add_parser('calibrate');cal.add_argument('--storage',required=True);cal.add_argument('--resource',required=True)
     cal.add_argument('--expected-revision');cal.add_argument('--start',type=int);cal.add_argument('--end',type=int)
     for component in ('d','e'):
@@ -223,7 +228,14 @@ def main():
             from linker.abc_wire import decode
             if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','C locator requires oneshot')
             action=a.pop('c_action')
-            if action=='calibrate':
+            if action=='patch':
+                from linker.coordinate_patch_client import execute
+                p={k:v for k,v in a.items() if k not in ('id','format','stdin')}
+                p.update(storage_id=a['id'],format_ref=a['format'])
+                for k in ('start_coordinate','end_coordinate'):p[k]=decode(p[k].encode('utf8'))
+                raw=sys.stdin.buffer.read(65537)
+                result=execute(p,raw,auth.session())
+            elif action=='calibrate':
                 p={k:v for k,v in a.items() if k not in ('storage','resource') and v is not None}
                 p.update(S=a['storage'],F=a['resource'])
                 result=call('C','managed.calibrate',p,session=auth.session())

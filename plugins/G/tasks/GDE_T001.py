@@ -4,7 +4,8 @@ from common import require,Fault
 from security_wire import canonical
 from linker.de_live_wire import MAX_BYTES
 from ..runtime import run,vu,trlog,load_space,load_format
-from ..adapters import resource,root_path
+from ..adapters import resource,root_path,agent_read_rule
+from ..external_mutation import sample,owned
 def CP(p):
     require(set(p)=={"storage_id","resource","format_ref","include_data"} and type(p["include_data"]) is bool,
             "INVALID_REQUEST","Exact List snapshot scope required")
@@ -33,6 +34,9 @@ def AE(c,p):
             size,key=ident(h);require(0<=size<=min(MAX_BYTES,c.policy["buffer_limit"]),"RESOURCE_LIMIT","External List snapshot byte limit")
             raw=h.read(size+1)
             require(len(raw)==size and ident(h)==(size,key),"REVISION_CHANGED","List changed during read")
+            if agent_read_rule(c,path):
+                observed=sample(path)
+                require(owned(c,path,observed) and raw==observed[2],"ACCESS_DENIED","Agent provenance changed during List snapshot")
             with resource(c,s,p["resource"]).open("rb") as check:
                 require(ident(check)==(size,key),"REVISION_CHANGED","List source replaced")
     except OSError as exc:raise Fault("SOURCE_NOT_FOUND","External List source unavailable") from exc

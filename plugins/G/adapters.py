@@ -6,14 +6,17 @@ from . import network_adapters as net
 from linker.external_policy_wire import check as external_check,reserved,select,masks
 from .external_mutation import owned
 
+def agent_read_rule(c,p):
+    row=select(c.grant.get("external_rules") or [],p)
+    return bool(row and masks(row["permission"])[2]&8)
+
 def external_path(c,p,review=False):
     policy=c.grant.get("external_rules")
     if policy is not None:
         require(not p.is_file() or p.stat().st_nlink==1,"ACCESS_DENIED","Hard-linked external file unavailable under path policy")
-        row=select(policy,p)
-        agent_read=bool(row and masks(row["permission"])[2]&8)
+        agent_read=agent_read_rule(c,p)
         if agent_read:
-            require(c.r["operation"] in ("native.read","native.revision","native.list","space.test"),"NOT_SUPPORTED","Agent provenance is qualified only for bounded direct read/revision/list")
+            require(c.r["operation"] in ("native.read","native.revision","native.list","space.test","resource.snapshot","de.snapshot"),"NOT_SUPPORTED","Agent provenance supports bounded reads and snapshots, not streaming")
         try:external_check(policy,p,owned=owned(c,p) if agent_read and p.is_file() else False)
         except Fault as exc:
             if not (review and exc.code=='APPROVAL_REQUIRED'):raise
