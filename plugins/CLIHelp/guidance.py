@@ -64,6 +64,12 @@ EXAMPLES={"c calculate":["cm c calculate --id demo --format builtin-local@1.0.0 
 "log":["cm log --plugin G --event ERROR","cm log --stats --bucket-seconds 60"],
 "config set":["cm config set maintenance_batch 64"],
 "maintenance serve":["cm maintenance serve"],
+"d list query":["cm d list query --help"],
+"e list query":["cm e list query --help"],
+"d list retrieve":["cm d list retrieve --help"],
+"e list retrieve":["cm e list retrieve --help"],
+"d list reindex":["cm d list reindex --help"],
+"e list reindex":["cm e list reindex --help"],
 "help describe":["cm help describe g native read"]}
 def explain(code):
     require(type(code) is str and len(code)<=80,"INVALID_ARGUMENT","Error code required")

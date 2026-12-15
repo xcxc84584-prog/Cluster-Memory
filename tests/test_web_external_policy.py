@@ -238,6 +238,11 @@ class ExternalPolicy(unittest.TestCase):
             fresh=call(plugin,"list.inspect",scope,session=auth.session())
             self.assertNotEqual(a["source"]["revision"],fresh["source"]["revision"])
             self.assertEqual(int(fresh["document"]["items"][0]["body"]["data"][0]["element"]["point"]["W"]),2)
+            body=fresh["document"]["items"][0]["body"]
+            key=body["declaration"] if plugin=="D" else body["key"]
+            cp=subprocess.run([sys.executable,str(ROOT/"cm.py"),plugin.lower(),"list","query","--id","folder","--resource",p["resource"],"--format",fmt,"--key",json.dumps(key),"--limit","1"],capture_output=True,cwd=ROOT,timeout=120)
+            parsed=json.loads(cp.stdout);self.assertEqual(cp.returncode,0,parsed)
+            self.assertEqual(parsed["result"]["items"][0]["id"],"i");self.assertFalse(parsed["result"]["actionable"])
     @unittest.skipUnless(os.name=="nt","Integrated C/F locator requires Windows")
     def test_coordinate_patch_uses_real_c_f_and_rejects_stale_points(self):
         self.replace([self.row(self.folder,"folder","1100_agent")])
@@ -302,6 +307,14 @@ class ExternalPolicy(unittest.TestCase):
             doc=dict(contract=CONTRACT,kind=kind,items=[dict(id="i",body=body)])
             self.signed("native.create",dict(ls,data=base64.b64encode(json.dumps(doc).encode()).decode("ascii")))
             entries[plugin]=dict(ls,format_ref=fmt)
+        def cli(plugin,action,p):
+            args=[sys.executable,str(ROOT/"cm.py"),plugin.lower(),"list",action]
+            for k,value in p.items():
+                flag={"storage_id":"id","format_ref":"format"}.get(k,k.replace("_","-"))
+                args.extend(["--"+flag,str(value)])
+            cp=subprocess.run(args,capture_output=True,cwd=ROOT,timeout=240)
+            out=json.loads(cp.stdout);self.assertEqual(cp.returncode,0,out)
+            return out["result"]
         def pins(plugin):
             scope=entries[plugin]
             x=call(plugin,"list.inspect",scope,session=auth.session())
@@ -325,12 +338,12 @@ class ExternalPolicy(unittest.TestCase):
             repair=dict(p,start_offset=0,end_offset=6,expected_range_sha256=hashlib.sha256(b"ALPHA!").hexdigest())
             with self.assertRaises(Fault) as err:execute(plugin,"reindex",dict(repair,expected_range_sha256="0"*64),auth.session())
             self.assertEqual(err.exception.code,"VERSION_CONFLICT")
-            result=execute(plugin,"reindex",repair,auth.session())
+            result=cli(plugin,"reindex",repair) if plugin=="D" else execute(plugin,"reindex",repair,auth.session())
             self.assertEqual(result["grammar_key_updated"],plugin=="E")
             with self.assertRaises(Fault) as err:execute(plugin,"retrieve",p,auth.session())
             self.assertEqual(err.exception.code,"REVISION_CHANGED")
             fresh=pins(plugin)
-            self.assertEqual(base64.b64decode(execute(plugin,"retrieve",fresh,auth.session())["data"]),b"ALPHA!")
+            self.assertEqual(base64.b64decode((cli(plugin,"retrieve",fresh) if plugin=="D" else execute(plugin,"retrieve",fresh,auth.session()))["data"]),b"ALPHA!")
             if plugin=="E":
                 q=execute(plugin,"query",dict(entries[plugin],key=result["new_element"],mode="EXACT",after="",limit=1),auth.session())
                 self.assertEqual(q["items"][0]["id"],"i")

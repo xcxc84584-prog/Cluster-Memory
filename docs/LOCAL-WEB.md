@@ -140,3 +140,21 @@ The Windows-only `c patch` CLI client accepts two JSON five-element coordinates 
 R_agent is enabled for bounded resource.snapshot and de.snapshot reads. G verifies the authenticated environment, file identity and digest again before returning bytes/metadata. Agent streaming, F paged index build on R_agent, and unbounded reads remain unavailable. Permission Manager displays verified / unverified / not checked / conditional provenance for Agent rules, snapshot only, at most 32 additional file checks per tree response. A folder is not an Agent-owned file.
 
 Successful native mutations report the resulting revision (null for quarantine) and index_status=REVALIDATION_REQUIRED; this is an explicit instruction, not proof that any D/E index was rewritten. The existing F paged index key includes source revision and binding, so a new revision cannot reuse a complete old-revision index. Existing D/E external List inspection checks the List's source SHA and rechecks its F binding; stale source pins are rejected. That structural inspection still returns target_identity=NOT_VERIFIED. The managed D/E private index uses a separate store and coordinate namespace. Do not silently relabel or delete its records or claim external target verification based on matching S/F names. Actual external target-range retrieval and transactional reindexing remain pending. Same-account hostile filesystem races and cross-DB/FS atomicity remain unqualified. No automatic replay after an uncertain outcome.
+
+
+### External List query / target retrieval / explicit reindex (increment 08 candidate)
+
+These are CLI compositions over separately authenticated D/E inspection, C/F geometry and G read/write. They are not new managed D/E index routes or Web mutation endpoints.
+
+```powershell
+.\cm.exe help describe d list query
+.\cm.exe help describe d list retrieve
+.\cm.exe help describe e list reindex
+.\cm.exe help describe g native range
+```
+
+- `d/e list query`: explicit mounted external List, format and JSON key (Tag declaration or Grammar element), exact/matching mode and page limit 1..32. Return structural candidates, NOT_VERIFIED, not actionable. For continuation provide both prior List SHA and F binding token. The List's declaration authority is NOT_EVALUATED; no declaration is implicitly approved by a local file.
+- `d/e list retrieve`: select one instance ID and data ID with an explicit coordinate range, mount ID/resource of the target, target format/convention/binding/V/SHA, and List SHA/binding. Windows C/F must reverse both existing endpoints; G native.range independently checks current V+SHA, source read authorization and provenance, reads only the exact bounded bytes, and returns base64 and digest. Reinspect pinned List and target before CLI returns. No mutation authority. Stale target V fails; no silent relocation.
+- `d/e list reindex`: same List and target pins, plus explicitly chosen new start/end byte offsets and expected SHA-256 of that range. C calculates new coordinates, G verifies selected content, and then a separately authorized W transaction replaces the List bytes using both current List source revision and SHA. Only the selected DataID changes; if a Grammar key equals that exact previous element, it changes in the same CAS. Other coordinates and keys are never guessed or moved. Subsequent retrieval must use fresh List pins. Target and List must be distinct. Byte-identical content is conservatively rejected for reindex.
+- G native.range works with bounded local revisions on Windows/Linux, requires diagnostic R, respects max_read_bytes and 64 KiB original file limit; no deferred delivery or R_allow expansion. R_agent uses exact verified sample.
+- Target coordinate retrieval and reindex are Windows-only because the existing C/F native engine is Windows-only. Both endpoints must name existing points (no EOF endpoint yet). No complete automatic reindex scan, no external List registration in V1.1 UI, no new private index retrieval counters, no durable cross-file snapshot/transaction. CLI orchestration retains separate authority boundaries: an intervening file or binding change can invalidate the new index; subsequent retrieval fails closed on stale pins. No hostile OS writer isolation or formal release qualification.
