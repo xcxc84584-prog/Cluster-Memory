@@ -1,6 +1,6 @@
 import json, tempfile, unittest, os, threading, http.client
 from unittest.mock import patch
-from common import Fault, request
+from common import Fault, request, call
 from maincore.__main__ import dispatch
 from plugins.UI.log_console import create_server
 
@@ -26,6 +26,14 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(len({x["storage_id"] for x in p["records"]+q["records"]+r["records"]}),4)
         for payload in ({"after":"01"},{"after":0},{"through":"9999"},{"limit":201},{"operation":"log.delete"}):
             with self.assertRaises(Fault):self.send("log.sync",payload)
+    def test_actual_linker_console(self):
+        self.append(2)
+        server,token=create_server(0)
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=20)
+        conn.request("POST","/__cm_log/sync",body="{}",headers={"Origin":server.origin,"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+        r=conn.getresponse();self.assertEqual(r.status,200);self.assertEqual(len(json.loads(r.read())["data"]["records"]),2);conn.close()
     def test_http_origin_bearer_and_fixed_route(self):
         self.append(1)
         calls=[]

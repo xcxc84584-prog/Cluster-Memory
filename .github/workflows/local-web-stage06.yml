@@ -21,7 +21,8 @@ jobs:
           node-version: '22'
       - run: npm install --global typescript@5.8.3
       - run: python -m plugins.UI.build --check
-      - run: node --experimental-default-type=module --test tests/ui_stage06.test.mjs
+      - run: python -m unittest discover -s tests -p 'test_trlog*.py'
+      - run: node --experimental-default-type=module --test tests/ui_stage06.test.mjs tests/ui_stage06_sync.test.mjs
       - name: Provision browser test only
         if: runner.os == 'Linux'
         run: |
