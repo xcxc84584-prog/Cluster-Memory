@@ -125,6 +125,22 @@ class Preview(unittest.TestCase):
         self.assertNotIn(key,data.decode())
         self.assertEqual(self.login(key)[0],200)
 
+    def test_metrics_window_is_bounded(self):
+        from plugins.HTTPGateway.tasks.HG_T001 import GatewayServer
+        from http.server import BaseHTTPRequestHandler
+        with GatewayServer(("127.0.0.1",0),BaseHTTPRequestHandler) as server:
+            self.assertIsNone(server.metrics()["p99_ms"])
+            for i in range(1500):
+                server.observe(503 if i%10==0 else 200,float(i))
+            m=server.metrics()
+            self.assertEqual(m["latency_samples"],1024)
+            self.assertEqual(m["completed_api_requests"],1500)
+            self.assertEqual(m["failed_api_requests"],150)
+            self.assertEqual(m["api_error_rate"],0.1)
+            self.assertEqual(m["p50_ms"],987)
+            self.assertEqual(m["p95_ms"],1448)
+            self.assertEqual(m["p99_ms"],1489)
+
     def test_lifecycle(self):
         def cli(*args):
             out=subprocess.check_output([sys.executable,str(ROOT/"cm.py"),*args],cwd=self.base,timeout=40)
