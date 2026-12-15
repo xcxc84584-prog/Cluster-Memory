@@ -123,6 +123,20 @@ def build_parser():
         ls=ds.add_parser('list').add_subparsers(dest='de_action',required=True)
         ins=ls.add_parser('inspect');ins.add_argument('--id',required=True);ins.add_argument('--resource',default='');ins.add_argument('--format',required=True)
         ins.add_argument('--expected-sha256');ins.add_argument('--expected-binding')
+        for action in ('query','retrieve','reindex'):
+            sub=ls.add_parser(action);sub.add_argument('--id',required=True);sub.add_argument('--resource',default='');sub.add_argument('--format',required=True)
+            sub.add_argument('--expected-sha256',required=action!='query');sub.add_argument('--expected-binding',required=action!='query')
+            if action=='query':
+                sub.add_argument('--key',required=True,help='JSON Tag declaration or Grammar element')
+                sub.add_argument('--mode',choices=['EXACT','CONTAINS','WITHIN','OVERLAP'],default='EXACT')
+                sub.add_argument('--after',default='');sub.add_argument('--limit',type=int,default=16)
+            else:
+                for flag in ('instance-id','data-id','target-id','target-format','target-binding','target-revision','target-sha256','coordinate-version'):
+                    sub.add_argument('--'+flag,required=True)
+                sub.add_argument('--target-resource',default='')
+                if action=='reindex':
+                    sub.add_argument('--start-offset',type=int,required=True);sub.add_argument('--end-offset',type=int,required=True)
+                    sub.add_argument('--expected-range-sha256',required=True)
         ix=ds.add_parser('index').add_subparsers(dest='de_action',required=True)
         for action in ('declare','revise','retire','declarations','put','update','delete','get','query','retrieve'):
             sub=ix.add_parser(action);src=sub.add_mutually_exclusive_group(required=True);src.add_argument('--file');src.add_argument('--stdin',action='store_true')
@@ -256,7 +270,12 @@ def main():
             else:
                 p={k:v for k,v in a.items() if k not in ('de_kind','de_action','id','format') and v is not None}
                 p.update(storage_id=a['id'],format_ref=a['format'])
-                result=call(group.upper(),'list.inspect',p,session=auth.session())
+                if a['de_action']=='inspect':result=call(group.upper(),'list.inspect',p,session=auth.session())
+                else:
+                    from linker.external_list_client import execute
+                    from linker.abc_wire import decode
+                    if a['de_action']=='query':p['key']=decode(p['key'].encode('utf8'))
+                    result=execute(group.upper(),a['de_action'],p,auth.session())
         elif group=='help':
             action=a.pop('help_action') or 'list'
             if 'command' in a:a['command']=' '.join(a['command'])

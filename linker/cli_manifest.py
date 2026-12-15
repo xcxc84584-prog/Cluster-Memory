@@ -48,9 +48,14 @@ def metadata(path):
         op=tail.split()[1];require(op in OPS,"CATALOG_INVALID","Unknown index command")
         d.update(owner=group.upper(),operation="index."+op,rwxd=format(OPS[op],"04b"),availability="owner-gated-managed-retrieval" if op=="retrieve" else "owner-gated-private-index",requires=["signed_session","owner_index_management"]+(["owner_managed_provisioning","resource_APM","current_byte_range"] if op=="retrieve" else ["candidate_only"]))
     elif group in ("d","e"):
-        require(tail=="list inspect","CATALOG_INVALID","Unknown List command metadata")
+        require(tail in ("list inspect","list query","list retrieve","list reindex"),"CATALOG_INVALID","Unknown List command metadata")
         d.update(owner=group.upper(),operation="list.inspect",rwxd="1000",availability="owner-gated-structural-inspection",
                  requires=["signed_session","owner_external_lists","oneshot","mounted_local_file","explicit_utf8_binding"])
+        if tail=="list query":d.update(operation="list.inspect | structural query",availability="owner-gated-external-candidates")
+        if tail in ("list retrieve","list reindex"):
+            d.update(operation="list.inspect | C.locate | G.native.range"+(" | G.native.patch" if tail=="list reindex" else ""),rwxd="1100" if tail=="list reindex" else "1000",availability="owner-gated-external-coordinate-client",components=[group.upper(),"C","F","G"])
+            d["requires"]+=["Windows","owner_locator","diagnostic_read","pinned_list_sha256","pinned_target_revision","pinned_target_sha256","explicit_F_binding","bounded_64_KiB"]
+            if tail=="list reindex":d["requires"]+=["signed_external_policy","expected_range_sha256"]
     elif group=="c" and tail=="patch":
         d.update(owner="C",operation="locate.reverse | G.native.patch",rwxd="1100",availability="owner-gated-coordinate-writeback-client",requires=["signed_session","owner_locator","oneshot","Windows","explicit_F_binding","signed_external_policy","expected_sha256","pinned_coordinate_revision","bounded_64_KiB"],components=["C","F","G"])
     elif group=="c" and tail=="calibrate":
