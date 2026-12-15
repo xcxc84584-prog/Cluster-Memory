@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage04",
+  "version": "0.3.0-dev-stage05",
   "protocol": "linker/1",
-  "status": "stage04-shell-metadata-only",
+  "status": "stage05-permission-draft-only",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -98,6 +98,31 @@
       "id": "P04.4",
       "file": "assets/design.js",
       "operation": "shell.preferences"
+    },
+    {
+      "id": "P05.1",
+      "file": "assets/permission.js",
+      "operation": "permission.tree"
+    },
+    {
+      "id": "P05.2",
+      "file": "assets/permission-model.js",
+      "operation": "permission.serialize"
+    },
+    {
+      "id": "P05.3",
+      "file": "assets/permission.js",
+      "operation": "permission.edit"
+    },
+    {
+      "id": "P05.4",
+      "file": "assets/permission-model.js",
+      "operation": "permission.preview"
+    },
+    {
+      "id": "P05.5",
+      "file": "assets/permission.js",
+      "operation": "permission.draft-confirm"
     }
   ]
 }

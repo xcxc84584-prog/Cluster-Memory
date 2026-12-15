@@ -18,7 +18,7 @@ const context=await browser.newContext({viewport:{width:320,height:680},hasTouch
 const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(String(e)));
 try{
   await page.goto("http://127.0.0.1:"+server.address().port+"/?view=design");
-  await page.locator("#design-root .button").click();
+  await page.locator("#app-settings").click();
   assert.equal(await page.locator("dialog[open]").count(),1);
   await page.locator(".setting-row").nth(1).locator("button").click();
   assert.equal(await page.locator(".theme-card").count(),9);
@@ -37,13 +37,13 @@ try{
   assert.equal(await page.locator(".hex-value").textContent(),"#FF0000");
   await page.keyboard.press("Escape");assert.equal(await page.locator(".theme-card").count(),9);
   await page.keyboard.press("Escape");
-  await page.locator(".dropdown>.button").click();await page.keyboard.press("End");await page.keyboard.press("Enter");
+  await page.locator("#settings-dialog .dropdown>.button").click();await page.keyboard.press("End");await page.keyboard.press("Enter");
   assert.equal(await page.locator("html").getAttribute("lang"),"hi");
   await page.keyboard.press("Escape");assert.equal(await page.locator("dialog[open]").count(),0);
   await page.reload();assert.equal(await page.locator("html").getAttribute("lang"),"hi");
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()),"#FF0000");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await page.locator("#design-root .button").click();await page.locator(".setting-row").nth(1).locator("button").click();await page.locator("dialog .full").click();
+  await page.locator("#app-settings").click();await page.locator(".setting-row").nth(1).locator("button").click();await page.locator("dialog .full").click();
   await page.locator(".sv-plane").tap({position:{x:20,y:20}});
   assert.notEqual(await page.locator(".hex-value").textContent(),"#FF0000");
   assert.deepEqual(errors,[]);

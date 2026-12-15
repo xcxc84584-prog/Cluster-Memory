@@ -1,6 +1,6 @@
 {
   "schema": "ui-resources/1",
-  "version": "0.3.0-dev-stage04",
+  "version": "0.3.0-dev-stage05",
   "compiler": "5.8.3",
   "assets": {
     "adapter.js": {
@@ -16,8 +16,8 @@
       "sha256": "77d046884c9a420e71251e683fe9d8c41f95adc56d04423a75e1272d04413ada"
     },
     "styles.css": {
-      "bytes": 11430,
-      "sha256": "014981e3887072bfa68e282cf5583e1cb47722fe12aef0551483856151fc608a"
+      "bytes": 15390,
+      "sha256": "1b814d11d10e6f0f45ddb8d255e820ae6c56deb941a6b70e859b0065a72eb1a9"
     },
     "logo.svg": {
       "bytes": 832,
@@ -28,8 +28,8 @@
       "sha256": "dcf9601a1c3568404dde8ac312dec7af053f02996819fdd62f7c5cc96daf1488"
     },
     "i18n.js": {
-      "bytes": 8296,
-      "sha256": "487b83e48257780ca2bfa9926eabb5ae85a1ea5037e4d747b44d224b21cde1fd"
+      "bytes": 20565,
+      "sha256": "e1d91ac4b5225a3ecb8f13408c693ce6f1f88f2ce6561faefe9771f7444a3e7f"
     },
     "preferences.js": {
       "bytes": 1829,
@@ -56,8 +56,16 @@
       "sha256": "0bb7314d9dd7c112fae7f2a78ac55634c6866f3b41581b8ec7229358c4ce33fa"
     },
     "shell.js": {
-      "bytes": 5631,
-      "sha256": "422182b04940c911ba533881cdf2d20784a11965efa1dc5dfbffba33d0bbdce9"
+      "bytes": 5913,
+      "sha256": "e69d254de198aad6566877af62a3f99513bea8f3b0867bce40c1ad54f371fa0b"
+    },
+    "permission-model.js": {
+      "bytes": 6493,
+      "sha256": "26223a549b4b4258a8829e51cba15ff7991469b18c0728629bbdfc3b6808af00"
+    },
+    "permission.js": {
+      "bytes": 12664,
+      "sha256": "f7068e68c6723757d0f83d59ebdaa6c339a0201d4cfb83a095c2ca1034a8ebe7"
     }
   }
 }

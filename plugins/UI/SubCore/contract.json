@@ -18,7 +18,9 @@
     "loading-state.js",
     "loading.js",
     "loading-logo.svg",
-    "shell.js"
+    "shell.js",
+    "permission-model.js",
+    "permission.js"
   ],
   "capability_contract": "ui-capabilities/1",
   "capabilities": [
@@ -54,7 +56,9 @@
     "design.js",
     "loading-state.js",
     "loading.js",
-    "shell.js"
+    "shell.js",
+    "permission-model.js",
+    "permission.js"
   ],
   "preferences": {
     "schema": "ui-preferences/1",
@@ -121,5 +125,25 @@
       "edge_px": 18,
       "transition_ms": 230
     }
+  },
+  "permission": {
+    "schema": "ui-permission-draft/1",
+    "authority": "none",
+    "connected": false,
+    "operations": [
+      "R",
+      "W",
+      "X",
+      "D"
+    ],
+    "modes": [
+      "deny",
+      "auto",
+      "allow",
+      "agent"
+    ],
+    "batch_only": "keep",
+    "max_nodes": 2048,
+    "owner_commit_stage": 14
   }
 }
