@@ -22,7 +22,13 @@ def validate(plugin,op,p):
                     "INVALID_REQUEST","Invalid list request")
         else:
             require((op,view) in (("declarations","detail"),("retrieve","preview")),"INVALID_REQUEST","Unknown projection")
-            exact(p,("view","snapshot_id","id","version")+(("source_id","source_version") if view=="preview" else ()))
+            fields=("view","snapshot_id","id","version")
+            if view=="detail" and "source_cursor" in p:
+                cursor=p["source_cursor"]
+                require(cursor.isascii() and cursor.isdigit() and len(cursor)<=6
+                        and str(int(cursor))==cursor,"INVALID_REQUEST","Invalid source cursor")
+                fields+=("source_cursor",)
+            exact(p,fields+(("source_id","source_version") if view=="preview" else ()))
             require(len(p["snapshot_id"])==129,"INVALID_REQUEST","Snapshot required")
             text_id(p["id"])
         return p
