@@ -29,19 +29,22 @@ def create_server(port=8000,reader=call):
         def setup(self):
             super().setup()
             self.trace=uuid.uuid4().hex
+            self.request_id=uuid.uuid4().hex
+            self.response_status=503
             self.connection.settimeout(10)
             self.written=0
         def log_message(self,*args): pass
         def response(self,status,data,content_type="application/json"):
-            self.written=len(data)
+            self.response_status=status
             self.send_response(status)
             if getattr(self,"cookie",None):
                 self.send_header("Set-Cookie",self.cookie+"; Path=/api/v1/; HttpOnly; SameSite=Strict")
-            with self.server.lock:self.server.sent+=len(data)
             for k,v in {"Content-Type":content_type,"Content-Length":str(len(data)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":CSP,"X-Frame-Options":"DENY","Connection":"close"}.items(): self.send_header(k,v)
             self.end_headers();self.wfile.write(data);self.close_connection=True
+            self.written=len(data)
+            with self.server.lock:self.server.sent+=len(data)
         def answer(self,status,data=None,code=None):
-            self.response(status,json.dumps(reply.envelope(code is None,data,code,self.trace),ensure_ascii=True,separators=(",",":")).encode())
+            self.response(status,json.dumps(reply.envelope(code is None,data,code,self.trace,self.request_id),ensure_ascii=True,separators=(",",":")).encode())
         def fault(self,e):
             status={"SESSION_REVOKED":403,"SESSION_EXPIRED":401,"APPROVAL_REQUIRED":403,"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413,"RETRIEVAL_HISTORY_UNAVAILABLE":409,"REVISION_CHANGED":409,"VERSION_CONFLICT":409,"INVALID_SIGNATURE":401}.get(e.code,503)
             self.answer(status,code=e.code);return status
@@ -73,7 +76,9 @@ def create_server(port=8000,reader=call):
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
             finally:
-                if self.path.startswith("/api/"):reply.TrLog(route,status,start,self.trace,self.written)
+                if self.path.startswith("/api/"):
+                    self.server.observe(self.response_status,(time.monotonic()-start)*1000)
+                    reply.TrLog(route,self.response_status,start,self.trace,self.written,self.request_id)
         def do_POST(self):
             start=time.monotonic();status=503;route="POST unknown"
             try:
