@@ -62,3 +62,8 @@ dialog{width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflo
 .selection-row,.selection-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .selection-row{grid-template-columns:2fr 2fr 1fr;width:100%;padding:10px 4px;text-align:start;background:var(--surface);color:var(--text);border:0;border-bottom:1px solid var(--line);font-size:12px}
 .selection-row:hover{background:var(--shell-hover)}
+.sys-panel{padding:12px;overflow-wrap:anywhere}.sys-tabs,.sys-content{display:flex;flex-wrap:wrap;gap:8px}
+.sys-tabs .button{white-space:normal}.sys-tabs [aria-pressed=true]{border-color:var(--primary);background:var(--shell-hover)}
+.sys-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+.sys-content>p{grid-column:1/-1}.sys-card{border:1px solid var(--line);background:var(--surface);border-radius:10px;display:grid;gap:6px;padding:12px}
+.sys-card small{color:var(--muted)}.sys-card strong{font-size:.9rem}

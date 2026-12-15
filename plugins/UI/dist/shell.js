@@ -53,7 +53,7 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
   const reserved=node("p","shell-reserved");
   const status=stateView("unavailable","");status.id="status";
   placeholder.append(ghost,title,reserved,status);
-  const permission=createPermission({tr,offline}),logs=createLogManager({tr,offline,logSync});const lists=createListManager({tr,navigate,gateway});workspace.append(crumb,placeholder,permission.root,logs.root,lists.root);
+  const permission=createPermission({tr,offline}),logs=createLogManager({tr,offline,logSync});const lists=createListManager({tr,navigate,gateway});const system=systemPanel(tr,gateway);workspace.append(system.root,crumb,placeholder,permission.root,logs.root,lists.root);
   layout.append(side,edge,workspace);
   const foot=node("footer","shell-foot");foot.append(node("span","","CLUSTER MEMORY"),node("span","","UI V1.3"));
   body.classList.add("shell-app");body.replaceChildren(top,layout,foot);
@@ -70,7 +70,7 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
     crumb.textContent="Memory / "+tr(active);title.textContent=tr(active);reserved.textContent=tr("placeholder");
     status.textContent=tr(offline?"unavailable":"noLive");
     status.dataset.code=offline?"NOT_CONNECTED":"RESERVED";
-    placeholder.hidden=active==="permission"||active==="log"||active==="tags"||active==="grammars";lists.root.hidden=active!=="tags"&&active!=="grammars";permission.root.hidden=active!=="permission";logs.root.hidden=active!=="log";
+    system.root.hidden=active!=="system";if(active==="system")void system.show();else system.stop();placeholder.hidden=active==="system"||active==="permission"||active==="log"||active==="tags"||active==="grammars";lists.root.hidden=active!=="tags"&&active!=="grammars";permission.root.hidden=active!=="permission";logs.root.hidden=active!=="log";
     if(active==="permission")permission.render();else permission.close();
     if(active==="log")logs.activate();else logs.deactivate();
     if(active==="tags"||active==="grammars")lists.activate(active==="tags"?"tag":"grammar");else lists.deactivate();
@@ -88,4 +88,58 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
   }
   window.addEventListener("hashchange",syncHash);syncHash();render();
   return {render,navigate,dispose(){disposed=true;logs.deactivate();lists.deactivate();window.removeEventListener("hashchange",syncHash);}};
+}
+
+function systemPanel(tr,gateway){
+ const root=node("section","sys-panel"),tabs=node("div","sys-tabs"),content=node("div","sys-content");
+ root.append(tabs,node("p","sl-notice",tr("sysLimit")),content);
+ let current="sysOverview",controller,epoch=0;
+ const routes={sysOverview:"runtime.status",sysSpaces:"spaces.list",sysAgent:"agents.status",sysPerf:"metrics.read",sysDiag:"owner.descriptor"};
+ function stop(){epoch++;controller?.abort();content.replaceChildren();}
+ async function show(key=current){
+  stop();current=key;const run=epoch;controller=new AbortController();
+  root.children[1].textContent=tr("sysLimit");tabs.replaceChildren();
+  for(const id of Object.keys(routes)){
+   const t=button(tr(id),()=>show(id),"button");t.dataset.panel=id;t.setAttribute("aria-pressed",String(id===key));tabs.append(t);
+  }
+  tabs.append(button(tr("sysRefresh"),()=>show()));
+  const status=node("p","sl-notice",tr("slLoading"));status.setAttribute("role","status");content.append(status);
+  function card(label,value){
+   const tile=node("div","sys-card");
+   tile.append(node("small","",label),node("strong","",value==null?tr("sl_unavailable"):String(value)));
+   content.append(tile);
+  }
+  const start=performance.now();
+  const response=await gateway?.request(routes[key],{},controller.signal);
+  if(run!==epoch)return;
+  const data=response?.ok?response.data:null;
+  status.textContent=data?tr("slReady"):tr("sl_unavailable");
+  if(key==="sysOverview"){
+   card("MainCore",data?.maincore);card("B · V",data?.policy_version);
+   for(const id of ["A","B","C","D","E","F","G","RDS","CLIHelp","HTTPGateway","UI"])card(id,data?.components?.[id]);
+  }else if(key==="sysSpaces"){
+   if(data?.spaces?.length===0)status.textContent=tr("empty");
+   for(const space of data?.spaces??[])card(space.storage_id,space.state);
+  }else if(key==="sysAgent"){
+   card("RWXD",data?.rwxd);card("UTC",data?.expires?new Date(data.expires*1000).toISOString():null);
+   const revoke=button(tr("sysRevoke"),async()=>{
+    if(!confirm(tr("sysRevoke")))return;
+    revoke.disabled=true;
+    if(await gateway.revoke())location.replace(location.pathname);
+    else status.textContent=tr("slFailed");
+   });
+   revoke.disabled=!gateway?.revoke;content.append(revoke);
+  }else if(key==="sysPerf"){
+   if(data)card("HTTP · ms",(performance.now()-start).toFixed(1));
+   for(const k of ["requests","active","bytes","bytes_per_second","cpu_seconds","rss_bytes","DFCS"])card(k,data?.[k]);
+   requestAnimationFrame(a=>requestAnimationFrame(b=>{if(run===epoch)card("UI · ms",(b-a).toFixed(2));}));
+  }else{
+   card("HTTP",gateway?location.origin:null);card("B · V",data?.policy_version);
+   card("Owner · Ed25519",data?.enabled);card("Owner · IPC",null);
+   for(const action of ["sysStop","sysUpdate"]){
+    const x=button(tr(action),()=>{});x.disabled=true;x.title=tr("sysLimit");content.append(x);
+   }
+  }
+ }
+ return {root,show,stop};
 }
