@@ -148,6 +148,107 @@ class Preview(unittest.TestCase):
             self.assertEqual(m["p95_ms"],1448)
             self.assertEqual(m["p99_ms"],1489)
 
+    def test_mutation_surface_remains_disabled_and_no_policy_change(self):
+        key=self.gateway()
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        before=call("B","ui.descriptor",{})
+        routes=json.loads((ROOT/"plugins/HTTPGateway/route_manifest.json").read_text("utf-8"))
+        writes=[route.split(" ",1)[1].removeprefix("/api/v1/") for route in routes if route.startswith("POST ")]
+        self.assertGreaterEqual(len(writes),8)
+        for route in writes:
+            with self.subTest(route=route):
+                self.assertEqual(self.ask(route,"{}")[0],501)
+                self.assertEqual(self.ask(route,"{}",extra={"X-CM-CSRF":"invalid"})[0],403)
+        self.assertEqual(call("B","ui.descriptor",{}),before)
+        for route in ("unknown","metrics?target=MainCore&operation=init","dfcs/stats?session_id=other"):
+            with self.subTest(route=route):
+                self.assertIn(self.ask(route)[0],(400,404))
+        self.assertEqual(self.ask("metrics",extra={"Sec-Fetch-Site":"cross-site"})[0],403)
+        self.assertEqual(self.ask("metrics",extra={"Origin":"http://localhost:8000"})[0],403)
+        self.assertEqual(self.ask("metrics")[0],200)
+
+    def test_revocation_during_inflight_core_read(self):
+        # Actual HTTP and MainCore read, with a deterministic test-only pause
+        # at the return boundary; not an OS-isolation test.
+        call("MainCore","init",{"roots":[],"hosts":[]})
+        auth.enroll()
+        auth.open_session("1000")
+        started=threading.Event()
+        resume=threading.Event()
+        armed=threading.Event()
+        def reader(target,op,payload,*args,**kw):
+            result=call(target,op,payload,*args,**kw)
+            if armed.is_set() and target=="MainCore" and op=="status":
+                started.set()
+                if not resume.wait(8):raise RuntimeError("Test barrier timeout")
+            return result
+        server,key=create_server(0,reader=reader)
+        worker=threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.server=server
+        self.headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        armed.set()
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+            pending=pool.submit(self.ask,"status")
+            try:
+                self.assertTrue(started.wait(5))
+                self.assertEqual(self.ask("session/revoke","")[0],200)
+            finally:resume.set()
+            code,_,body=pending.result(timeout=10)
+        self.assertEqual(code,403)
+        self.assertNotIn("data",json.loads(body))
+        self.assertEqual(self.ask("status")[0],403)
+
+    def test_sse_slot_pressure_preserves_metrics_admission(self):
+        # Hold four real SSE requests at their authorized core-read return
+        # boundary. This tests admission isolation, not slow TCP receivers.
+        call("MainCore","init",{"roots":[],"hosts":[]})
+        auth.enroll()
+        auth.open_session("1000")
+        entered=threading.Event()
+        release=threading.Event()
+        lock=threading.Lock()
+        count=0
+        def reader(target,op,payload,*args,**kw):
+            nonlocal count
+            result=call(target,op,payload,*args,**kw)
+            if target=="MainCore" and op=="log.browse" and payload=={"head":"1"}:
+                with lock:
+                    count+=1
+                    if count>=4:entered.set()
+                if not release.wait(12):raise RuntimeError("Test barrier timeout")
+            return result
+        server,key=create_server(0,reader=reader)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.server=server
+        self.headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        def stream(_):
+            return self.ask("events",extra={"Last-Event-ID":"999999999"})
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            pending=[pool.submit(stream,i) for i in range(4)]
+            try:
+                self.assertTrue(entered.wait(8))
+                self.assertEqual(stream(5)[0],429)
+                self.assertEqual(self.ask("metrics")[0],200)
+            finally:release.set()
+            for future in pending:
+                code,_,body=future.result(timeout=15)
+                self.assertEqual(code,200)
+                self.assertIn(b"event: reset",body)
+        self.assertEqual(stream(6)[0],200)
+
     def test_lifecycle(self):
         def cli(*args):
             out=subprocess.check_output([sys.executable,str(ROOT/"cm.py"),*args],cwd=self.base,timeout=40)

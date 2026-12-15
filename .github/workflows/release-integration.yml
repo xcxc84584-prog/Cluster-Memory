@@ -121,3 +121,15 @@ jobs:
       - name: ABC RC3 regression
         if: success() || failure()
         run: python -m unittest discover -s tests -p test_abc_stage_rc3.py -v
+
+      - name: Real 1 GiB native stream qualification
+        if: runner.os == 'Windows' && success() && github.event_name == 'pull_request' && github.head_ref == 'dev/2prd-05-qualification'
+        shell: pwsh
+        run: python tests/real_stream_qualification.py --gib 1 --work-dir "$env:RUNNER_TEMP" --report real-stream-measurement.json
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows' && always() && github.event_name == 'pull_request' && github.head_ref == 'dev/2prd-05-qualification'
+        with:
+          name: real-stream-qualification-windows
+          path: real-stream-measurement.json
+          if-no-files-found: warn
+          retention-days: 5
