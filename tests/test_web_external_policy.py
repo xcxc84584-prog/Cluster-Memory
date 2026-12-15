@@ -12,6 +12,24 @@ from plugins.OwnerBroker.external_review import prepare_patch,inspect
 from plugins.OwnerBroker.tasks.OB_T002 import ReadReview
 
 class ExternalPolicy(unittest.TestCase):
+    def test_stream_writeback(self):
+        import io
+        from linker.write_stream import stage
+        self.replace([self.row(self.folder,"folder","1100_auto")])
+        p=dict(storage_id="folder",resource="large.txt")
+        data=b"abcdef"*800000
+        with stage(io.BytesIO(data)) as d:
+            self.signed("native.create",dict(p,data=d))
+        before=self.signed("native.revision",p)
+        with stage(io.BytesIO(data)) as d:
+            req=dict(p,expected_revision=before["revision"],expected_sha256=before["sha256"],offset=90000,length=70000,data=d)
+            self.denied("HASH_MISMATCH","native.patch",dict(req,data=dict(d,sha256="0"*64)))
+            out=self.signed("native.patch",req)
+        self.assertEqual((self.folder/"large.txt").read_bytes(),data[:90000]+data+data[160000:])
+        self.assertEqual((Path(out["recovery"])/"previous.bin").read_bytes(),data)
+        with stage(io.BytesIO(data)) as d:
+            self.signed("native.replace",dict(p,data=d,expected_sha256=out["sha256"]))
+        self.assertEqual((self.folder/"large.txt").read_bytes(),data)
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
         self.root=Path(tmp.name).resolve()
@@ -338,6 +356,23 @@ class ExternalPolicy(unittest.TestCase):
             repair=dict(p,start_offset=0,end_offset=6,expected_range_sha256=hashlib.sha256(b"ALPHA!").hexdigest())
             with self.assertRaises(Fault) as err:execute(plugin,"reindex",dict(repair,expected_range_sha256="0"*64),auth.session())
             self.assertEqual(err.exception.code,"VERSION_CONFLICT")
+            if plugin=="D":
+                from plugins.HTTPGateway.tasks.HG_T006 import AE
+                from plugins.HTTPGateway.tasks.HG_T005 import Scope
+                import secrets
+                # Real signed core via the HTTP projection; no mock proof.
+                scope=Scope(call)
+                request=dict(kind="tag",view="plan",**entries[plugin],
+                             expected_sha256=p["expected_sha256"],expected_binding=p["expected_binding"],
+                             instance_id="i",data_id="d",target_resource=target["resource"],
+                             start_offset="0",end_offset="6")
+                before=(self.folder/"tag.json").read_bytes()
+                plan=AE(request,scope,secrets.token_hex(16))
+                self.assertEqual(plan["text"],"ALPHA!")
+                self.assertEqual(plan["target_identity"],"VERIFIED_NEW_RANGE")
+                self.assertFalse(plan["mutation_authorized"])
+                self.assertEqual(plan["proposal"]["parameters"],repair)
+                self.assertEqual((self.folder/"tag.json").read_bytes(),before)
             result=cli(plugin,"reindex",repair) if plugin=="D" else execute(plugin,"reindex",repair,auth.session())
             self.assertEqual(result["grammar_key_updated"],plugin=="E")
             with self.assertRaises(Fault) as err:execute(plugin,"retrieve",p,auth.session())

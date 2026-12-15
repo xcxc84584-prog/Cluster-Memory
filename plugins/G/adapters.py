@@ -96,7 +96,7 @@ def read(c,s,p):
             row=select(c.grant.get('external_rules') or [],path)
             if row and masks(row['permission'])[2]&8:
                 from .external_mutation import sample
-                observed=sample(path);require(owned(c,path,observed),'ACCESS_DENIED','Agent provenance changed');data=observed[2][off:off+size]
+                observed=sample(path,(off,size));require(owned(c,path,observed),'ACCESS_DENIED','Agent provenance changed');data=observed[2]
             else:
                 with path.open('rb') as f: f.seek(off); data=f.read(size)
         else:

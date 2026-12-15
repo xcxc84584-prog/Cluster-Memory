@@ -31,6 +31,8 @@ class GuideParser(argparse.ArgumentParser):
 
 def build_parser():
     ap=GuideParser(prog='cm',allow_abbrev=False); sp=ap.add_subparsers(dest='group',required=True)
+    agent=sp.add_parser('agent').add_subparsers(dest='action',required=True)
+    agent.add_parser('run').add_argument('--stdin',action='store_true',required=True)
     i=sp.add_parser('init'); i.add_argument('--root',action='append',default=[]); i.add_argument('--host',action='append',default=[]); i.add_argument('--diagnostic-read',action='store_true'); i.add_argument('--activity-certificates',action='store_true',help='Owner initialization: activity-based certificates with bounded idle and absolute lifetime'); i.add_argument('--maintenance',action='store_true',help='Owner initialization: allow bounded internal expired-data maintenance')
     i.add_argument('--owner-policy-public-key',help='Owner initialization: external Ed25519 public key only; no private key')
     i.add_argument('--index-management',action='store_true',help='Owner initialization: private D/E index CRUD')
@@ -227,6 +229,10 @@ def main():
                     p['data']=base64.b64encode(raw).decode('ascii')
                     p.setdefault('data_id','payload');p.setdefault('encoding','utf8')
                 result=call('A','command.prepare',p)
+        elif group=='agent':
+            from linker.agent_flow import execute
+            from linker.abc_wire import decode,MAX_FRAME
+            result=execute(decode(sys.stdin.buffer.read(MAX_FRAME+1)),auth.session())
         elif group=='abc':
             from linker.abc_wire import decode,MAX_FRAME
             if a.get('file'):
@@ -247,8 +253,8 @@ def main():
                 p={k:v for k,v in a.items() if k not in ('id','format','stdin')}
                 p.update(storage_id=a['id'],format_ref=a['format'])
                 for k in ('start_coordinate','end_coordinate'):p[k]=decode(p[k].encode('utf8'))
-                raw=sys.stdin.buffer.read(65537)
-                result=execute(p,raw,auth.session())
+                from linker.write_stream import stage
+                with stage(sys.stdin.buffer) as raw:result=execute(p,raw,auth.session())
             elif action=='calibrate':
                 p={k:v for k,v in a.items() if k not in ('storage','resource') and v is not None}
                 p.update(S=a['storage'],F=a['resource'])
@@ -291,9 +297,11 @@ def main():
             if 'id' in p: p['storage_id']=p.pop('id')
             if op=='format.declare': p={'format':json.loads(Path(p['file']).read_text(encoding='utf-8-sig') if 'file' in p else sys.stdin.read(1048577).lstrip('\ufeff'))}
             if op in ('native.create','native.replace','native.patch'):
-                import base64
-                p.pop('stdin');raw=sys.stdin.buffer.read(65537);require(len(raw)<=65536,'RESOURCE_LIMIT','Writeback limited to 65536 bytes');p['data']=base64.b64encode(raw).decode('ascii')
-            if op=='native.stream':
+                from linker.write_stream import stage
+                p.pop('stdin')
+                with stage(sys.stdin.buffer) as descriptor:
+                    result=call('G',op,dict(p,data=descriptor),session=auth.session())
+            elif op=='native.stream':
                 from stream_client import download
                 destination=p.pop('out'); result=download(p,auth.session(),destination)
             else: result=call('G',op,p,session=auth.session())

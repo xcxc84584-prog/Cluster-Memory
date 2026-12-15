@@ -16,6 +16,39 @@ import security_client as auth
 ROOT=Path(__file__).resolve().parents[1]
 FMT="builtin-local@1.0.0"
 class AgentIntegration(unittest.TestCase):
+    def test_agent_cli_crud(self):
+        self.owner("bootstrap",max_rwxd="1111")
+        self.owner("replace",grants=[dict(S="S",F="F",environment_id=self.eid,rwxd="1101",can_create=True)])
+        self.session("1101")
+        def run(**kw):return self.cli("agent","run","--stdin",body=kw)
+        m=run(operation="CREATE",operation_id="start",storage="S",name="F",text="alpha beta")["result"]["manifest"]
+        decl=dict(id="topic",revision=1)
+        for plugin in ("d","e"):
+            self.index(plugin,"declare",dict(operation_id="declare",id="topic",name="Topic",description="Integration topic"))
+        for i,op in enumerate(("UPDATE","DELETE")):
+            self.owner("adopt",S="S",F="F",V=m["V"],P=m["P"],origin=i+1,start=0,end=5,permission="1101_auto")
+            m=self.manifest()
+            if not i:
+                self.owner("gap",S="S",F="F",V=m["V"],P=m["P"],position=0,permission="0100_auto")
+                m=self.manifest()
+            span=self.span(m,0,5)
+            data=[dict(id="text",element=span)]
+            body=dict(key=span,data=data,describe=[dict(target="text",declaration=decl)]) if i else dict(declaration=decl,data=data)
+            plugin="e" if i else "d"
+            self.index(plugin,"put",dict(operation_id="put",id="entry",body=body))
+            query=dict(key=span,mode="EXACT") if i else dict(declaration=decl)
+            sel=dict(index=plugin.upper(),query=dict(query,after="",limit=1),entry="entry",item="text")
+            read=run(operation="READ",operation_id="read",**sel)
+            self.assertEqual(base64.b64decode(read["data"]),b"ALPHA" if i else b"alpha")
+            req=dict(sel,operation=op,operation_id="change"+str(i),pin=read["pin"])
+            if not i:req["text"]="ALPHA"
+            self.cli("agent","run","--stdin",body=dict(req,pin={}),error="VERSION_CONFLICT")
+            result=run(**req)
+            m=result["result"]["manifest"]
+            self.assertEqual(m["size"],5 if i else 10)
+            events=self.cli("log","--trace-id",result["trace_id"],"--limit","100")
+            self.assertIn("after_revision",json.dumps(events))
+            self.assertIn("index.retrieve",json.dumps(events))
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
         self.base=Path(tmp.name);self.files=self.base/"allowed";self.files.mkdir()

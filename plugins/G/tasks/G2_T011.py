@@ -39,7 +39,7 @@ def AE(c,p):
                 data=f.read(before.st_size+1)
                 require(len(data)==before.st_size,"REVISION_CHANGED","Source size changed")
             if agent_read_rule(c,path):
-                observed=sample(path)
+                observed=sample(path,(0,len(data) if data is not None else 0))
                 require(owned(c,path,observed) and (data is None or observed[2]==data),
                         "ACCESS_DENIED","Agent provenance changed during F snapshot")
             require(identity(f)==key and path_identity(path)==key,

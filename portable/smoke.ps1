@@ -18,6 +18,7 @@ try {
     if((Invoke-ClusterCli status).maincore -ne 'ready'){throw 'Core unavailable'}
     if((Invoke-ClusterCli doctor).assets -ne 'VERIFIED_LOCAL_HASHES'){throw 'UI mismatch'}
     Invoke-ClusterCli help describe ui
+    Invoke-ClusterCli help describe agent run
     Invoke-ClusterCli restart
 } finally {
     Invoke-ClusterCli stop

@@ -70,7 +70,7 @@ def handle(c,op,p,pol):
         require(valid_mac(row[1],{'session_id':sid,'request':unsigned(r)},a.get('tag')),'INVALID_MAC','Request authentication failed')
         rid=hexstr(r.get('request_id'),32); trace=hexstr(r.get('trace_id'),32); operation=r.get('operation'); require(isinstance(operation,str) and len(operation)<100,'INVALID_AUTH','Invalid operation')
         require(not c.execute('SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?',(sid,rid)).fetchone(),'REPLAY_DENIED','Request already accepted')
-        expiry=min(row[3],now+(pol.get('stream_request_ttl',1800) if operation=='native.stream' else pol.get('request_ttl',120)))
+        expiry=min(row[3],now+(pol.get('stream_request_ttl',1800) if operation in ('native.stream','native.create','native.replace','native.patch','native.delete','native.revision','native.range') else pol.get('request_ttl',120)))
         granted=row[2]
         if r['target']=='G':
             if operation in ('maintenance.tick','maintenance.status'):

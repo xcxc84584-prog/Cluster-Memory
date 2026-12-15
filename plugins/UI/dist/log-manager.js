@@ -36,7 +36,15 @@ export function createLogManager({tr,offline,logSync=null}){
   const q=node("input","pm-input");q.type="search";q.id="lm-keyword";q.value=keyword;q.placeholder=tr("lmSearch");q.setAttribute("aria-label",tr("lmSearch"));q.maxLength=4096;q.addEventListener("input",()=>{keyword=q.value;operation="";clearTimeout(debounce);syncEpoch++;controller?.abort();result=null;renderResults();debounce=setTimeout(refresh,180);});
   const f=btn("lmFilter",()=>{filterDraft={...filters};facets=null;facetState="lmFacetLoading";open("filter",f);void loadFacets();});f.id="lm-filter";
   const clear=btn("lmClear",()=>{filters=emptyFilters();keyword="";start="";end="";range={start:null,end:null};operation="";page=0;render();refresh();});
-  search.append(q,f,clear);
+  const trace=btn("lmTrace",()=>{
+   const id=q.value.trim();
+   if(!id||id.length>128){q.focus();return;}
+   operation=id;keyword="";filters=emptyFilters();start="";end="";range={start:null,end:null};
+   close();render();refresh();
+  });
+  trace.id="lm-find-trace";trace.disabled=!q.value.trim();
+  q.addEventListener("input",()=>{trace.disabled=!q.value.trim()||q.value.trim().length>128;});
+  search.append(q,f,clear);tools.append(trace);
   const dayControls=node("div","lm-day");const shift=n=>{day=dateKey(dayRange(day).start+n*86400000);render();refresh();};
   const prev=button("‹",()=>shift(-1)),next=button("›",()=>shift(1));prev.setAttribute("aria-label",tr("lmPrevious"));next.setAttribute("aria-label",tr("lmNext"));
   const date=node("input","pm-input");date.type="date";date.value=day;date.setAttribute("aria-label",tr("lmDay"));date.addEventListener("change",()=>{try{dayRange(date.value);day=date.value;refresh();}catch{note("lmInvalidTime");}});
@@ -87,7 +95,9 @@ export function createLogManager({tr,offline,logSync=null}){
    if(batch){const check=node("input","");check.type="checkbox";check.checked=selected.has(r.id);check.setAttribute("aria-label",r.id);check.addEventListener("change",()=>{if(check.checked&&selected.size>=10000){note("lmSelectionLimit");renderResults();return;}check.checked?selected.add(r.id):selected.delete(r.id);renderResults();});line.append(check);}
    const body=button("",()=>{detail=r;open("detail",body);},"lm-event");
    const meta=node("div","lm-meta");const level=node("span","lm-level",r.level);level.dataset.level=r.level;meta.append(node("span","",r.time===null?tr("lmUnknownTime"):dateKey(r.time)+" "+timeKey(r.time)),level);
-   const msg=node("div","lm-message",r.message||r.raw.type||r.id);
+   const msg=node("div","lm-message",r.message||[r.raw.operation||r.raw.ec_id||r.raw.type,r.raw.status].filter(v=>typeof v==="string").join(" · ")||r.id);
+   const before=r.raw.before_revision||r.raw.before_sha256,after=r.raw.after_revision||r.raw.after_sha256;
+   if(before||after)msg.append(node("div","lm-notice",[before,after].map(x=>typeof x==="string"?x.slice(0,12):"—").join(" → ")));
    const info=node("div","lm-meta",[componentLabel(r.component),r.agent,r.method,r.status??"",r.duration===null?"":r.duration+" ms"].filter(x=>x!=="").join(" · "));
    body.append(meta,msg,info);line.append(body);list.append(line);
   }
@@ -108,7 +118,7 @@ export function createLogManager({tr,offline,logSync=null}){
   }
   if(modal==="detail"){
    head("lmDetail");const r=detail;dialog.append(node("p","lm-message",r.message),node("pre","lm-json",JSON.stringify(r.raw,null,2)));
-   if(r.operation){const chain=node("div","lm-chain-preview"),load=btn("lmChainPreview",async()=>{if(watermark===null||!logSync.collectRows)return;load.disabled=true;chainController?.abort();const ctl=new AbortController();chainController=ctl;const token=watermark;chain.textContent=tr("lmSyncing");try{const rows=await logSync.collectRows({operation:r.operation,through:token,order:"asc"},ctl.signal);if(ctl.signal.aborted||modal!=="detail"||detail!==r)return;const map=new Map(),ambiguous=new Set();for(const x of rows){const id=x.raw.event_id;if(typeof id==="string"&&id){if(map.has(id))ambiguous.add(id);else map.set(id,x.id);}}const linked=rows.map(x=>({...x,parent:x.parent?(ambiguous.has(x.parent)?"unresolved:"+x.parent:map.get(x.parent)??"unresolved:"+x.parent):""}));const ordered=eventChain({rows:linked},r.operation);chain.replaceChildren(node("p","lm-notice",tr(ordered.incomplete?"lmChainIncomplete":"lmChainVisible")+" · "+ordered.rows.length));const ol=node("ol","lm-chain");for(const x of ordered.rows.slice(0,100))ol.append(node("li","",x.id+" · "+(x.message||x.raw.type||"")));chain.append(ol);if(ordered.rows.length>100)chain.append(node("p","lm-notice",tr("lmChainLimited")));}catch{if(!ctl.signal.aborted)chain.textContent=tr("lmExportFailed");}finally{if(!ctl.signal.aborted)load.disabled=false;}});dialog.append(node("h3","","Event Chain"),node("p","lm-notice",tr("lmTraceGlobal")),load,chain);dialog.append(btn("lmTrace",()=>{operation=r.operation;start="";end="";range={start:null,end:null};close();render();refresh();}));}
+   if(r.operation){const chain=node("div","lm-chain-preview"),load=btn("lmChainPreview",async()=>{if(watermark===null||!logSync.collectRows)return;load.disabled=true;chainController?.abort();const ctl=new AbortController();chainController=ctl;const token=watermark;chain.textContent=tr("lmSyncing");try{const rows=await logSync.collectRows({operation:r.operation,through:token,order:"asc"},ctl.signal);if(ctl.signal.aborted||modal!=="detail"||detail!==r)return;const map=new Map(),ambiguous=new Set();for(const x of rows){const id=x.raw.event_id;if(typeof id==="string"&&id){if(map.has(id))ambiguous.add(id);else map.set(id,x.id);}}const linked=rows.map(x=>({...x,parent:x.parent?(ambiguous.has(x.parent)?"unresolved:"+x.parent:map.get(x.parent)??"unresolved:"+x.parent):""}));const ordered=eventChain({rows:linked},r.operation);chain.replaceChildren(node("p","lm-notice",tr(ordered.incomplete?"lmChainIncomplete":"lmChainVisible")+" · "+ordered.rows.length));const ol=node("ol","lm-chain");for(const x of ordered.rows.slice(0,100))ol.append(node("li","",x.id+" · "+(x.message||x.raw.type||"")));chain.append(ol);if(ordered.rows.length>100)chain.append(node("p","lm-notice",tr("lmChainLimited")));}catch{if(!ctl.signal.aborted)chain.textContent=tr("lmExportFailed");}finally{if(!ctl.signal.aborted)load.disabled=false;}});dialog.append(node("h3","","Event Chain"),node("p","lm-notice",tr("lmTraceGlobal")),load,chain);dialog.append(btn("lmTrace",()=>{operation=r.operation;keyword="";filters=emptyFilters();start="";end="";range={start:null,end:null};close();render();refresh();}));}
    return;
   }
   const deleting=modal==="delete";head(deleting?"lmDelete":"lmDownload");

@@ -7,7 +7,7 @@ def route(r):
     module=ROUTES.get(r.get('target')); require(module,'TARGET_NOT_FOUND','Unknown plugin')
     try:
         env=dict(os.environ,CM_TRANSPORT='oneshot',CM_GF_CONTROL='oneshot') if r['target'] in ('CLIHelp','CLIManifest','A','B','UI') else None
-        p=subprocess.run([sys.executable,'-m',module],input=json.dumps(r),text=True,encoding='utf-8',capture_output=True,cwd=ROOT,env=env,timeout=100); result=json.loads(p.stdout)
+        p=subprocess.run([sys.executable,'-m',module],input=json.dumps(r),text=True,encoding='utf-8',capture_output=True,cwd=ROOT,env=env,timeout=None if module=="plugins.G" and r["operation"] in ("native.create","native.replace","native.patch","native.delete","native.revision","native.range") else 100); result=json.loads(p.stdout)
     except (ValueError,OSError,subprocess.TimeoutExpired): raise Fault('PLUGIN_UNAVAILABLE','Plugin process unavailable')
     require(result.get('request_id')==r.get('request_id'),'PROTOCOL_ERROR','Plugin response mismatch'); return result
 if __name__=='__main__':

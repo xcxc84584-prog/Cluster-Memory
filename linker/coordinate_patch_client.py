@@ -8,7 +8,7 @@ from linker.b_policy_wire import hex_value
 
 def execute(p,raw,session):
     require(os.name=="nt","UNSUPPORTED_PLATFORM","Integrated C/F/G coordinate patch requires Windows")
-    require(type(raw) is bytes and len(raw)<=65536,"RESOURCE_LIMIT","Bounded binary stdin required")
+    require(type(raw) in (bytes,dict),"RESOURCE_LIMIT","Bounded binary stdin required")
     start,end=point(p["start_coordinate"]),point(p["end_coordinate"])
     require(all(start[k]==end[k] for k in ("S","F","V")) and start["S"]==p["storage_id"],
             "INVALID_REQUEST","Both endpoints must name the same pinned resource")
@@ -24,9 +24,9 @@ def execute(p,raw,session):
                 "PROTOCOL_ERROR","C geometry reply mismatch")
         return out["address"]
     a=reverse(start);z=reverse(end)
-    require(0<=a<=z<=65536,"OUT_OF_BOUNDS","Invalid bounded range")
+    require(0<=a<=z,"OUT_OF_BOUNDS","Invalid bounded range")
     result=call("G","native.patch",dict(storage_id=p["storage_id"],resource=p["resource"],offset=a,length=z-a,
                 expected_revision=start["V"],expected_sha256=p["expected_sha256"],
-                data=base64.b64encode(raw).decode("ascii")),trace,session=session)
+                data=raw if isinstance(raw,dict) else base64.b64encode(raw).decode("ascii")),trace,session=session)
     return dict(result,trace_id=trace,geometry=dict(start=start,end=end,offset=a,length=z-a),
                 geometry_authorization="READ_VERIFIED",write_authority="G")

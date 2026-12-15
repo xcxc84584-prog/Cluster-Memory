@@ -35,7 +35,7 @@ def AE(c,p):
             raw=h.read(size+1)
             require(len(raw)==size and ident(h)==(size,key),"REVISION_CHANGED","List changed during read")
             if agent_read_rule(c,path):
-                observed=sample(path)
+                observed=sample(path,(0,size))
                 require(owned(c,path,observed) and raw==observed[2],"ACCESS_DENIED","Agent provenance changed during List snapshot")
             with resource(c,s,p["resource"]).open("rb") as check:
                 require(ident(check)==(size,key),"REVISION_CHANGED","List source replaced")

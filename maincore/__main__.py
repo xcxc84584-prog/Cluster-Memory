@@ -44,7 +44,20 @@ def dispatch(r):
             if op=='abc.execute':
                 from .abc_beta import execute
                 try:
-                    return execute(c,r,pol,state_dir(),db)
+                    result=execute(c,r,pol,state_dir(),db)
+                    import datetime
+                    cmd=p["command"]
+                    manifest=result.get("manifest") or {}
+                    try:
+                        trlog_store.append(c,[dict(timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                            type="USER_OPERATION",plugin="MainCore",ec_id="abc.execute",status="success",
+                            operation=cmd["operation"],before_revision=cmd.get("expected_current_revision"),
+                            after_revision=manifest.get("V"),iteration=manifest.get("I"),
+                            request_id=r["request_id"],trace_id=r["trace_id"])])
+                        c.commit()
+                    except sqlite3.Error as err:
+                        raise Fault("OUTCOME_UNKNOWN","ABC completed; check receipt before retry") from err
+                    return result
                 except Fault as exc:
                     c.rollback()
                     loc=(exc.detail or {}).get("location",{})

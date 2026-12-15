@@ -69,6 +69,17 @@ def summary(g,token,key,r):
                 configured_total_cache_bytes=INDEX_CACHE_KIB*1024,index_admission_slots=GF_INDEX_SLOTS,
                 index_schema=json.loads(r[0])["schema"] if r else SCHEMA)
 
+def checkpoint_pair(blob,reverse,a,b):
+    # Binary search packed records directly, without building per-query arrays.
+    n=len(blob)//RECORD.size
+    def at(i):return RECORD.unpack_from(blob,i*RECORD.size)
+    def key(i):
+        point=at(i)
+        return point[1:3] if reverse else point[0]
+    pos=bisect.bisect_right(range(n),(a,b) if reverse else a,key=key)-1
+    check(pos>=0,"INDEX_CORRUPT","F3.INDEX","Missing preceding checkpoint")
+    return at(pos),at(pos+1)[0] if pos+1<n else None
+
 def operation(r,sid,g,checkpoint):
     p=r["payload"];op=r["operation"]
     check(g["size"]<=SOURCE_MAX,"RESOURCE_LIMIT","F3.INDEX","Source exceeds 1 TiB")
@@ -109,13 +120,9 @@ def operation(r,sid,g,checkpoint):
             blob,digest=got
             check(0<len(blob)<=INDEX_SEGMENT//STEP*32+64 and len(blob)%32==0 and hashlib.sha256(blob).hexdigest()==digest,
                   "INDEX_CORRUPT","F3.INDEX","Index segment integrity mismatch")
-            points=list(RECORD.iter_unpack(blob))
-            keys=[(x[1],x[2]) if reverse else x[0] for x in points]
-            pos=bisect.bisect_right(keys,(a,b) if reverse else a)-1
-            check(pos>=0,"INDEX_CORRUPT","F3.INDEX","Missing preceding checkpoint")
-            point=points[pos]; off=point[0]
-            # Stop exactly at next verified scalar checkpoint or EOF, not a truncated arbitrary byte window.
-            next_p=points[pos+1][0] if pos+1<len(points) else c.execute("SELECT min(first_p) FROM segments WHERE id=? AND first_p>?",(key,off)).fetchone()[0]
+            point,next_p=checkpoint_pair(blob,reverse,a,b)
+            off=point[0]
+            if next_p is None:next_p=c.execute("SELECT min(first_p) FROM segments WHERE id=? AND first_p>?",(key,off)).fetchone()[0]
             end=g["size"] if next_p is None else next_p
             length=end-off
             check(0<length<=INDEX_WINDOW and end<=g["size"],"INDEX_CORRUPT","F3.INDEX","Checkpoint range outside budget")

@@ -1,4 +1,5 @@
 # Cluster Memory v0.1.6-alpha-win1
+See [Agent CRUD, streamed writes and Windows portable startup](docs/AGENT-STREAM.md) for this candidate.
 
 ## Local Web development preview
 
