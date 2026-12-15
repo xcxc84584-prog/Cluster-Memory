@@ -1,6 +1,6 @@
 /** Permission Manager V1.4: authorized registry integration; policy draft is not authority. */
 import {node,button,dropdown,closeDropdown,icon} from "./components.js";
-import {BITS,MODES,newDraft,addMount,effective,encodeRule,toggleBit,toggleAll,previewRules,commitRules,previewUnmount,commitUnmount,visibleRows} from "./permission-model.js";
+import {BITS,MODES,newDraft,addMount,effective,encodeRule,decodeRule,toggleBit,toggleAll,previewRules,commitRules,previewUnmount,commitUnmount,visibleRows} from "./permission-model.js";
 export function createPermission({tr,offline,gateway=null}){
  const root=node("section","pm-page");root.setAttribute("aria-label",tr("permission"));
  const heading=node("div","pm-heading");const title=node("h2","");const demo=node("span","pm-demo","UI ONLY");heading.append(title,demo);
@@ -9,7 +9,7 @@ export function createPermission({tr,offline,gateway=null}){
  const dialog=node("dialog","pm-dialog");dialog.setAttribute("aria-labelledby","pm-dialog-title");root.append(dialog);
  let s=newDraft(),expanded=new Set(),checks=new Set(),batch=false,query="",filter="all",last=null,modal=null,trigger=null,draft=null,mode="auto",picked=[],pending=null,kind="folder",path="",errorCode=null;
  const live=!offline&&!!gateway;
- let active=false,busy=false,loading=false,canMount=false,canUnmount=false,epoch=0,liveStatus="";
+ let active=false,busy=false,loading=false,canMount=false,canUnmount=false,epoch=0,liveStatus="",reviewState=null,policyVersion=null,policyEnabled=false;
  const selected=()=>s.nodes.filter(n=>checks.has(n.id));
  const byId=id=>s.nodes.find(n=>n.id===id);
  const btn=(key,fn,cls="button")=>button(tr(key),fn,cls);
@@ -31,15 +31,17 @@ export function createPermission({tr,offline,gateway=null}){
   const [cap,response]=await Promise.all([gateway.request("capabilities.describe"),gateway.request("spaces.tree")]);
   if(run!==epoch){loading=false;if(active)void reload();return;}
   loading=false;
+  reviewState=null;policyVersion=null;policyEnabled=false;
   canMount=cap?.ok&&cap.data?.capabilities?.["spaces.mount"]?.available===true;
   canUnmount=cap?.ok&&cap.data?.capabilities?.["spaces.unmount"]?.available===true;
   if(!response?.ok||!Array.isArray(response.data?.registrations)){
    s={...newDraft(),revision:s.revision+1};checks.clear();expanded.clear();canMount=canUnmount=false;
    liveStatus=tr("sl_unavailable")+" · "+(response?.code??"GATEWAY_UNAVAILABLE");
   }else{
+   reviewState=response.data.owner_review_state??null;policyVersion=response.data.policy_version??null;policyEnabled=response.data.authority==="VERIFIED_POLICY";
    const nodes=response.data.registrations.map(x=>({id:"mount:"+x.storage_id,parent:null,
     storage_id:x.storage_id,snapshot:x.snapshot,path:x.path,name:x.path.split(/[\\/]/).filter(Boolean).at(-1)??x.storage_id,
-    kind:x.kind,relative:"",rule:null,registered:true,loaded:false}));
+    kind:x.kind,relative:"",policy:x.policy,rule:x.policy?.status==="VERIFIED_POLICY"&&x.policy.explicit?decodeRule(x.policy.permission,false):null,registered:true,loaded:false}));
    s={revision:s.revision+1,next:1,nodes};checks=new Set([...checks].filter(id=>nodes.some(n=>n.id===id)));expanded.clear();
    liveStatus=tr("slReady");
   }
@@ -59,7 +61,7 @@ export function createPermission({tr,offline,gateway=null}){
   const slash=n.path.includes("\\")?"\\":"/";
   const next=children.map(x=>{const rel=n.relative?n.relative+slash+x.name:x.name;return {
     id:n.id+"/"+encodeURIComponent(x.name),parent:n.id,storage_id:n.storage_id,relative:rel,
-    path:n.path.replace(/[\\/]$/,"")+slash+x.name,name:x.name,kind:x.kind,rule:null,registered:false,loaded:false};});
+    path:n.path.replace(/[\\/]$/,"")+slash+x.name,name:x.name,kind:x.kind,policy:x.policy,rule:x.policy?.status==="VERIFIED_POLICY"&&x.policy.explicit?decodeRule(x.policy.permission,false):null,registered:false,loaded:false};});
   s={...s,revision:s.revision+1,nodes:s.nodes.map(x=>x.id===n.id?{...x,loaded:true}:x).concat(next)};
   expanded.add(n.id);if(response.data.truncated){liveStatus=tr("pmTreeLimited");status.textContent=liveStatus;}renderRows();
  }
@@ -84,15 +86,30 @@ export function createPermission({tr,offline,gateway=null}){
  }
  function activate(){if(!active){active=true;if(live){void reload();return;}}render();}
  function deactivate(){active=false;epoch++;close();}
+ function ruleFor(n){return n?.policy?.status==="VERIFIED_POLICY"?decodeRule(n.policy.permission,false):["deny","deny","deny","deny"];}
+ function proposal(remove){
+  if(!reviewState||!Number.isSafeInteger(policyVersion)||picked.length>64)throw Error("OWNER_UNAVAILABLE");
+  const patches=new Map();
+  for(const id of picked){const n=byId(id);if(!n)throw Error("STALE_DRAFT");
+   if(remove&&!n.policy?.explicit)continue;
+   const old=ruleFor(n),next=draft.map((x,i)=>x==="keep"?old[i]:x);
+   if(!remove&&next.some((x,i)=>i===0?!["auto","allow","deny"].includes(x):x!=="deny"))throw Error("INVALID_PERMISSION");
+   const p={path:n.path,kind:n.kind,permission:remove?null:encodeRule(next,false)};
+   if(patches.has(n.path)&&JSON.stringify(patches.get(n.path))!==JSON.stringify(p))throw Error("CONFLICT");
+   patches.set(n.path,p);
+  }
+  if(!patches.size)throw Error("NO_CHANGES");
+  return {schema:"cm-external-policy-proposal/1",owner_review_state:reviewState,expected_policy_version:policyVersion,patches:[...patches.values()]};
+ }
  function edit(ids,from,isBatch){
   if(!ids.length)return;
-  picked=[...ids];mode="auto";draft=isBatch?BITS.map(()=> "keep"):effective(s,picked[0]).rule;open("edit",from);
+  picked=[...ids];mode="auto";draft=isBatch?BITS.map(()=> "keep"):live?ruleFor(byId(picked[0])):effective(s,picked[0]).rule;open("edit",from);
  }
  function remove(ids,from){picked=[...ids];try{if(live){if(!canUnmount||busy)return;rootsFor(ids);}pending=previewUnmount(s,picked);open("unmount",from);pending=previewUnmount(s,picked);paintDialog();}catch{note(live?"pmRootOnly":"pmInvalidSelection");}}
  function change(id){if(checks.has(id))checks.delete(id);else checks.add(id);renderRows();}
  function render(){
   title.textContent=tr("permission");root.setAttribute("aria-label",tr("permission"));
-  notice.textContent=tr(offline?"pmDemoNotice":live?"pmLiveNotice":"pmUnavailable");
+  notice.textContent=tr(offline?"pmDemoNotice":live?(policyEnabled?"pmPolicyReadOnly":reviewState?"pmOwnerReady":"pmLiveNotice"):"pmUnavailable");
   demo.hidden=!offline;
   tools.replaceChildren();searchbar.replaceChildren();
   if(!offline&&!live){summary.replaceChildren();tree.replaceChildren(node("p","pm-empty",tr("pmUnavailable")));return;}
@@ -106,7 +123,7 @@ export function createPermission({tr,offline,gateway=null}){
   }
   const input=node("input","pm-input");input.type="search";input.id="pm-search";input.placeholder=tr("pmSearch");input.setAttribute("aria-label",tr("pmSearch"));input.value=query;
   input.addEventListener("input",()=>{query=input.value;renderRows();});
-  searchbar.append(input,dropdown(tr("pmFilter"),(live?["all","registered","children"]:["all","explicit","inherited"]).map(value=>({value,label:tr(value==="registered"?"pmRegistered":value==="children"?"pmChild":"pm_"+value)})),filter,value=>{filter=value;render();}));
+  searchbar.append(input,dropdown(tr("pmFilter"),(live?(policyEnabled?["all","explicit","inherited","registered","children"]:["all","registered","children"]):["all","explicit","inherited"]).map(value=>({value,label:tr(value==="registered"?"pmRegistered":value==="children"?"pmChild":"pm_"+value)})),filter,value=>{filter=value;render();}));
   if(live){const refresh=btn("sysRefresh",()=>reload());refresh.disabled=busy||loading;summary.before(refresh);refresh.dataset.pmRefresh="";for(const old of root.querySelectorAll("[data-pm-refresh]"))if(old!==refresh)old.remove();}
   renderRows();status.textContent=live?(liveStatus||tr("slLoading")):last?tr(last):"";
  }
@@ -132,10 +149,10 @@ export function createPermission({tr,offline,gateway=null}){
    exp.disabled=!expandable||busy||loading;exp.setAttribute("aria-label",tr(expanded.has(n.id)?"collapse":"expand")+" "+n.name);if(expandable)exp.setAttribute("aria-expanded",String(expanded.has(n.id)));
    const name=node("button","pm-name",n.name);name.type="button";name.title=n.path;name.setAttribute("aria-label",n.path);
    name.addEventListener("click",()=>batch?change(n.id):edit([n.id],name,false));
-   const info=node("span","pm-file-info");info.append(name,node("small","",tr(n.kind==="folder"?"pmFolder":"pmFile")+" · "+tr(live?(n.registered?"pmRegistered":"pmChild"):n.rule===null?"pm_inherited":"pm_explicit")));
+   const info=node("span","pm-file-info");info.append(name,node("small","",tr(n.kind==="folder"?"pmFolder":"pmFile")+" · "+tr(live?(n.policy?.status==="VERIFIED_POLICY"?(n.policy.explicit?"pm_explicit":"pm_inherited"):(n.registered?"pmRegistered":"pmChild")):n.rule===null?"pm_inherited":"pm_explicit")));
    left.append(exp,info);
-   const code=button(live?tr("sl_unavailable"):encodeRule(row.effective.rule),()=>batch?change(n.id):edit([n.id],code,false),"pm-code");
-   code.title=live?tr("pmAuthorityUnavailable"):row.effective.source?byId(row.effective.source)?.path??"":tr("pmDefaultDeny");
+   const code=button(live?(n.policy?.status==="VERIFIED_POLICY"?encodeRule(ruleFor(n)):tr("sl_unavailable")):encodeRule(row.effective.rule),()=>batch?change(n.id):edit([n.id],code,false),"pm-code");
+   code.title=live?(n.policy?.status==="VERIFIED_POLICY"?(n.policy.source??tr("pmDefaultDeny")):tr("pmAuthorityUnavailable")):row.effective.source?byId(row.effective.source)?.path??"":tr("pmDefaultDeny");
    code.setAttribute("aria-label",tr("pmEdit")+" "+n.path+" "+code.textContent);el.append(left,code);
    if(batch)el.addEventListener("click",e=>{if(!e.target.closest("button,input"))change(n.id);});tree.append(el);
   }
@@ -173,31 +190,33 @@ export function createPermission({tr,offline,gateway=null}){
   }
   if(modal==="confirm"){
    header("pmConfirm");const p=pending;
+   if(live){const text=node("textarea","pm-input");text.rows=9;text.readOnly=true;text.value=JSON.stringify(p,null,2);text.setAttribute("aria-label",tr("pmReviewProposal"));const copy=btn("pmCopyProposal",async()=>{try{await navigator.clipboard.writeText(text.value);note("pmCopiedProposal");}catch{text.focus();text.select();}});dialog.append(paths(),node("p","pm-notice",tr("pmOwnerReviewNotice")),text,actions(btn("pmCancel",close),copy));return;}
    dialog.append(paths(),node("p","",tr("pmDirect")+" "+p.direct+" · "+tr("pmAffected")+" "+p.affected),node("p","pm-notice",tr("pmDraftOnly")),actions(btn("pmCancel",close),btn("pmConfirm",()=>{
     try{s=commitRules(s,p);note("pmDraftApplied");close();render();}catch{note("pmStale");close();}
    })));return;
   }
-  header("pmEdit");if(live)dialog.append(node("p","pm-notice",tr("pmAuthorityUnavailable")));dialog.append(node("p","pm-path-caption",picked.length===1?tr("pmPath"):tr("pmSelected")+" "+picked.length));
+  header("pmEdit");if(live)dialog.append(node("p","pm-notice",tr(reviewState?"pmOwnerReviewNotice":"pmAuthorityUnavailable")));dialog.append(node("p","pm-path-caption",picked.length===1?tr("pmPath"):tr("pmSelected")+" "+picked.length));
   const pathRow=node("div","pm-path-row"),all=button("ALL",()=>{draft=toggleAll(draft,mode);refresh();},"button pm-allops");
-  pathRow.append(paths(),all);dialog.append(pathRow);
+  all.disabled=live;pathRow.append(paths(),all);dialog.append(pathRow);
   const bitRow=node("div","pm-four"),bitButtons=BITS.map((b,i)=>{
-   const x=button("",()=>{draft=toggleBit(draft,i,mode);refresh();},"button pm-bit");x.dataset.bit=String(i);
+   const x=button("",()=>{draft=toggleBit(draft,i,mode);refresh();},"button pm-bit");x.dataset.bit=String(i);x.disabled=live&&(i!==0||!reviewState);
    const bit=node("strong","",b),label=node("span","",tr("pmBit"+b)),value=node("small","");x.append(bit,label,value);bitRow.append(x);return {x,value};
   });
-  const modeRow=node("div","pm-three"),modeButtons=MODES.map(m=>{const b=button(tr("pm_"+m),()=>{mode=m;refresh();});b.dataset.mode=m;modeRow.append(b);return b;});
+  const modeRow=node("div","pm-three"),modeButtons=MODES.map(m=>{const b=button(tr("pm_"+m),()=>{mode=m;refresh();});b.dataset.mode=m;b.disabled=live&&(m==="agent"||!reviewState);modeRow.append(b);return b;});
   dialog.append(bitRow,modeRow);
   if(batch||picked.length>1){const keeps=node("div","pm-four");BITS.forEach((b,i)=>keeps.append(button(b+" "+tr("pm_keep"),()=>{draft=draft.map((x,j)=>i===j?"keep":x);refresh();},"button pm-keep")));dialog.append(keeps);}
   const pre=node("div","pm-preview"),codes=node("div","pm-preview-code"),impact=node("p","pm-impact");pre.append(node("div","",tr(live?"pmDraftOnly":"pmPreview")),codes,impact);
-  if(picked.length===1){const source=effective(s,picked[0]).source;pre.append(node("small","pm-source",tr("pmSource")+": "+(live?tr("sl_unavailable"):source?byId(source).path:tr("pmDefaultDeny"))));}
-  const apply=btn("pmApply",()=>propose(false));apply.id="pm-apply";
-  function propose(remove){try{pending=previewRules(s,picked,draft,remove);modal="confirm";paintDialog();place();}catch{note("pmInvalidSelection");}}
-  const secondary=node("div","pm-actions");const restore=btn("pmRestore",()=>propose(true));restore.disabled=live;secondary.append(restore);
+  if(picked.length===1){const source=effective(s,picked[0]).source;pre.append(node("small","pm-source",tr("pmSource")+": "+(live?(byId(picked[0])?.policy?.source??tr(policyEnabled?"pmDefaultDeny":"sl_unavailable")):source?byId(source).path:tr("pmDefaultDeny"))));}
+  const apply=btn(live?"pmReviewProposal":"pmApply",()=>propose(false));apply.id="pm-apply";
+  function propose(remove){try{pending=live?proposal(remove):previewRules(s,picked,draft,remove);modal="confirm";paintDialog();place();}catch{note("pmInvalidSelection");}}
+  const secondary=node("div","pm-actions");const restore=btn("pmRestore",()=>propose(true));restore.disabled=live&&(!reviewState||!picked.some(id=>byId(id)?.policy?.explicit));secondary.append(restore);
   if(picked.length===1){const n=byId(picked[0]);if(n.parent===null){const unmount=btn("pmUnmount",()=>remove(picked,trigger));unmount.disabled=live&&!canUnmount;secondary.append(unmount);}if(n.kind==="folder")secondary.append(btn("pmChildren",()=>{batch=true;checks=new Set(s.nodes.filter(x=>x.id===n.id||x.path.toLowerCase().startsWith(n.path.toLowerCase().replace(/\/$/,"")+"/")).map(x=>x.id));close();render();}));}
   dialog.append(pre,secondary,actions(btn("pmCancel",close),apply));
   function refresh(){
    bitButtons.forEach(({x,value},i)=>{x.setAttribute("aria-pressed",String(draft[i]===mode));x.dataset.state=draft[i];value.textContent=tr("pm_"+draft[i]);});
    modeButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
    all.setAttribute("aria-pressed",String(draft.every(x=>x===mode)));
+   if(live){try{if(draft.every(x=>x==="keep"))throw Error("NO_CHANGES");const p=proposal(false);codes.textContent=p.patches.slice(0,3).map(x=>encodeRule(decodeRule(x.permission,false))).join(" · ");impact.textContent=tr("pmDirect")+" "+p.patches.length+" · "+tr("pmImpactUnknown");apply.disabled=false;}catch{codes.textContent=tr("pmDraftOnly");impact.textContent=tr("pmImpactUnknown");apply.disabled=true;}return;}
    try{const p=previewRules(s,picked,draft);codes.textContent=p.codes.join(" · ");impact.textContent=tr("pmDirect")+" "+p.direct+" · "+tr("pmAffected")+" "+p.affected;apply.disabled=live||p.direct===0;}
    catch{codes.textContent=tr("pm_keep");impact.textContent=tr("pmDirect")+" 0 · "+tr("pmAffected")+" 0";apply.disabled=true;}
   }
