@@ -54,6 +54,7 @@ EXAMPLES={"c calculate":["cm c calculate --id demo --format builtin-local@1.0.0 
 "g space mount":["cm g space mount --id demo --source PATH"],
 "g native read":["cm g native read --id demo --length 128"],
 "g native revision":["cm g native revision --id demo --resource notes.txt"],
+"g native range":["cm g native range --id demo --resource notes.txt --expected-revision V --expected-sha256 SHA256 --offset 0 --length 1"],
 "g native create":["cm g native create --id demo --resource new.txt --stdin"],
 "g native replace":["cm g native replace --id demo --resource notes.txt --expected-sha256 SHA256 --stdin"],
 "g native patch":["cm g native patch --id demo --resource notes.txt --expected-sha256 SHA256 --expected-revision V --offset 0 --length 1 --stdin"],

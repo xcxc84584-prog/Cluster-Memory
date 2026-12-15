@@ -1,6 +1,7 @@
 """Real signed Owner -> MainCore -> G read regression, no mock policy."""
 import hashlib,json,os,tempfile,unittest,base64,sqlite3,time,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -117,7 +118,7 @@ class ExternalPolicy(unittest.TestCase):
         self.denied("APPROVAL_REQUIRED","native.read",expired)
         row=next(x for x in host.list() if x["request"]["offset"]==2)
         # Fault injection: expire one durable row without sleeping.
-        with sqlite3.connect(self.root/"state"/"maincore.db") as db:
+        with closing(sqlite3.connect(self.root/"state"/"maincore.db")) as db, db:
             db.execute("UPDATE external_read_review SET expires=? WHERE id=?",(time.time()-1,row["review_id"]))
         with self.assertRaises(Fault) as err:self.decide(host,row)
         self.assertEqual(err.exception.code,"PERMIT_EXPIRED")

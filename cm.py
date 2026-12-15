@@ -94,10 +94,10 @@ def build_parser():
     for action in ('list','read'):
         d=ns.add_parser(action); d.add_argument('--id',required=True)
         if action=='read': d.add_argument('--resource',default=''); d.add_argument('--offset',type=int,default=0); d.add_argument('--length',type=int,default=4096); d.add_argument('--delivery',choices=['DD','UD','GT'],default='DD'); d.add_argument('--delivery-id'); d.add_argument('--delay',type=int,default=0)
-    for action in ('revision','create','replace','delete','patch'):
+    for action in ('revision','create','replace','delete','patch','range'):
         d=ns.add_parser(action);d.add_argument('--id',required=True);d.add_argument('--resource',default='')
-        if action in ('replace','delete','patch'):d.add_argument('--expected-sha256',required=True)
-        if action=='patch':
+        if action in ('replace','delete','patch','range'):d.add_argument('--expected-sha256',required=True)
+        if action in ('patch','range'):
             d.add_argument('--expected-revision',required=True);d.add_argument('--offset',type=int,required=True);d.add_argument('--length',type=int,required=True)
         if action in ('create','replace','patch'):d.add_argument('--stdin',action='store_true',required=True,help='Read bounded binary content from stdin')
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')

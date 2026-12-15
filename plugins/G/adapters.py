@@ -16,7 +16,7 @@ def external_path(c,p,review=False):
         require(not p.is_file() or p.stat().st_nlink==1,"ACCESS_DENIED","Hard-linked external file unavailable under path policy")
         agent_read=agent_read_rule(c,p)
         if agent_read:
-            require(c.r["operation"] in ("native.read","native.revision","native.list","space.test","resource.snapshot","de.snapshot"),"NOT_SUPPORTED","Agent provenance supports bounded reads and snapshots, not streaming")
+            require(c.r["operation"] in ("native.read","native.revision","native.range","native.list","space.test","resource.snapshot","de.snapshot"),"NOT_SUPPORTED","Agent provenance supports bounded reads and snapshots, not streaming")
         try:external_check(policy,p,owned=owned(c,p) if agent_read and p.is_file() else False)
         except Fault as exc:
             if not (review and exc.code=='APPROVAL_REQUIRED'):raise
