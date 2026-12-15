@@ -75,6 +75,12 @@ class Scope:
             return dict(enabled=descriptor["enabled"],policy_version=descriptor["policy_version"],
                         managed_storage_enabled=descriptor["managed_storage_enabled"],
                         approval_supported=False,reason="ISOLATED_OWNER_REQUIRED")
+        if cap == "dfcs.stats":
+            result=self.signed("G","dfcs.stats",{},trace)
+            # Never expose certificate, TECC, SID or delivery IDs to browser.
+            require(result.get("scope")=="current_session" and len(result["pools"])==16,
+                    "PROTOCOL_ERROR","Invalid scoped DFCS statistics")
+            return {k:result[k] for k in ("scope","pools","capacity_bytes","max_entries","ud_interval_seconds","active_bytes")}
         if cap == "metrics.read":
             return server.metrics()
         raise Fault("NOT_SUPPORTED","Operation disabled")

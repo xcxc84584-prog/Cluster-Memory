@@ -1,4 +1,6 @@
 """CP/VU: host, origin, short-lived single-use bootstrap, bearer session."""
+from collections import deque
+from math import ceil
 import hmac
 import secrets
 import time
@@ -79,10 +81,13 @@ class GatewayServer(ThreadingHTTPServer):
         self.started=self.last=time.monotonic()
         self.active=self.requests=self.sent=0
         self.credit=120
+        self.latencies=deque(maxlen=1024)
+        self.completed=self.failed=self.busy=0
         super().__init__(*args)
 
     def process_request(self,sock,address):
         if not self.slots.acquire(False):
+            with self.lock:self.busy+=1
             try:
                 sock.settimeout(.1)
                 sock.sendall(b"HTTP/1.1 503 Busy\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
@@ -116,8 +121,21 @@ class GatewayServer(ThreadingHTTPServer):
             require(self.credit>=1,"RATE_LIMIT","Request budget exceeded")
             self.credit-=1
 
+    def observe(self,status,elapsed_ms):
+        with self.lock:
+            self.latencies.append(elapsed_ms)
+            self.completed+=1
+            self.failed+=int(status>=400)
+
     def metrics(self):
         with self.lock:
-            return dict(active=self.active,requests=self.requests,bytes=self.sent,
+            samples=list(self.latencies)
+            result=dict(active=self.active,requests=self.requests,bytes=self.sent,
                         bytes_per_second=round(self.sent/max(.001,time.monotonic()-self.started)),
-                        cpu_seconds=round(time.process_time(),3))
+                        cpu_seconds=round(time.process_time(),3),completed_api_requests=self.completed,
+                        failed_api_requests=self.failed,busy_connections=self.busy,
+                        api_error_rate=self.failed/self.completed if self.completed else None)
+        samples.sort()
+        result.update(latency_samples=len(samples),latency_window_max=1024,
+                      **{f"p{p}_ms":round(samples[ceil(len(samples)*p/100)-1],3) if samples else None for p in (50,95,99)})
+        return result
