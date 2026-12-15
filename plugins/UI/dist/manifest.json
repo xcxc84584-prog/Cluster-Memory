@@ -1,6 +1,6 @@
 {
   "schema": "ui-resources/1",
-  "version": "0.3.0-dev-stage07-log-browse",
+  "version": "0.3.0-dev-web-preview",
   "compiler": "5.8.3",
   "assets": {
     "adapter.js": {

@@ -32,6 +32,9 @@ try{
    assert.equal(await page.locator('[aria-current="page"]').getAttribute("data-route"),id);
    assert.ok(page.url().endsWith("#"+id));
   }
+  assert.equal(await page.locator("[data-panel]").count(),5);
+  for(const tab of await page.locator("[data-panel]").all()){await tab.click();assert.equal(await tab.getAttribute("aria-pressed"),"true");}
+  assert.equal(await page.locator(".sys-panel .button:disabled").count(),2);
   const before=await workspace.boundingBox();
   await edge.focus();await page.keyboard.press("Enter");
   assert.equal(await edge.getAttribute("aria-expanded"),"false");
