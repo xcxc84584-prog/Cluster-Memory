@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage06-shared-gateway",
+  "status": "stage07-gateway-list-ui",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -114,6 +114,25 @@
       "CP": "trlog-sync/1",
       "VU": "gateway session, fixed route, immutable storage IDs and bounded pages",
       "TrLog": "English local status diagnostics; do not log bearer or raw data"
+    },
+    {
+      "id": "UI-LIST-01",
+      "tasks": [
+        "P07.1",
+        "P07.2",
+        "P07.3",
+        "P07.4"
+      ],
+      "dependencies": [
+        "UI-SHELL-01"
+      ],
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "execution": "shared gateway read-only",
+      "CP": "ui-list-page/1",
+      "VU": "snapshot, cursor, unique IDs, complete retrieval coverage, source authorization and versions",
+      "TrLog": "English diagnostics, no raw data"
     }
   ]
 }

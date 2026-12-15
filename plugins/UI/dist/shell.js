@@ -2,6 +2,7 @@
 import {node,button,brandLogo,stateView} from "./components.js";
 import {createPermission} from "./permission.js";
 import {createLogManager} from "./log-manager.js";
+import {createListManager} from "./list-manager.js";
 export const ROUTES=Object.freeze(["permission","log","tags","grammars","system"]);
 export const DEFAULT_ROUTE="permission";
 export const routeFromHash=hash=>typeof hash==="string"&&ROUTES.includes(hash.slice(1))&&hash.startsWith("#")?hash.slice(1):DEFAULT_ROUTE;
@@ -52,7 +53,7 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
   const reserved=node("p","shell-reserved");
   const status=stateView("unavailable","");status.id="status";
   placeholder.append(ghost,title,reserved,status);
-  const permission=createPermission({tr,offline}),logs=createLogManager({tr,offline,logSync});workspace.append(crumb,placeholder,permission.root,logs.root);
+  const permission=createPermission({tr,offline}),logs=createLogManager({tr,offline,logSync});const lists=createListManager({tr,navigate,gateway});workspace.append(crumb,placeholder,permission.root,logs.root,lists.root);
   layout.append(side,edge,workspace);
   const foot=node("footer","shell-foot");foot.append(node("span","","CLUSTER MEMORY"),node("span","","UI V1.3"));
   body.classList.add("shell-app");body.replaceChildren(top,layout,foot);
@@ -69,9 +70,10 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
     crumb.textContent="Memory / "+tr(active);title.textContent=tr(active);reserved.textContent=tr("placeholder");
     status.textContent=tr(offline?"unavailable":"noLive");
     status.dataset.code=offline?"NOT_CONNECTED":"RESERVED";
-    placeholder.hidden=active==="permission"||active==="log";permission.root.hidden=active!=="permission";logs.root.hidden=active!=="log";
+    placeholder.hidden=active==="permission"||active==="log"||active==="tags"||active==="grammars";lists.root.hidden=active!=="tags"&&active!=="grammars";permission.root.hidden=active!=="permission";logs.root.hidden=active!=="log";
     if(active==="permission")permission.render();else permission.close();
     if(active==="log")logs.activate();else logs.deactivate();
+    if(active==="tags"||active==="grammars")lists.activate(active==="tags"?"tag":"grammar");else lists.deactivate();
   }
   function navigate(id){
     if(disposed||!ROUTES.includes(id)||(logsOnly&&id!=="log"))return false;
@@ -85,5 +87,5 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
     if(active!==next){active=next;render();}
   }
   window.addEventListener("hashchange",syncHash);syncHash();render();
-  return {render,navigate,dispose(){disposed=true;logs.deactivate();window.removeEventListener("hashchange",syncHash);}};
+  return {render,navigate,dispose(){disposed=true;logs.deactivate();lists.deactivate();window.removeEventListener("hashchange",syncHash);}};
 }

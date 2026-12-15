@@ -24,7 +24,9 @@
     "log-model.js",
     "log-manager.js",
     "log-sync.js",
-    "gateway-client.js"
+    "gateway-client.js",
+    "list-model.js",
+    "list-manager.js"
   ],
   "capability_contract": "ui-capabilities/1",
   "capabilities": [
@@ -45,7 +47,9 @@
     "metrics.read",
     "agents.list",
     "mutations.prepare",
-    "mutations.commit"
+    "mutations.commit",
+    "lists.detail",
+    "lists.source.preview"
   ],
   "compiler": "5.8.3",
   "max_asset_bytes": 1048576,
@@ -66,7 +70,9 @@
     "log-model.js",
     "log-manager.js",
     "log-sync.js",
-    "gateway-client.js"
+    "gateway-client.js",
+    "list-model.js",
+    "list-manager.js"
   ],
   "preferences": {
     "schema": "ui-preferences/1",
@@ -176,5 +182,20 @@
     "schema": "gateway-capabilities/1",
     "session": "one-time bootstrap and time-limited bearer",
     "route": "GET /api/v1/capabilities"
+  },
+  "lists": {
+    "schema": "ui-list-page/1",
+    "transport": "shared HTTPGateway",
+    "connected": false,
+    "kind": [
+      "tag",
+      "grammar"
+    ],
+    "page_size": 25,
+    "max_page_bytes": 1048576,
+    "timezone": "UTC+08:00",
+    "matrix_stage": 8,
+    "live_stage": 13,
+    "source_preview": "authorized read without retrieval side effects"
   }
 }
