@@ -84,7 +84,14 @@ def read(c,s,p):
             if exc.code!="APPROVAL_REQUIRED":raise
             needs_review=True
         if not needs_review:
-            with path.open('rb') as f: f.seek(off); data=f.read(size)
+            # Agent-created provenance includes a full bounded digest; return bytes from that same verified sample.
+            from linker.external_policy_wire import select,masks
+            row=select(c.grant.get('external_rules') or [],path)
+            if row and masks(row['permission'])[2]&8:
+                from .external_mutation import sample
+                observed=sample(path);require(owned(c,path,observed),'ACCESS_DENIED','Agent provenance changed');data=observed[2][off:off+size]
+            else:
+                with path.open('rb') as f: f.seek(off); data=f.read(size)
         else:
             from linker.external_read_review_wire import direct,identity
             from .runtime import vu

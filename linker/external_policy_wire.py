@@ -62,3 +62,8 @@ def check(policy,path,need=8,owned=False,creating=False):
     allowed=a|(g if owned or creating and need==4 else 0)
     require((allowed|h)&need==need,"ACCESS_DENIED","External policy or verified Agent provenance denies operation")
     require(allowed&need==need,"APPROVAL_REQUIRED","External operation requires Owner approval")
+
+def delete_ceiling(policy):
+    # Only signed external D rules can add D to a session's external scope.
+    return bool(policy.get("b_owner_public_key") and any((masks(x["permission"])[0]|masks(x["permission"])[2])&1
+                     for x in policy.get("b_external_rules",[])))

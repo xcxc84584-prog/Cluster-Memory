@@ -49,7 +49,9 @@ def validate_g(c,sid,r,row,pol):
     op=r["operation"]
     require(op in G_NEED,"UNSUPPORTED_OPERATION","Unknown G admission")
     need=G_NEED[op]
-    require(mask(row[2])&mask(pol["max_rwxd"])&need==need,"ACCESS_DENIED","G admission permission")
+    from linker.external_policy_wire import delete_ceiling
+    cap=mask(pol["max_rwxd"])|(1 if op=="native.delete" and delete_ceiling(pol) else 0)
+    require(mask(row[2])&cap&need==need,"ACCESS_DENIED","G admission permission")
     if op in DIAGNOSTIC:
         require(pol.get("diagnostic") is True,"ACCESS_DENIED","Diagnostic route disabled")
 

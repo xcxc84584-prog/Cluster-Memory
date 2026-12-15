@@ -1,7 +1,7 @@
 """PowerShell-friendly CLI; all requests use Linker."""
 import argparse,json,sys,re
 from pathlib import Path
-from common import call,Fault
+from common import call,Fault,require
 import security_client as auth
 class GuideParser(argparse.ArgumentParser):
     def __init__(self,*args,**kwargs):

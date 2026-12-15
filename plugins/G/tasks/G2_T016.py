@@ -7,7 +7,9 @@ def CP(p):
     require(type(p) is dict and set(p)=={"storage_id","resource"},"INVALID_REQUEST","Exact revision selector required")
     return p
 def AE(c,p):
-    path=resource(c,load_space(c,p["storage_id"]),p["resource"])
+    s=load_space(c,p["storage_id"])
+    require(s["adapter"]=="local","ACCESS_DENIED","Local revision only")
+    path=resource(c,s,p["resource"])
     key,digest,data,_=sample(path)
     vu(c,p,8,True)
     return dict(sha256=digest,size=len(data),agent_created=owned(c,path,(key,digest,data,_)))

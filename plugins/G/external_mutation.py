@@ -35,7 +35,7 @@ def sample(path):
     except OSError as exc:raise Fault("SOURCE_NOT_FOUND","Ordinary local file unavailable") from exc
 
 def owned(c,path,observed=None):
-    schema(c)
+    if not c.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='external_provenance'").fetchone():return False
     row=c.db.execute("SELECT environment,identity,sha256 FROM external_provenance WHERE path=?",(str(path),)).fetchone()
     if not row or row[0]!=c.grant.get("environment_id"):return False
     try:key,digest,_,_=observed or sample(path)
@@ -103,7 +103,9 @@ def replace(path,stage,backup,old):
         if not fn(str(path),str(stage),str(backup),0,None,None):
             raise Fault("OUTCOME_UNKNOWN","Windows replacement failed; inspect recovery directory before retry")
     else:
-        durable(backup,old[2]);os.chmod(stage,stat.S_IMODE(old[3].st_mode))
+        require(old[3].st_uid==os.geteuid() and not old[3].st_mode&(stat.S_ISUID|stat.S_ISGID|stat.S_ISVTX),"ACCESS_DENIED","Only ordinary user-owned files may be replaced")
+        if hasattr(os,"listxattr"):require(not os.listxattr(path),"NOT_SUPPORTED","Extended attributes require a qualified replacement adapter")
+        durable(backup,old[2]);os.chmod(stage,stat.S_IMODE(old[3].st_mode));os.chown(stage,-1,old[3].st_gid)
         os.replace(stage,path)
 
 def mutate(c,p,op):
@@ -121,6 +123,10 @@ def mutate(c,p,op):
     durable(recovery/"intent.json",canonical(dict(operation=op,path=str(path),before=old[1] if old else None,
                  after=hashlib.sha256(raw).hexdigest() if raw is not None else None,request_id=c.r["request_id"])))
     if raw is not None:durable(stage,raw)
+    if os.name!="nt":
+        fd=os.open(recovery,os.O_RDONLY)
+        try:os.fsync(fd)
+        finally:os.close(fd)
     # G transaction serializes cooperating mutation callers. Final VU immediately
     # precedes filesystem commit. Other OS writers/revocation races are not atomic.
     vu(c,p,need,False)
@@ -141,7 +147,11 @@ def mutate(c,p,op):
             fd=os.open(path.parent,os.O_RDONLY)
             try:os.fsync(fd)
             finally:os.close(fd)
-        durable(recovery/"committed.json",canonical(dict(request_id=c.r["request_id"],state="committed")))
+        durable(recovery/"committed.json",canonical(dict(request_id=c.r["request_id"],state="filesystem-committed")))
+        if os.name!="nt":
+            fd=os.open(recovery,os.O_RDONLY)
+            try:os.fsync(fd)
+            finally:os.close(fd)
     except FileExistsError as exc:raise Fault("DESTINATION_EXISTS","Create destination appeared") from exc
     except OSError as exc:raise Fault("OUTCOME_UNKNOWN","Filesystem commit not confirmed; inspect recovery directory") from exc
     c.log("USER_OPERATION",None,phase="WRITEBACK",status="success",operation=op)
