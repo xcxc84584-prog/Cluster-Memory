@@ -256,7 +256,7 @@ class Preview(unittest.TestCase):
         source.write_bytes(b"unchanged")
         outside=self.base/"outside.txt"
         outside.write_bytes(b"private")
-        call("MainCore","init",{"roots":[str(allowed)],"hosts":[]})
+        call("MainCore","init",{"roots":[str(allowed)],"hosts":[],"diagnostic":True})
         auth.enroll()
         auth.open_session("1110")
         with patch.dict(os.environ,CM_WEB_MOUNT_ADMIN="1"):
@@ -305,6 +305,14 @@ class Preview(unittest.TestCase):
         self.assertEqual(json.loads(self.ask("spaces")[2])["data"]["spaces"],[])
         self.assertEqual(source.read_bytes(),b"unchanged")
         self.assertEqual(outside.read_bytes(),b"private")
+        folder=allowed/"folder"
+        folder.mkdir()
+        (folder/"nested.txt").write_bytes(b"original")
+        post("mount",dict(storage_id="folder",source=str(folder),kind="folder"),200)
+        code,_,raw=self.ask("spaces/children?storage_id=folder&directory=")
+        self.assertEqual(code,200,raw)
+        self.assertEqual(json.loads(raw)["data"]["items"],[{"name":"nested.txt","kind":"file"}])
+        self.assertEqual(self.ask("spaces/children?storage_id=folder&directory=..")[0],400)
         self.assertEqual(call("B","ui.descriptor",{}),before)
         self.assertEqual(self.ask("owner/commit","{}")[0],501)
         auth.revoke()
