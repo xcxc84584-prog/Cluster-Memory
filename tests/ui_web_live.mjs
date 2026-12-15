@@ -40,14 +40,14 @@ try{
  await page.locator('[data-filter="agent"] .dropdown>.button').click();
  await page.locator('[data-filter="agent"] .dropdown-option').filter({hasText:"older-agent"}).waitFor();
  await page.keyboard.press("Escape");await page.keyboard.press("Escape");
- await page.locator("#lm-batch").click();await page.locator("#lm-all").check();
+ await page.locator("#lm-batch").click();await page.locator("#lm-all").click();
  await page.waitForFunction(()=>document.querySelector("#lm-all")?.checked&&!document.querySelector("#lm-all")?.disabled);
  assert.ok((await page.locator(".lm-summary").textContent()).includes("31"));
  await page.locator(".lm-pager button").last().click();
  await page.locator(".lm-row").first().waitFor();
  await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===6);
  assert.equal(await page.locator("#lm-all").isChecked(),true);
- await page.locator("#lm-all").uncheck();
+ await page.locator("#lm-all").click();
  await page.waitForFunction(()=>!document.querySelector("#lm-all")?.checked);
  assert.equal(await page.locator(".lm-row input:checked").count(),0);
  await page.locator("#lm-batch").click();
