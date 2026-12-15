@@ -7,7 +7,7 @@ export function createListManager({tr,navigate,gateway}){
  let kind=null,visible=false,result=null,filter=emptyFilter(),sort="created-desc",keyword="",phase="slUnavailable",epoch=0,ctrl=null,detailEpoch=0,detailCtrl=null,timer=null,stack=[],trigger=null;
  const b=(k,fn,cls="button")=>button(tr(k),fn,cls);
  const err=e=>["NOT_SUPPORTED","NOT_CONNECTED"].includes(e?.message)?"slUnavailable":e?.message==="ACCESS_DENIED"?"slDenied":e?.message==="RETRIEVAL_HISTORY_UNAVAILABLE"?"slHistoryMissing":["STALE_RESPONSE","POLICY_CHANGED","GENERATION_CONFLICT"].includes(e?.message)?"slStale":"slFailed";
- let matrix=false,box=false,cancelDrag=()=>{},selection=new Map(),back=null;
+ let matrix=false,box=false,cancelDrag=()=>{},selection=new Map(),back=null,agents=new Set();
  const bar=node("div","matrix-tools");
  table.before(bar);
  function close(){back=null;dialog.classList.remove("selection-dialog");detailEpoch++;detailCtrl?.abort();detailCtrl=null;closeDropdown();if(dialog.open){dialog.close();if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();}dialog.replaceChildren();}
@@ -30,8 +30,9 @@ export function createListManager({tr,navigate,gateway}){
     }
     selection=kept;
    }
+   for(const item of r.items)agents.add(item.agent_id);
    result=r;phase="slReady";paint();console.info("UI list: QUERY_OK duration_ms="+Math.round(performance.now()-t)+" result_count="+r.items.length);
-  }catch(e){if(run!==epoch||!visible)return;selection.clear();result=null;stack=[];phase=err(e);paint();console.info("UI list: QUERY_UNAVAILABLE");}
+  }catch(e){if(run!==epoch||!visible)return;selection.clear();agents.clear();result=null;stack=[];phase=err(e);paint();console.info("UI list: QUERY_UNAVAILABLE");}
  }
  function render(){
   title.textContent=tr(kind==="grammar"?"grammars":"tags");switches.replaceChildren();
@@ -53,7 +54,6 @@ export function createListManager({tr,navigate,gateway}){
     const pos=list.scrollTop;
     back=()=>selectedDialog(from,e.id,pos);
     void openDetail(e,from);
-    dialog.append(b("slReturn",back));
    },"selection-row");
    for(const value of [e.name,e.agent_id,e.count??"—"])row.append(node("span","sl-ellipsis",String(value)));
    list.append(row);if(e.id===focus)restore=row;
@@ -140,7 +140,7 @@ export function createListManager({tr,navigate,gateway}){
  function show(from){trigger=from;if(!dialog.open)dialog.showModal();}
  function openFilter(from){
   let draft={...filter};function draw(){
-   heading("lmFilter");const grid=node("div","sl-filter-grid"),agent=node("label","lm-field",tr("lmAgent")),input=node("input","pm-input");input.value=draft.agent;input.maxLength=256;input.addEventListener("input",()=>draft.agent=input.value);agent.append(input);
+   heading("lmFilter");const grid=node("div","sl-filter-grid"),agent=node("div","lm-field",tr("lmAgent"));const ids=[...new Set([...agents,draft.agent].filter(Boolean))];agent.append(dropdown(tr("lmAgent"),[{value:"",label:tr("lmAll")},...ids.map(value=>({value,label:value}))],draft.agent,v=>{draft.agent=v;draw();}));
    const times=dropdown(tr("slTime"),["created","updated","retrieved"].map(value=>({value,label:tr("sl_"+value)})),draft.time,v=>{draft.time=v;draw();});
    grid.append(agent,times);for(const [key,k] of [["start","lmStart"],["end","lmEnd"]]){const label=node("label","lm-field",tr(k)),d=node("input","pm-input");d.type="date";d.value=draft[key];d.addEventListener("change",()=>draft[key]=d.value);label.append(d);grid.append(label);}
    const error=node("p","pm-error");error.setAttribute("role","alert");const actions=node("div","pm-actions");actions.append(b("lmReset",()=>{draft=emptyFilter();draw();}),b("lmApply",()=>{try{queryArgs(kind,keyword,draft,sort);filter={...draft};close();void load();}catch{error.textContent=tr("lmInvalidTime");}}));const zone=dropdown("UTC",offsets.map(value=>({value,label:"UTC"+value})),draft.offset??"+08:00",v=>{draft.offset=v;draw();});
@@ -149,7 +149,7 @@ export function createListManager({tr,navigate,gateway}){
  }
  function detailField(parent,k,v){const a=node("div","sl-detail-field");a.append(node("small","",tr(k)),node("pre","",v===null?"—":String(v)));parent.append(a);}
  async function openDetail(e,from,cursor="0"){
-  const p=result;if(!p)return;const run=++detailEpoch;detailCtrl?.abort();detailCtrl=new AbortController();const sig=detailCtrl.signal;heading("lmDetail");const body=node("div","sl-detail-body"),status=node("p","sl-notice",tr("slLoading"));dialog.append(body,status);show(from);
+  const p=result;if(!p)return;const run=++detailEpoch;detailCtrl?.abort();detailCtrl=new AbortController();const sig=detailCtrl.signal;heading("lmDetail");if(back){dialog.classList.remove("selection-dialog");const returnButton=b("slReturn",()=>back?.());returnButton.dataset.slReturn="";dialog.append(returnButton);}const body=node("div","sl-detail-body"),status=node("p","sl-notice",tr("slLoading"));dialog.append(body,status);show(from);
   for(const [k,v] of [["slNameAgent",e.name],["slId",e.id],["lmAgent",e.agent_id],["slCreated",e.created_at],["slCount",e.retrieval_count],["slVersion",e.version],["slSources",e.source_count]])detailField(body,k,v);
   if(p.historical)detailField(body,"slRangeCount",e.count);
   try{const d=await api.detail(p,e,sig,cursor);if(run!==detailEpoch||!dialog.open||result!==p)return;status.textContent="";
@@ -166,7 +166,7 @@ export function createListManager({tr,navigate,gateway}){
    }else if(d.source_more)body.append(node("p","sl-notice",tr("slMoreSources")));
   }catch(ex){if(run===detailEpoch){if(["ACCESS_DENIED","POLICY_CHANGED","GENERATION_CONFLICT","STALE_RESPONSE"].includes(ex.message)){close();selection.clear();result=null;phase=err(ex);paint();}else status.textContent=tr(err(ex));}}
  }
- function activate(k){if(!visible||kind!==k){clearTimeout(timer);selection.clear();kind=k;visible=true;filter=emptyFilter();keyword="";sort="created-desc";render();void load();}else render();}
- function deactivate(){cancelDrag();selection.clear();visible=false;epoch++;ctrl?.abort();clearTimeout(timer);close();result=null;stack=[];}
+ function activate(k){if(!visible||kind!==k){clearTimeout(timer);selection.clear();agents.clear();kind=k;visible=true;filter=emptyFilter();keyword="";sort="created-desc";render();void load();}else render();}
+ function deactivate(){cancelDrag();selection.clear();agents.clear();visible=false;epoch++;ctrl?.abort();clearTimeout(timer);close();result=null;stack=[];}
  return {root,activate,deactivate};
 }

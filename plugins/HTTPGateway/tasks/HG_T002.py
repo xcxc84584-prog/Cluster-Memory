@@ -15,7 +15,7 @@ def CP(route,query,routes):
             require(p["limit"].isascii() and p["limit"].isdigit() and len(p["limit"])<=3,"INVALID_ARGUMENT","Invalid page size")
             p["limit"]=int(p["limit"])
     elif route=="GET /api/v1/logs/query":
-        require(set(p)<={"through","cursor","limit","keyword","level","method","status","agent","component","operation","start","end","day","order","ids","stats","head"},"INVALID_ARGUMENT","Unknown browse field")
+        require(set(p)<={"through","cursor","limit","keyword","level","method","status","agent","component","operation","start","end","day","order","ids","stats","head","facets","select_ids"},"INVALID_ARGUMENT","Unknown browse field")
         if "limit" in p:
             require(p["limit"].isascii() and p["limit"].isdigit() and len(p["limit"])<=3,"INVALID_ARGUMENT","Invalid page size")
             p["limit"]=int(p["limit"])

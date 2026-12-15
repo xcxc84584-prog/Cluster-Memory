@@ -29,3 +29,18 @@ test("bounded export traverses requested scope only",async()=>{
  const calls=[];const b=createLogBrowser({request:async(cap,p)=>{calls.push(p);const n=p.cursor?1:0;return {ok:true,data:{schema:"trlog-browse/1",through:"2",records:[{storage_id:String(n+1),event:events[n],time_valid:true}],next_cursor:n===0?"1797267600000:1":null,stats:null}};}});
  const out=await b.collect({keyword:"scope",through:"2",order:"asc"});assert.equal(out.length,2);assert.equal(calls.length,2);assert.equal(calls[1].through,"2");assert.equal(calls[1].keyword,"scope");
 });
+
+test("Global log facets and selection validate exact snapshot and bounded unique IDs",async()=>{
+ const options={level:["INFO"],method:["GET"],status:["200"],agent:["older-agent"],component:["B"]};
+ const truncated=Object.fromEntries(Object.keys(options).map(k=>[k,false]));
+ let ids=["1","2"],token="2";
+ const b=createLogBrowser({request:async(cap,p)=>{
+  assert.equal(cap,"logs.browse");
+  return {ok:true,data:p.facets?{schema:"trlog-facets/1",through:token,options,truncated}:{schema:"trlog-selection/1",through:token,ids}};
+ }});
+ assert.deepEqual((await b.facets("2")).options.agent,["older-agent"]);
+ assert.deepEqual(await b.selectIds({through:"2"}),["log:1","log:2"]);
+ ids=["1","1"];await assert.rejects(()=>b.selectIds({through:"2"}),/INVALID_SYNC/);
+ ids=["3"];await assert.rejects(()=>b.selectIds({through:"2"}),/INVALID_SYNC/);
+ token="3";await assert.rejects(()=>b.facets("2"),/INVALID_SYNC/);
+});
