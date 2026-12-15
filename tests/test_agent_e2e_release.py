@@ -85,6 +85,39 @@ class AgentIntegration(unittest.TestCase):
         result=self.abc(self.command(cal,"READ",oid,int(a["W"])-1,int(b["W"])-1))
         return base64.b64decode(result["data"],validate=True)
 
+    def test_source_projection_multiple_pages(self):
+        # Projection-scale fixture only; separate test_agent_workflow exercises
+        # the actual signed Linker/HTTP/FG boundary.
+        from maincore import de_browser
+        from common import Fault
+        from linker.de_index_wire import validate
+        for plugin in ("D","E"):
+            with self.subTest(plugin=plugin):
+                k=(plugin,"agent")
+                stamp="a"*64
+                rows=[("topic",1,"Topic","Definition",None,None)]
+                sources=[(str(i),str(i),1,{}) for i in range(205)]
+                p=dict(view="detail",snapshot_id=stamp+"."+"b"*64,id="topic",version="1")
+                with patch.object(de_browser,"state",return_value=(stamp,rows,{})), \
+                     patch.object(de_browser,"sources",side_effect=lambda *args:iter(sources)):
+                    seen=[]
+                    for cursor,size,next_cursor in [(None,100,"100"),("100",100,"200"),("200",5,None)]:
+                        q=dict(p) if cursor is None else dict(p,source_cursor=cursor)
+                        result=de_browser.read(None,k,1,validate(plugin,"declarations",q))
+                        self.assertEqual(len(result["sources"]),size)
+                        self.assertEqual(result["next_source_cursor"],next_cursor)
+                        for item in result["sources"]:
+                            self.assertEqual(set(item),{"source_id","status","version"})
+                            seen.append(item["source_id"])
+                    self.assertEqual(seen,[str(i) for i in range(205)])
+                    with self.assertRaises(Fault):
+                        de_browser.read(None,k,1,dict(p,source_cursor="206"))
+                    with self.assertRaises(Fault):
+                        de_browser.read(None,k,1,dict(p,snapshot_id="c"*129))
+                for cursor in ("-1","01","1000000","１２"):
+                    with self.assertRaises(Fault):
+                        validate(plugin,"declarations",dict(p,source_cursor=cursor))
+
     def test_agent_workflow(self):
         # Discover public commands before use. Owner alone configures authority.
         for cmd,owner in [(("a","normalize"),"A"),(("b",),"B"),(("c","calibrate"),"C"),(("d","index","query"),"D"),(("e","index","query"),"E"),(("f","function","bind"),"F"),(("g","space","mount"),"G")]:
