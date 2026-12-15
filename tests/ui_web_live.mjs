@@ -11,7 +11,7 @@ const home=await mkdtemp(join(tmpdir(),"cm-live-"));
 const python=process.env.PYTHON??"python";
 const allowed=join(home,"allowed");await mkdir(allowed);const file=join(allowed,"測試 file.txt");await writeFile(file,"unchanged");
 const env={...process.env,CM_HOME:join(home,"state"),CM_WEB_MOUNT_ADMIN:"1",CM_TRANSPORT:"oneshot",CM_GF_CONTROL:"oneshot"};
-const init=spawn(python,["cm.py","init","--index-management","--diagnostic-read","--root",allowed],{env,stdio:"ignore"});
+const init=spawn(python,["cm.py","init","--index-management","--external-lists","--diagnostic-read","--root",allowed],{env,stdio:"ignore"});
 assert.equal((await once(init,"exit"))[0],0);
 const session=spawn(python,["cm.py","auth","open","--rwxd","1110"],{env,stdio:"ignore"});
 assert.equal((await once(session,"exit"))[0],0);
@@ -94,6 +94,41 @@ try{
  await page.locator(".pm-row").waitFor({state:"detached"});
  assert.equal(nativeDialogs,0);
  assert.equal(await readFile(file,"utf8"),"unchanged");
+ const ext=join(allowed,"external-tag.json");
+ const element={kind:"coordinate",point:{S:"source",F:"doc",L:1,W:1,V:"a".repeat(64)}};
+ const doc={contract:"de-local-list/1",kind:"tag",items:Array.from({length:26},(_,i)=>({id:"ext-"+String(i).padStart(2,"0"),body:{declaration:{id:"Topic",revision:1},data:[{id:"d",element}]}}))};
+ await writeFile(ext,JSON.stringify(doc));
+ const setup=spawn(python,["-c",`import sys
+from common import call
+import security_client as a
+s=a.session()
+call("G","space.mount",dict(storage_id="external-tag",source=sys.argv[1]),session=s)
+call("F","function.bind",dict(format_ref="builtin-local@1.0.0",function_id="utf8@1.0.0",coordinate_version="unicode-codepoint/1"),session=s)`,ext],{env,stdio:"inherit"});
+ assert.equal((await once(setup,"exit"))[0],0);
+ await page.locator('[data-route="tags"]').click();
+ await page.locator("#sl-source-mode").click();
+ await page.locator("#sl-external-storage").fill("external-tag");
+ await page.locator(".sl-dialog button").filter({hasText:/Open external List|開啟外部 List/}).click();
+ await page.locator('[data-entry="ext-00"]').waitFor();
+ assert.equal(await page.locator(".sl-row").count(),25);
+ assert.equal(await page.locator(".sl-row .sl-count").first().textContent(),"—");
+ await page.locator("#sl-matrix").click();
+ await page.locator('.heat[data-entry="ext-00"]').click();
+ await page.locator('[data-external-status="NOT_VERIFIED"]').waitFor();
+ await page.keyboard.press("Escape");
+ await page.locator("#sl-list").click();
+ await page.locator(".sl-foot button").last().click();
+ await page.locator('[data-entry="ext-25"]').waitFor();
+ doc.items.pop();await writeFile(ext,JSON.stringify(doc));
+ await page.locator('[data-entry="ext-25"]').click();
+ await page.locator(".sl-dialog .sl-notice").filter({hasText:/stale|changed|版本|過期|變更/i}).waitFor();
+ await page.keyboard.press("Escape");
+ await page.locator("#sl-refresh").click();
+ await page.locator('[data-entry="ext-00"]').waitFor();
+ assert.equal(await page.locator(".sl-row").count(),25);
+ await page.locator("#sl-source-mode").click();
+ await page.locator(".sl-dialog button").filter({hasText:/Managed private index|Managed 私有索引/}).click();
+ await page.locator(".sl-rows .pm-empty").waitFor();
  assert.deepEqual(errors,[]);
 }finally{
  await browser?.close();
