@@ -28,6 +28,12 @@ jobs:
           g++ -std=c++20 -O2 -static -municode -mwindows -DCM_GUI portable/launcher.cpp -o build/ClusterMemory.exe
       - run: python portable/package.py
       - run: ./portable/smoke.ps1
+      - name: Recovery regression using extracted interpreter
+        shell: pwsh
+        run: |
+          $python=Join-Path $env:RUNNER_TEMP '記憶 測試/runtime/python.exe'
+          & $python -I -B (Join-Path $env:GITHUB_WORKSPACE 'tests/test_web_recovery.py')
+          if($LASTEXITCODE -ne 0){throw 'Embedded recovery regression failed'}
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-trusted-local-test
@@ -55,9 +61,9 @@ jobs:
           node --experimental-default-type=module tests/web_scale.mjs
 
       - name: Compare identical real Gateway workload on base and candidate
-        if: github.event_name == 'pull_request' && github.head_ref == 'dev/2prd-03-observability'
+        if: github.event_name == 'pull_request' && (github.head_ref == 'dev/2prd-03-observability' || github.head_ref == 'dev/2prd-05-qualification')
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.head_ref == 'dev/2prd-05-qualification' && 'ff43a5ad8ced10cebe163a81cd1de5506064c6b6' || github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
@@ -67,7 +73,7 @@ jobs:
           python tests/web_metrics_benchmark.py --repo "$GITHUB_WORKSPACE" > benchmark-results/candidate.json
           cat benchmark-results/base.json benchmark-results/candidate.json
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request' && github.head_ref == 'dev/2prd-03-observability'
+        if: github.event_name == 'pull_request' && (github.head_ref == 'dev/2prd-03-observability' || github.head_ref == 'dev/2prd-05-qualification')
         with:
           name: gateway-metrics-comparison
           path: benchmark-results/*.json
