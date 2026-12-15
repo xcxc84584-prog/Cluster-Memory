@@ -20,7 +20,7 @@ export function createListManager({tr,navigate,gateway}){
  }
  async function externalPage(cursor,token,signal){
   const d=await externalAsk("page",{keyword:keyword.slice(0,256),cursor:cursor??"0",...(token??{})},signal);
-  if(!Array.isArray(d.items)||d.items.length>25||!Number.isSafeInteger(d.total)||!Number.isSafeInteger(d.matched)||d.total<d.matched||d.matched<d.items.length||d.next_cursor!==null&&!/^\\d{1,6}$/.test(d.next_cursor)||new Set(d.items.map(x=>x.id)).size!==d.items.length)throw Error("INVALID_ENTRY");
+  if(!Array.isArray(d.items)||d.items.length>25||!Number.isSafeInteger(d.total)||!Number.isSafeInteger(d.matched)||d.total<d.matched||d.matched<d.items.length||d.next_cursor!==null&&!/^\d{1,6}$/.test(d.next_cursor)||new Set(d.items.map(x=>x.id)).size!==d.items.length)throw Error("INVALID_ENTRY");
   const items=d.items.map(e=>{if(typeof e.id!=="string"||typeof e.name!=="string"||!Number.isSafeInteger(e.source_count)||e.source_count<1||e.target_status!=="NOT_VERIFIED")throw Error("INVALID_ENTRY");return {...e,agent_id:"—",created_at:null,version:d.source.revision,retrieval_count:null,count:null};});
   return {...d,items,token:pins(d),next:d.next_cursor,totalCount:null,historical:false,external:true};
  }
@@ -202,7 +202,7 @@ export function createListManager({tr,navigate,gateway}){
      let busy=false;
      const request=async view=>{
       if(busy||!current())return;const fields={...pins(p),instance_id:e.id,data_id:item.id,target_resource:resource.value};
-      if(view==="plan"){if(!/^\\d{1,6}$/.test(a.value)||!/^\\d{1,6}$/.test(z.value)||Number(a.value)>=Number(z.value)||Number(z.value)>65536){label.textContent=tr("slFailed");return;}fields.start_offset=a.value;fields.end_offset=z.value;}
+      if(view==="plan"){if(!/^\d{1,6}$/.test(a.value)||!/^\d{1,6}$/.test(z.value)||Number(a.value)>=Number(z.value)||Number(z.value)>65536){label.textContent=tr("slFailed");return;}fields.start_offset=a.value;fields.end_offset=z.value;}
       busy=true;preview.disabled=plan.disabled=true;resource.disabled=a.disabled=z.disabled=true;text.hidden=true;text.replaceChildren();label.dataset.externalStatus="NOT_VERIFIED";label.textContent=tr("slLoading");
       try{
        const proof=await externalAsk(view,fields,sig);if(!current())return;
