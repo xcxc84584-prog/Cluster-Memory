@@ -7,7 +7,7 @@ const root=resolve("plugins/UI/dist"),mime={js:"text/javascript",css:"text/css",
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,"http://127.0.0.1"),json=(status,data)=>res.writeHead(status,{"Content-Type":"application/json"}).end(JSON.stringify(data));
  if(u.pathname==="/api/v1/session/bootstrap")return json(200,{ok:true,data:{token:"A".repeat(43)}});
- if(u.pathname==="/api/v1/logs")return json(200,{ok:true,data:{schema:"trlog-sync/1",records:[],through:"0",next_after:"0",has_more:false}});
+ if(u.pathname==="/api/v1/logs/query")return json(200,{ok:true,data:u.searchParams.get("head")==="1"?{schema:"trlog-head/1",through:"0"}:{schema:"trlog-browse/1",records:[],through:"0",next_cursor:null,stats:{total:0,warn:0,error:0,invalid_time:0,bins:Array.from({length:24},()=>({normal:0,warn:0,error:0}))}}});
  if(u.pathname==="/api/v1/tags"){assert.equal(req.headers.authorization,"Bearer "+"A".repeat(43));return json(200,{ok:true,data:{schema:"ui-list-page/1",kind:"tag",snapshot_id:"s",total:1,matched:1,total_retrieval_count:"4",items:[{id:"a",type:"tag",name:"Tag A",agent_id:"agent",created_at:"2026-12-14T21:00:00+08:00",version:1,retrieval_count:4,source_count:0}],next_cursor:null}});}
  if(u.pathname==="/api/v1/lists/detail")return json(200,{ok:true,data:{kind:"tag",snapshot_id:"s",id:"a",version:1,definition:"Definition",notes:"Notes",updated_at:null,last_retrieved_at:null,sources:[]}});
  if(u.pathname==="/api/v1/grammars")return json(501,{ok:false,error:{code:"NOT_SUPPORTED"}});

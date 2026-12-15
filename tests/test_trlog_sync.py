@@ -43,6 +43,8 @@ class SyncTests(unittest.TestCase):
         code,p=req("POST","/api/v1/session/bootstrap",json.dumps({"bootstrap":bootstrap}));self.assertEqual(code,200);token=p["data"]["token"]
         self.assertEqual(req("POST","/api/v1/session/bootstrap",json.dumps({"bootstrap":bootstrap}))[0],403)
         code,p=req("GET","/api/v1/logs?limit=2",token=token);self.assertEqual(code,200);self.assertEqual(len(p["data"]["records"]),2)
+        code,p=req("GET","/api/v1/logs/query?limit=1&keyword=0",token=token);self.assertEqual(code,200);self.assertEqual(p["data"]["schema"],"trlog-browse/1");self.assertEqual(len(p["data"]["records"]),1)
+        self.assertEqual(req("GET","/api/v1/logs/query?target=B",token=token)[0],400)
         self.assertEqual(req("GET","/api/v1/tags",token=token)[0],501)
         self.assertEqual(req("GET","/api/v1/logs?target=B",token=token)[0],400)
         self.assertEqual(req("GET","/api/v1/logs",token=token,origin="http://evil.invalid")[0],403)

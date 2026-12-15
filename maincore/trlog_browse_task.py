@@ -79,7 +79,7 @@ def AE(c,p):
     require(through<=high,"LOG_CURSOR_RESET","Log store changed; refresh query")
     c.create_function("cm_log_ms",1,epoch,deterministic=True)
     c.create_function("cm_log_field",2,project,deterministic=True)
-    c.create_function("cm_log_lower",1,lambda body:body.lower(),deterministic=True)
+    c.create_function("cm_log_lower",1,lambda body:json.dumps(json.loads(body),ensure_ascii=False,separators=(",",":")).lower(),deterministic=True)
     where=["id<=?"];args=[through]
     operation=p.get("operation","")
     if operation:where.append("cm_log_field(body,'operation')=?");args.append(operation)
@@ -100,7 +100,7 @@ def AE(c,p):
         total,warn,error,invalid=c.execute("SELECT COUNT(*),COALESCE(SUM(cm_log_field(body,'level')='WARN'),0),COALESCE(SUM(cm_log_field(body,'level')='ERROR'),0),COALESCE(SUM(cm_log_ms(body)=?),0) FROM logs WHERE "+filtered,(MIN_TIME-1,*filtered_args)).fetchone()
         stats={"total":total,"warn":warn,"error":error,"invalid_time":invalid,"bins":[{"normal":0,"warn":0,"error":0} for _ in range(24)]}
         if day is not None:
-            sql="SELECT (cm_log_ms(body)-?)/3600000,cm_log_field(body,'level'),COUNT(*) FROM logs WHERE "+base_where+" AND cm_log_ms(body)>=? AND cm_log_ms(body)<? GROUP BY 1,2"
+            sql="SELECT (cm_log_ms(body)-?)/3600000,CASE cm_log_field(body,'level') WHEN 'ERROR' THEN 'ERROR' WHEN 'WARN' THEN 'WARN' ELSE 'NORMAL' END,COUNT(*) FROM logs WHERE "+base_where+" AND cm_log_ms(body)>=? AND cm_log_ms(body)<? GROUP BY 1,2"
             for hour,level,n in c.execute(sql,(day,*base_args,day,day+86400000)):
                 stats["bins"][hour]["error" if level=="ERROR" else "warn" if level=="WARN" else "normal"]+=n
     order=p.get("order","desc");direction="DESC" if order=="desc" else "ASC";op="<" if order=="desc" else ">"
