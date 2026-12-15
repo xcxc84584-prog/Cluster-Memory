@@ -53,9 +53,14 @@ export function validatePage(d,kind,args){
 function context(d,p,e){
  if(!obj(d)||!sized(d)||d.kind!==p.kind||d.snapshot_id!==p.token||d.id!==e.id||d.version!==e.version)fail("STALE_RESPONSE");
 }
-export function validateDetail(d,p,e){
+export function validateDetail(d,p,e,cursor="0"){
  context(d,p,e);
  if(!str(d.definition,16384)||d.notes!==null&&!str(d.notes,16384)||!Array.isArray(d.sources)||d.sources.length>100||d.sources.length>e.source_count)fail("INVALID_DETAIL");
+ const offset=Number(cursor);
+ if(!/^(0|[1-9]\d{0,5})$/.test(cursor)||offset+d.sources.length>e.source_count)fail("INVALID_DETAIL");
+ const next=d.next_source_cursor??null;
+ if(next!==null&&(!/^[1-9]\d{0,5}$/.test(next)||d.sources.length!==100||Number(next)!==offset+d.sources.length||Number(next)>=e.source_count))fail("INVALID_DETAIL");
+ if(Object.hasOwn(d,"next_source_cursor")&&next===null&&offset+d.sources.length!==e.source_count)fail("INVALID_DETAIL");
  nullableTime(d.updated_at);nullableTime(d.last_retrieved_at);
  const seen=new Set(),sources=d.sources.map(s=>{
   if(!obj(s)||!id(s.source_id)||seen.has(s.source_id)||!STATES.includes(s.status)||Object.hasOwn(s,"text"))fail("INVALID_SOURCE");seen.add(s.source_id);
@@ -71,7 +76,7 @@ export function validateDetail(d,p,e){
   if(!(str(x)||obj(x)&&Object.keys(x).sort().join(",")==="F,L,S,V,W"&&Object.values(x).every(count)))fail("INVALID_SOURCE");
   return {id:s.source_id,status:s.status,path:s.path,name:s.name,position:x,version:s.version};
  });
- return {definition:d.definition,notes:d.notes,updated_at:d.updated_at,last_retrieved_at:d.last_retrieved_at,sources,source_more:d.sources.length<e.source_count};
+ return {definition:d.definition,notes:d.notes,updated_at:d.updated_at,last_retrieved_at:d.last_retrieved_at,sources,source_more:offset+d.sources.length<e.source_count,next_source_cursor:next};
 }
 export function validateSource(d,p,e,s){
  context(d,p,e);if(d.source_id!==s.id||!STATES.includes(d.status))fail("STALE_RESPONSE");
@@ -87,7 +92,7 @@ export function createListAdapter(gateway){
  }
  return {
   async page(kind,args,signal){return validatePage(await ask(kind==="tag"?"tags.list":"grammars.list",args,signal),kind,args);},
-  async detail(p,e,signal){return validateDetail(await ask("lists.detail",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version},signal),p,e);},
+  async detail(p,e,signal,cursor="0"){return validateDetail(await ask("lists.detail",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version,source_cursor:cursor==="0"?null:cursor},signal),p,e,cursor);},
   async source(p,e,s,signal){if(!["available","pending"].includes(s.status))fail("ACCESS_DENIED");return validateSource(await ask("lists.source.preview",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version,source_id:s.id,source_version:s.version},signal),p,e,s);}
  };
 }

@@ -23,3 +23,22 @@ test("calendar and filter use the same selected offset",()=>{
  assert.equal(dateRange("2027-01-01","2027-01-01","+05:45").start,"2026-12-31T18:15:00.000Z");
  assert.throws(()=>dateRange("","","-15:00"));
 });
+
+test("source cursor pages are bounded, consistent and snapshot checked",async()=>{
+ const entry={...e,source_count:101};
+ const p=validatePage({...data,items:[entry]},"tag",args),item=p.items[0];
+ const sources=Array.from({length:101},(_,i)=>({source_id:"source-"+i,status:"pending",version:1}));
+ const d={kind:"tag",snapshot_id:"s",id:"a",version:1,definition:"d",notes:null,updated_at:null,last_retrieved_at:null};
+ const first={...d,sources:sources.slice(0,100),next_source_cursor:"100"};
+ const second={...d,sources:sources.slice(100),next_source_cursor:null};
+ assert.equal(validateDetail(first,p,item).next_source_cursor,"100");
+ assert.equal(validateDetail(second,p,item,"100").sources[0].id,"source-100");
+ assert.throws(()=>validateDetail({...first,next_source_cursor:"99"},p,item));
+ assert.throws(()=>validateDetail({...first,next_source_cursor:null},p,item));
+ assert.throws(()=>validateDetail({...second,snapshot_id:"stale"},p,item,"100"));
+ assert.throws(()=>validateDetail(second,p,item,"0100"));
+ const api=createListAdapter({request:async(cap,payload)=>{
+  assert.equal(cap,"lists.detail");assert.equal(payload.source_cursor,"100");return {ok:true,data:second};
+ }});
+ assert.equal((await api.detail(p,item,undefined,"100")).sources.length,1);
+});

@@ -76,17 +76,26 @@ def read(c,k,version,p):
         for did,rev,name,description,created,updated in rows:
             if did!=p["id"] or str(rev)!=p["version"]:continue
             items=[]
+            offset=int(p.get("source_cursor","0"))
+            scanned=0
+            more=False
             for code,iid,gen,item in sources(c,k,did,rev):
                 if p["view"]=="preview":
                     if code==p["source_id"] and str(gen)==p["source_version"]:
                         return dict(items=[dict(id=iid,generation=gen,body={"data":[item]})],next_after=None)
-                elif len(items)<100:
+                else:
+                    scanned+=1
+                    if scanned<=offset:continue
+                    if len(items)==100:
+                        more=True
+                        break
                     # Only an opaque handle is published before FG authorization.
                     items.append(dict(source_id=code,status="pending",version=gen))
-                else:break
             if p["view"]=="detail":
+                require(offset<=scanned,"INVALID_REQUEST","Source cursor exceeds result")
                 return dict(kind=kind,id=did,version=rev,snapshot_id=token,definition=description,
-                            notes=None,updated_at=updated,last_retrieved_at=stats.get(did,(0,None))[1],sources=items)
+                            notes=None,updated_at=updated,last_retrieved_at=stats.get(did,(0,None))[1],sources=items,
+                            next_source_cursor=str(offset+len(items)) if more else None)
         raise Fault("GENERATION_CONFLICT","Declaration or source changed")
     args={key:value for key,value in p.items() if key not in ("cursor","snapshot_id")}
     snapshot=stamp+"."+digest(args)
