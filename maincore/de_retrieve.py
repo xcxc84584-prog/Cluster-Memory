@@ -11,7 +11,7 @@ from .abc_admission import authenticate
 from .security import schema
 from .managed_owner import load,location,grant
 from .abc_beta import AuthorityStore
-from . import de_index,b_policy,b_segment_policy,session_activity_task as activity,trlog_store
+from . import de_browser,de_index,b_policy,b_segment_policy,session_activity_task as activity,trlog_store
 from plugins.C.managed_retrieve import range_plan
 from plugins.F.managed_tree import Tree
 from plugins.G.managed_nodes import Port
@@ -23,12 +23,19 @@ def dispatch(c,r,root,authority_db):
     exact(r["payload"],("request",));parent=r["payload"]["request"]
     require(type(parent) is dict and parent.get("target") in ("D","E") and parent.get("operation")=="index.retrieve" and parent.get("trace_id")==r["trace_id"],"ACCESS_DENIED","Exact signed retrieval parent required")
     plugin=parent["target"];p=validate(plugin,"retrieve",parent["payload"]);schema(c);started=time.perf_counter()
+    preview=p.get("view")=="preview"
+    def select(db,actor,pol):
+        if preview:return de_browser.read(db,(plugin,actor),pol["policy_version"],p)
+        return de_index.execute(db,(plugin,actor),"query",p)
     def authorize(db,pol):
         require(pol.get("index_management_enabled") is True and pol.get("abc_managed_enabled") is True,"FEATURE_DISABLED","Index and managed storage must be enabled")
         sid,rid,trace,row,env=authenticate(db,parent,pol);cap=mask(row[2])&mask(pol["max_rwxd"])
         require(cap&8,"ACCESS_DENIED","Retrieval requires R")
         for target,op in ((plugin,"index.retrieve"),(plugin,"index.query"),("C","managed.calibrate"),("MainCore","abc.execute")):
             b_policy.effective(pol,target,op,cap,8,parent)
+        if preview:
+            for op in ("index.declarations","index.get"):
+                b_policy.effective(pol,plugin,op,cap,8,parent)
         return sid,rid,trace,row,cap
     with c:
         c.execute("BEGIN IMMEDIATE");pol=load(c)
@@ -36,7 +43,7 @@ def dispatch(c,r,root,authority_db):
         require(not c.execute("SELECT 1 FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone(),"REPLAY_DENIED","Retrieval request already accepted")
         require(c.execute("SELECT count(*) FROM accepted_requests WHERE sid=?",(sid,)).fetchone()[0]<4096,"RESOURCE_LIMIT","Session request quota")
         activity.consume(c,sid);de_index.tables(c)
-        page=de_index.execute(c,(plugin,actor),"query",p)
+        page=select(c,actor,pol)
         require(sum(len(x["body"]["data"]) for x in page["items"])<=MAX_RANGES,"RESOURCE_LIMIT","Retrieval range limit")
         c.execute("INSERT INTO accepted_requests VALUES(?,?,?,?,?)",(sid,rid,trace,parent["operation"],row[3]))
         deadline=min(row[3],time.time()+30)
@@ -79,7 +86,8 @@ def dispatch(c,r,root,authority_db):
                 authorize(cc,live)
                 require(time.time()<deadline,"PERMIT_EXPIRED","Retrieval lease expired")
                 require(cc.execute("SELECT trace,operation FROM accepted_requests WHERE sid=? AND rid=?",(sid,rid)).fetchone()==(trace,parent["operation"]),"ACCESS_DENIED","Retrieval receipt missing")
-                require(canonical(de_index.execute(cc,(plugin,actor),"query",p))==canonical(page),"GENERATION_CONFLICT","Index page changed during retrieval")
+                require(canonical(select(cc,actor,live))==canonical(page),"GENERATION_CONFLICT","Index page changed during retrieval")
+                if not preview:de_browser.record(cc,(plugin,actor),page,sid,rid)
                 trlog_store.append(cc,[dict(timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),type="EC",plugin=plugin,task_id=plugin+"_T003",ec_id="index.retrieve",phase="COMPLETE",status="success",code="OK",account=pol["principal"],ip=None,request_id=rid,trace_id=trace,bytes=total,duration_ms=round((time.perf_counter()-started)*1000,3))])
         finally:cc.close()
     return result

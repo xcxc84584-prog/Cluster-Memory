@@ -7,19 +7,19 @@
   },
   "GET /api/v1/tags": {
     "capability": "tags.list",
-    "available": false
+    "available": true
   },
   "GET /api/v1/grammars": {
     "capability": "grammars.list",
-    "available": false
+    "available": true
   },
   "GET /api/v1/lists/detail": {
     "capability": "lists.detail",
-    "available": false
+    "available": true
   },
   "GET /api/v1/lists/source": {
     "capability": "lists.source.preview",
-    "available": false
+    "available": true
   },
   "GET /api/v1/capabilities": {
     "capability": "capabilities.describe",

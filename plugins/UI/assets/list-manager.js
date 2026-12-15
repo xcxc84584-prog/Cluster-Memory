@@ -143,8 +143,8 @@ export function createListManager({tr,navigate,gateway}){
   if(p.historical)detailField(body,"slRangeCount",e.count);
   try{const d=await api.detail(p,e,sig);if(run!==detailEpoch||!dialog.open||result!==p)return;status.textContent="";
    for(const [k,v] of [["slDefinition",d.definition],["slNotes",d.notes],["slUpdated",d.updated_at],["slRetrieved",d.last_retrieved_at]])detailField(body,k,v);
-   for(const src of d.sources){const section=node("div","sl-source");if(src.status!=="available"){section.append(node("p","sl-notice",tr("sl_"+src.status)));body.append(section);continue;}
-    detailField(section,"slPath",src.path);detailField(section,"slPosition",typeof src.position==="string"?src.position:JSON.stringify(src.position));detailField(section,"slVersion",src.version);
+   for(const src of d.sources){const section=node("div","sl-source");if(!["available","pending"].includes(src.status)){section.append(node("p","sl-notice",tr("sl_"+src.status)));body.append(section);continue;}
+    if(src.status==="available"){detailField(section,"slPath",src.path);detailField(section,"slPosition",typeof src.position==="string"?src.position:JSON.stringify(src.position));detailField(section,"slVersion",src.version);}
     const text=node("pre","sl-text");text.hidden=true;const open=b("slRead",async()=>{if(!text.hidden){text.hidden=true;text.textContent="";return;}open.disabled=true;try{const x=await api.source(p,e,src,sig);if(run!==detailEpoch||!dialog.open||result!==p)return;text.textContent=x.status==="available"?x.text:tr("sl_"+x.status);text.hidden=false;}catch(ex){if(run===detailEpoch){text.textContent=tr(err(ex));text.hidden=false;if(["ACCESS_DENIED","POLICY_CHANGED","GENERATION_CONFLICT","STALE_RESPONSE"].includes(ex.message)){close();result=null;phase=err(ex);paint();}}}finally{open.disabled=false;}});
     section.append(open,text);body.append(section);
    }if(d.source_more)body.append(node("p","sl-notice",tr("slMoreSources")));

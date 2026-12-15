@@ -11,7 +11,9 @@ from .abc_admission import authenticate
 from .security import schema
 from .managed_owner import load
 from . import b_policy,session_activity_task as activity,trlog_store
+from . import de_browser
 def tables(c):
+    de_browser.schema(c)
     for sql in (
       "CREATE TABLE IF NOT EXISTS de_decl(plugin TEXT,actor TEXT,id TEXT,rev INTEGER,name TEXT,description TEXT,state TEXT,PRIMARY KEY(plugin,actor,id,rev))",
       "CREATE TABLE IF NOT EXISTS de_head(plugin TEXT,actor TEXT,id TEXT,rev INTEGER,name TEXT,PRIMARY KEY(plugin,actor,id),UNIQUE(plugin,actor,name))",
@@ -104,7 +106,13 @@ def dispatch(c,r):
         require(not old,"OPERATION_CONFLICT","Operation ID already committed; inspect current index state")
         require(c.execute("SELECT count(*) FROM de_index_receipt WHERE plugin=? AND actor=?",k).fetchone()[0]<8192,"RESOURCE_LIMIT","Index receipt quota")
         c.execute("INSERT INTO de_index_receipt VALUES(?,?,?,?)",(*k,oid,sig))
-    result=execute(c,k,op,p)
+    if "view" in p:
+        for required in ("index.query","index.get"):
+            b_policy.effective(pol,plugin,required,cap,8,parent)
+        result=de_browser.read(c,k,pol["policy_version"],p)
+    else:
+        result=execute(c,k,op,p)
+        de_browser.changed(c,k,op,p)
     require(len(canonical(result))<=750000,"RESOURCE_LIMIT","Index response exceeds bound")
     authenticate(c,parent,pol)
     c.execute("INSERT INTO accepted_requests VALUES(?,?,?,?,?)",(sid,rid,trace,parent["operation"],row[3]))

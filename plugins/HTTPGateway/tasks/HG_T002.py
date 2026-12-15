@@ -32,6 +32,22 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
     if not r["available"]: raise Fault("NOT_SUPPORTED","Authorized core adapter is not implemented")
     if r["capability"]=="capabilities.describe":
         return {"schema":"gateway-capabilities/1","runtime_ready":False,"capabilities":{x["capability"]:{"available":x["available"],"code":"OK" if x["available"] else "NOT_SUPPORTED"} for x in routes.values()}}
+    if r["capability"] in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
+        if not scope.agent:raise Fault("NOT_SUPPORTED","No signed private index session")
+        kind={"tags.list":"tag","grammars.list":"grammar"}.get(r["capability"]) or p.pop("kind",None)
+        require(kind in ("tag","grammar"),"INVALID_ARGUMENT","Invalid list kind")
+        plugin="D" if kind=="tag" else "E"
+        if r["capability"]=="lists.source.preview":
+            import base64
+            result=scope.signed(plugin,"index.retrieve",dict(view="preview",**p),trace)
+            entry=result["items"][0]
+            require(entry["target_authorization"]=="READ_VERIFIED","ACCESS_DENIED","Read verification missing")
+            raw=base64.b64decode(entry["data"][0]["data"],validate=True)
+            require(len(raw)<=262144,"RESOURCE_LIMIT","Preview exceeds limit")
+            return dict(kind=kind,snapshot_id=p["snapshot_id"],id=p["id"],version=int(p["version"]),
+                        source_id=p["source_id"],source_version=entry["generation"],status="available",text=raw.decode("utf8"))
+        view="detail" if r["capability"]=="lists.detail" else "page"
+        return scope.signed(plugin,"index.declarations",dict(view=view,**p),trace)
     if "target" not in r:
         return scope.read(r["capability"],trace,server)
     return reader(r["target"],r["operation"],p)

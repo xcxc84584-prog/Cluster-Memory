@@ -132,6 +132,42 @@ class AgentIntegration(unittest.TestCase):
             self.assertEqual(result["items"][0]["target_authorization"],"READ_VERIFIED")
             self.assertFalse(result["mutation_authorized"])
             self.assertIn("request_example",self.cli("help","examples",plugin,"index","retrieve"))
+            # Real list -> opaque handle -> verified FG preview. Browsing must not count as retrieval.
+            from plugins.HTTPGateway.runtime import create_server
+            import urllib.parse, http.client, threading
+            server,bootstrap=create_server(0)
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+            def web(path,args=None,body=None,status=200):
+                conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=15)
+                conn.request("POST" if body else "GET","/api/v1/"+path+("?"+urllib.parse.urlencode(args) if args else ""),body,headers)
+                response=conn.getresponse()
+                payload=json.loads(response.read());conn.close()
+                self.assertEqual(response.status,status,payload)
+                if body:
+                    cookie=response.getheader("Set-Cookie")
+                    self.assertIn("HttpOnly",cookie)
+                    self.assertIn("SameSite=Strict",cookie)
+                    headers["Cookie"]=cookie.split(";")[0]
+                return payload.get("data")
+            proof=web("session/bootstrap",body=json.dumps(dict(bootstrap=bootstrap)))
+            web("status",status=403)
+            headers["X-CM-CSRF"]=proof["csrf"]
+            kind="tag" if plugin=="d" else "grammar"
+            args=dict(schema="ui-list-page/1",limit=25,sort="count-desc",time_type="retrieved",start="2000-01-01T00:00:00Z")
+            page=web(kind+"s",args)
+            self.assertEqual(page["total_retrieval_count"],"1")
+            item=page["items"][0]
+            self.assertEqual(item["range_retrieval_count"],1)
+            ctx=dict(kind=kind,snapshot_id=page["snapshot_id"],id=item["id"],version=item["version"])
+            source=web("lists/detail",ctx)["sources"][0]
+            self.assertNotIn("path",source)
+            params=dict(ctx,source_id=source["source_id"],source_version=source["version"])
+            self.assertEqual(web("lists/source",params)["text"],"alpha")
+            web("lists/source",dict(params,source_version=2),status=409)
+            self.assertEqual(web(kind+"s",args),page)
         self.assertEqual(len(self.index("e","query",dict(eq,key=dict(kind="coordinate",point=self.point(m,1)),mode="CONTAINS"))["items"]),1)
         self.assertEqual(len(self.index("e","query",dict(eq,key=self.span(m,0,10),mode="WITHIN"))["items"]),1)
         self.assertEqual(len(self.index("e","query",dict(eq,key=self.span(m,3,7),mode="OVERLAP"))["items"]),1)

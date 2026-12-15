@@ -9,6 +9,23 @@ def positive(v):
 def validate(plugin,op,p):
     require(plugin in ("D","E") and op in OPS,"UNSUPPORTED_OPERATION","Unknown index operation")
     require(type(p) is dict,"INVALID_REQUEST","Index request must be an object")
+    if "view" in p:
+        view=p["view"]
+        require(all(type(x) is str and len(x)<=4096 for x in p.values()),"INVALID_REQUEST","Expected bounded strings")
+        if op=="declarations" and view=="page":
+            require(set(p)<={"view","schema","keyword","agent_id","time_type","start","end","sort","limit","cursor","snapshot_id"}
+                    and p.get("schema")=="ui-list-page/1" and p.get("limit")=="25"
+                    and p.get("sort") in ("created-desc","created-asc","count-desc","count-asc")
+                    and p.get("time_type") in ("created","updated","retrieved")
+                    and p.get("cursor","0").isascii() and p.get("cursor","0").isdigit()
+                    and len(p.get("cursor","0"))<=3 and bool(p.get("snapshot_id"))==("cursor" in p),
+                    "INVALID_REQUEST","Invalid list request")
+        else:
+            require((op,view) in (("declarations","detail"),("retrieve","preview")),"INVALID_REQUEST","Unknown projection")
+            exact(p,("view","snapshot_id","id","version")+(("source_id","source_version") if view=="preview" else ()))
+            require(len(p["snapshot_id"])==129,"INVALID_REQUEST","Snapshot required")
+            text_id(p["id"])
+        return p
     if op=="retrieve":
         q=validate(plugin,"query",p)
         require(q["limit"]<=4,"RESOURCE_LIMIT","Retrieval page limit is 1..4")

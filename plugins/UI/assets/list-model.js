@@ -1,7 +1,7 @@
 /** Versioned server-paged list contract. Browser never reads D/E private storage. */
 export const SCHEMA="ui-list-page/1",PAGE_SIZE=25;
 export const SORTS=Object.freeze(["created-desc","created-asc","count-desc","count-asc"]);
-export const STATES=Object.freeze(["available","denied","stale","version-mismatch","unavailable"]);
+export const STATES=Object.freeze(["pending","available","denied","stale","version-mismatch","unavailable"]);
 const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x),fail=code=>{throw Error(code);};
 const str=(x,n=4096)=>typeof x==="string"&&x.length<=n;
 const id=x=>str(x,256)&&x.length>0;
@@ -48,6 +48,10 @@ export function validateDetail(d,p,e){
  nullableTime(d.updated_at);nullableTime(d.last_retrieved_at);
  const seen=new Set(),sources=d.sources.map(s=>{
   if(!obj(s)||!id(s.source_id)||seen.has(s.source_id)||!STATES.includes(s.status)||Object.hasOwn(s,"text"))fail("INVALID_SOURCE");seen.add(s.source_id);
+  if(s.status==="pending"){
+   if(!ver(s.version)||Object.keys(s).length!==3)fail("INVALID_SOURCE");
+   return {id:s.source_id,status:s.status,version:s.version};
+  }
   if(s.status!=="available"){
    if(["path","name","position","version"].some(k=>Object.hasOwn(s,k)))fail("INVALID_SOURCE");return {id:s.source_id,status:s.status};
   }
@@ -61,7 +65,7 @@ export function validateDetail(d,p,e){
 export function validateSource(d,p,e,s){
  context(d,p,e);if(d.source_id!==s.id||!STATES.includes(d.status))fail("STALE_RESPONSE");
  if(d.status!=="available"){if(Object.hasOwn(d,"text"))fail("INVALID_SOURCE");return {status:d.status};}
- if(s.status!=="available"||d.source_version!==s.version||!str(d.text,262144))fail("STALE_RESPONSE");
+ if(!["available","pending"].includes(s.status)||d.source_version!==s.version||!str(d.text,262144))fail("STALE_RESPONSE");
  return {status:"available",text:d.text};
 }
 export function createListAdapter(gateway){
@@ -73,7 +77,7 @@ export function createListAdapter(gateway){
  return {
   async page(kind,args,signal){return validatePage(await ask(kind==="tag"?"tags.list":"grammars.list",args,signal),kind,args);},
   async detail(p,e,signal){return validateDetail(await ask("lists.detail",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version},signal),p,e);},
-  async source(p,e,s,signal){if(s.status!=="available")fail("ACCESS_DENIED");return validateSource(await ask("lists.source.preview",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version,source_id:s.id,source_version:s.version},signal),p,e,s);}
+  async source(p,e,s,signal){if(!["available","pending"].includes(s.status))fail("ACCESS_DENIED");return validateSource(await ask("lists.source.preview",{kind:p.kind,snapshot_id:p.token,id:e.id,version:e.version,source_id:s.id,source_version:s.version},signal),p,e,s);}
  };
 }
 

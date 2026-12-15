@@ -28,4 +28,4 @@ await p.keyboard.press("Escape");
 await p.locator(".selection-list button").waitFor();
 await p.keyboard.press("Escape");
 await p.locator("#sl-list").click();
-await p.locator('[data-kind="grammar"]').click();await p.locator(".sl-notice").first().getByText("正式授權清單接口尚未接通",{exact:true}).waitFor().catch(async()=>{await p.waitForFunction(()=>document.querySelector(".sl-notice").textContent==="正式授權清單接口尚未接通");});assert.equal(await p.locator(".sl-row").count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await p.close();}}finally{await browser.close();await new Promise(r=>server.close(r));}
+await p.locator('[data-kind="grammar"]').click();await p.locator(".sl-page > .sl-notice").filter({hasText:"正式授權清單接口尚未接通"}).waitFor();assert.equal(await p.locator(".sl-row").count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await p.close();}}finally{await browser.close();await new Promise(r=>server.close(r));}
