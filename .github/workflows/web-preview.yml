@@ -26,6 +26,7 @@ jobs:
           mkdir -p build
           g++ -std=c++20 -O2 -static -municode portable/launcher.cpp -o build/cm.exe
           g++ -std=c++20 -O2 -static -municode -mwindows -DCM_GUI portable/launcher.cpp -o build/ClusterMemory.exe
+          g++ -std=c++20 -O2 -static -municode -mwindows -DCM_GUI -DCM_OWNER portable/launcher.cpp -o build/OwnerReview.exe
       - run: python portable/package.py
       - run: ./portable/smoke.ps1
       - name: Recovery regression using extracted interpreter

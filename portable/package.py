@@ -144,7 +144,12 @@ def build():
     for name in ("python.exe","python311.dll","python3.dll","vcruntime140.dll","vcruntime140_1.dll","LICENSE.txt"):
         shutil.copy2(prefix/name,rt/name)
     for folder in ("DLLs","Lib"):
-        shutil.copytree(prefix/folder,rt/folder,ignore=shutil.ignore_patterns("site-packages","__pycache__","test","tests","idlelib","ensurepip","tkinter","turtle*","*.pyc","*.pdb"))
+        shutil.copytree(prefix/folder,rt/folder,ignore=shutil.ignore_patterns("site-packages","__pycache__","test","tests","idlelib","ensurepip","turtle*","*.pyc","*.pdb"))
+    # Pinned CPython distribution includes the Tcl/Tk runtime and licenses.
+    for name in ("tcl8.6/init.tcl","tk8.6/tk.tcl"):
+        if not (prefix/"tcl"/name).is_file():raise RuntimeError("Pinned Python Tcl/Tk runtime missing")
+    shutil.copytree(prefix/"tcl",rt/"tcl",ignore=shutil.ignore_patterns("__pycache__","demos","*.pyc","*.pdb"))
+    if not (rt/"DLLs"/"_tkinter.pyd").is_file():raise RuntimeError("Pinned Python Tk extension missing")
     site=rt/"Lib"/"site-packages"
     subprocess.run([sys.executable,"-m","pip","install","--only-binary=:all:","--no-compile","--target",str(site),
                     "cryptography==46.0.5","cffi==2.0.0","pycparser==2.23"],check=True)
@@ -162,10 +167,13 @@ def build():
             part=Path("plugins")/plugin/"native"/("cm_"+lib+".dll")
             (app/part).parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(ROOT/part,app/part)
-    for name in ("cm.exe","ClusterMemory.exe"):
+    for name in ("cm.exe","ClusterMemory.exe","OwnerReview.exe"):
         shutil.copy2(ROOT/"build"/name,base/name)
     packages=[dict(name=d.name,version=d.version) for d in distributions(path=[str(site)])]
     packages.append(dict(name="CPython",version="3.11.9"))
+    import tkinter
+    packages.append(dict(name="Tcl",version=str(tkinter.Tcl().eval("info patchlevel"))))
+    packages.append(dict(name="Tk",version=str(tkinter.TkVersion),version_note="API major.minor from pinned CPython distribution"))
     (base/"SBOM.json").write_text(json.dumps(sorted(packages,key=lambda d:d["name"]),indent=2))
     shutil.copy2(ROOT/"docs"/"LOCAL-WEB.md",base/"README.md")
     out=ROOT/"build"/(NAME+".zip")

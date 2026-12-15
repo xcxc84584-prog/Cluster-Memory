@@ -24,6 +24,9 @@ def dispatch(r):
             if op.startswith('b.managed.'):
                 from .managed_owner import dispatch as managed_dispatch
                 return managed_dispatch(c,r,state_dir(),db)
+            if op in ('b.read-review.list','b.read-review.decide'):
+                from .b_external_read_review import owner
+                return owner(c,r,pol)
             if op.startswith('b.ui.'):
                 return b_policy.owner(c,r,pol)
             if op=='maintenance.index.tick':
