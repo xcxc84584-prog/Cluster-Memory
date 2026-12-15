@@ -1,0 +1,12 @@
+{
+  "schema": "http-gateway/1",
+  "bind": "127.0.0.1",
+  "default_port": 8000,
+  "bootstrap_ttl_seconds": 60,
+  "session_ttl_seconds": 3600,
+  "request_max_bytes": 512,
+  "query_max_chars": 4096,
+  "route_manifest": "route_manifest.json",
+  "authority": "existing MainCore initialized local principal; no Agent or Owner grant",
+  "runtime_ready": false
+}

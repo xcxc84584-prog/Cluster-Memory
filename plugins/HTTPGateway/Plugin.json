@@ -1,0 +1,45 @@
+{
+  "id": "HTTPGateway",
+  "version": "0.3.0-dev-gateway1",
+  "protocol": "linker/1",
+  "entry": "plugins.HTTPGateway",
+  "execution_authority": false,
+  "status": "development-read-only",
+  "subcore": "SubCore/contract.json",
+  "tasks": [
+    {
+      "id": "HG_T001",
+      "file": "tasks/HG_T001.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "http.admit"
+    },
+    {
+      "id": "HG_T002",
+      "file": "tasks/HG_T002.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "http.dispatch"
+    },
+    {
+      "id": "HG_T003",
+      "file": "tasks/HG_T003.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "http.respond"
+    }
+  ],
+  "operations": []
+}

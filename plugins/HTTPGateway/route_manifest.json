@@ -1,0 +1,28 @@
+{
+  "GET /api/v1/logs": {
+    "capability": "logs.list",
+    "target": "MainCore",
+    "operation": "log.sync",
+    "available": true
+  },
+  "GET /api/v1/tags": {
+    "capability": "tags.list",
+    "available": false
+  },
+  "GET /api/v1/grammars": {
+    "capability": "grammars.list",
+    "available": false
+  },
+  "GET /api/v1/lists/detail": {
+    "capability": "lists.detail",
+    "available": false
+  },
+  "GET /api/v1/lists/source": {
+    "capability": "lists.source.preview",
+    "available": false
+  },
+  "GET /api/v1/capabilities": {
+    "capability": "capabilities.describe",
+    "available": true
+  }
+}
