@@ -176,7 +176,7 @@ export function createListManager({tr,navigate,gateway}){
    if(!storage.value.trim()||!fmt.value.trim()){status.textContent=tr("slFailed");return;}
    external={storage_id:storage.value.trim(),resource:res.value,format_ref:fmt.value.trim()};selection.clear();filter=emptyFilter();keyword="";close();render();void load();
   });dialog.append(open,status);
-  if(gateway){const refresh=b("sysRefresh",async()=>{refresh.disabled=true;try{const x=await gateway.request("spaces.list");if(!dialog.open||!storage.isConnected)return;if(x?.ok&&Array.isArray(x.data?.spaces)){const list=x.data.spaces.slice(0,256).filter(s=>typeof s.storage_id==="string"&&s.state==="mounted");const pick=dropdown(tr("slStorage"),list.map(s=>({value:s.storage_id,label:s.storage_id})),storage.value,v=>{storage.value=v;const s=list.find(x=>x.storage_id===v);if(typeof s?.format==="string")fmt.value=s.format;});status.before(pick);}else status.textContent=tr("slUnavailable");}finally{refresh.disabled=false;}});
+  if(gateway){const refresh=b("sysRefresh",async()=>{refresh.disabled=true;try{const x=await gateway.request("spaces.list");if(!dialog.open||!storage.isConnected)return;if(x?.ok&&Array.isArray(x.data?.spaces)){dialog.querySelector("[data-external-mount-picker]")?.remove();const list=x.data.spaces.slice(0,256).filter(s=>typeof s.storage_id==="string"&&s.state==="mounted");const pick=dropdown(tr("slStorage"),list.map(s=>({value:s.storage_id,label:s.storage_id})),storage.value,v=>{storage.value=v;const s=list.find(x=>x.storage_id===v);if(typeof s?.format==="string")fmt.value=s.format;});pick.dataset.externalMountPicker="";status.before(pick);}else status.textContent=tr("slUnavailable");}finally{refresh.disabled=false;}});
    dialog.insertBefore(refresh,status);void refresh.click();}
  }
  async function externalDetail(e,from,cursor="0"){
@@ -188,7 +188,7 @@ export function createListManager({tr,navigate,gateway}){
   const current=()=>run===detailEpoch&&dialog.open&&result===p&&!sig.aborted;
   try{
    const d=await externalAsk("detail",{...pins(p),instance_id:e.id,data_cursor:cursor},sig);if(!current())return;
-   if(d.instance_id!==e.id||!Array.isArray(d.items)||d.items.length>25)throw Error("INVALID_ENTRY");
+   if(d.instance_id!==e.id||!Array.isArray(d.items)||d.items.length>25||d.next_cursor!==null&&!/^\d{1,6}$/.test(d.next_cursor))throw Error("INVALID_ENTRY");
    status.textContent="";detailField(body,"slDefinition",JSON.stringify(d.definition));
    for(const item of d.items){
     const section=node("div","sl-source");section.dataset.externalData=item.id;
@@ -208,6 +208,7 @@ export function createListManager({tr,navigate,gateway}){
        const proof=await externalAsk(view,fields,sig);if(!current())return;
        if(proof.instance_id!==e.id||proof.data_id!==item.id||!hex(proof.range_sha256)||!hex(proof.target_revision)||proof.target_identity!==(view==="plan"?"VERIFIED_NEW_RANGE":"VERIFIED"))throw Error("INVALID_ENTRY");
        label.dataset.externalStatus=proof.target_identity;label.textContent=tr(view==="plan"?"slNewRange":"slTargetVerified");
+       if(proof.text!==null&&typeof proof.text!=="string")throw Error("INVALID_ENTRY");
        text.textContent=proof.text===null?tr("slBinary"):proof.text;text.hidden=false;
        if(view==="plan"){
         const proposal=proof.proposal;if(!proposal||proposal.command!==(kind==="tag"?"d":"e")+" list reindex")throw Error("INVALID_ENTRY");
@@ -226,7 +227,7 @@ export function createListManager({tr,navigate,gateway}){
     body.append(section);
    }
    if(cursor!=="0"||d.next_cursor!==null){const nav=node("div","pm-actions"),prev=b("lmPrevious",()=>void externalDetail(e,from,String(Math.max(0,Number(cursor)-25)))),next=b("lmNext",()=>void externalDetail(e,from,d.next_cursor));prev.disabled=cursor==="0";next.disabled=d.next_cursor===null;nav.append(prev,next);body.append(nav);}
-  }catch(ex){if(current()){status.textContent=tr(err(ex));if(["REVISION_CHANGED","VERSION_MISMATCH","POLICY_CHANGED","ACCESS_DENIED"].includes(ex.message)){body.replaceChildren();selection.clear();}}}
+  }catch(ex){if(current()){status.textContent=tr(err(ex));if(["REVISION_CHANGED","VERSION_MISMATCH","POLICY_CHANGED","ACCESS_DENIED","STALE_RESPONSE"].includes(ex.message)){body.replaceChildren();selection.clear();result=null;stack=[];back=null;phase=err(ex);paint();}}}
  }
  function detailField(parent,k,v){const a=node("div","sl-detail-field");a.append(node("small","",tr(k)),node("pre","",v===null?"—":String(v)));parent.append(a);}
  async function openDetail(e,from,cursor="0"){
