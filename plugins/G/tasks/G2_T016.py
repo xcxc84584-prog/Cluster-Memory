@@ -13,6 +13,7 @@ def AE(c,p):
     path=resource(c,s,p["resource"])
     observed=sample(path);key,digest,data,_=observed
     provenance=owned(c,path,observed);check(c.grant.get('external_rules'),path,8,provenance)
+    v=revision(c,p,path,observed)
     vu(c,p,8,True)
-    return dict(sha256=digest,size=len(data),agent_created=provenance,revision=revision(c,p,path,observed))
+    return dict(sha256=digest,size=len(data),agent_created=provenance,revision=v)
 def execute(c,p):return run(c,"G2_T016",p,AE,CP,vu,trlog,8,True)
