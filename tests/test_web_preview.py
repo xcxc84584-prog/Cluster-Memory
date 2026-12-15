@@ -73,8 +73,26 @@ class Preview(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(16) as pool:
             requests=list(pool.map(lambda _:self.ask("metrics")[0],range(16)))
         self.assertEqual(requests,[200]*16)
+        status,_,body=self.ask("metrics")
+        self.assertEqual(status,200)
+        metrics=json.loads(body)["data"]
+        self.assertGreaterEqual(metrics["completed_api_requests"],16)
+        self.assertGreater(metrics["failed_api_requests"],0)
+        self.assertLessEqual(metrics["latency_samples"],1024)
+        self.assertLessEqual(metrics["p50_ms"],metrics["p95_ms"])
+        self.assertLessEqual(metrics["p95_ms"],metrics["p99_ms"])
+        status,_,body=self.ask("dfcs/stats")
+        self.assertEqual(status,200,body)
+        dfcs=json.loads(body)["data"]
+        self.assertEqual(dfcs["scope"],"current_session")
+        self.assertEqual(len(dfcs["pools"]),16)
+        self.assertFalse(dfcs["pools"][0]["accessible"])
+        self.assertNotIn("certificate",dfcs)
+        self.assertNotIn("tecc",dfcs)
+        self.assertNotIn("session_id",dfcs)
         self.assertEqual(self.ask("session/revoke","")[0],200)
         self.assertEqual(self.ask("metrics")[0],403)
+        self.assertEqual(self.ask("dfcs/stats")[0],403)
 
     def test_replacement_session_cannot_be_revoked_by_stale_request(self):
         from email.message import Message
