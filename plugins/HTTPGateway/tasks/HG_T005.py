@@ -66,13 +66,17 @@ class Scope:
                         components=self.components, disabled=sorted(server.disabled), mode="trusted-local-preview")
         if cap == "spaces.tree":
             require(server.mount_admin,"NOT_SUPPORTED","Local management opt-in required")
-            result=self.signed("G","space.list",{},trace)
+            result=self.signed("G","space.list",{"view":"permission-tree"},trace)
+            d=self.reader("B","ui.descriptor",{})
+            require(d["policy_version"]==result["policy_version"],"POLICY_CHANGED","Refresh policy tree")
             local=[s for s in result["spaces"] if s.get("adapter")=="local"]
             require(len(local)<=2048,"RESOURCE_LIMIT","Registered tree exceeds UI limit")
             return {"registrations":[dict(storage_id=s["storage_id"],path=s["source"],
                 kind="folder" if s["info"]["kind"]=="directory" else "file",
-                snapshot=hashlib.sha256(canonical(s)).hexdigest(),mode="read-only") for s in local],
-                "authority":"UNAVAILABLE","scope":"registered-local-sources"}
+                snapshot=hashlib.sha256(canonical(s)).hexdigest(),mode="read-only",policy=result["permissions"][s["storage_id"]]) for s in local],
+                "authority":"VERIFIED_POLICY" if result["external_policy_enabled"] else "UNAVAILABLE",
+                "policy_version":result["policy_version"],"owner_review_state":hashlib.sha256(d["state_id"].encode("ascii")).hexdigest() if d["enabled"] else None,
+                "scope":"registered-local-sources"}
         if cap == "spaces.list":
             result = self.signed("G","space.list",{},trace)
             return {"spaces":[dict(storage_id=s["storage_id"],state=s["state"],mode=s.get("mode"),format=s.get("format")) for s in result["spaces"]]}

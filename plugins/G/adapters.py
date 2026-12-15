@@ -3,7 +3,7 @@ import os,sqlite3,subprocess,base64,re,itertools
 from pathlib import Path
 from common import Fault,require
 from . import network_adapters as net
-from maincore.b_external_policy import check as external_check
+from linker.external_policy_wire import check as external_check
 
 def external_path(c,p):
     policy=c.grant.get("external_rules")
@@ -19,6 +19,7 @@ def root_path(c,s):
     except OSError: raise Fault('SOURCE_NOT_FOUND','Local source not found')
     require(any(p.is_relative_to(Path(r)) for r in c.policy['roots']),'ACCESS_DENIED','Outside authorized roots'); return p
 def resource(c,space,name):
+    external_adapter(c,space)
     p=root_path(c,space['source'])
     if p.is_dir():
         require(isinstance(name,str) and name and not Path(name).is_absolute() and not Path(name).drive,'INVALID_RESOURCE','Relative path required'); q=root_path(c,str(p/name)); require(q.is_relative_to(p),'ACCESS_DENIED','Resource escapes mount'); return external_path(c,q)
@@ -32,6 +33,7 @@ def git_repo(c,p):
     require(p.is_dir() and (p/'.git').is_dir() and not (p/'.git').is_symlink() and not (p/'.git/objects/info/alternates').exists(),'INVALID_SOURCE','Use a standard local Git repository without alternates')
     require(root_path(c,str(p/'.git')).is_relative_to(p),'ACCESS_DENIED','Git directory escapes mount'); return p
 def probe(c,s):
+    external_adapter(c,s)
     a=s['adapter']; src=s['source']
     if a not in ('local','sqlite','git'): return net.probe(c,s)
     p=root_path(c,src); s['source']=str(p)

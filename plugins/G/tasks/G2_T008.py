@@ -1,6 +1,7 @@
 """One Task, one file."""
 import json,sqlite3,os,stat,itertools
 from pathlib import Path
+from linker.external_policy_wire import describe
 from common import require,Fault
 from ..runtime import run,cp,vu,trlog,valid_id,load_space,load_format
 from .. import adapters
@@ -33,9 +34,12 @@ def AE(c,p):
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:continue
         kind='folder' if stat.S_ISDIR(info.st_mode) else 'file' if stat.S_ISREG(info.st_mode) else None
         if kind and len(entry.name)<=255 and not any(ord(ch)<32 for ch in entry.name):
-            try:adapters.external_path(c,adapters.root_path(c,entry.path))
+            try:resolved=adapters.external_path(c,adapters.root_path(c,entry.path))
             except Fault:continue
-            items.append(dict(name=entry.name,kind=kind))
+            row=dict(name=entry.name,kind=kind)
+            if c.grant.get("external_rules") is not None:row["policy"]=describe(c.grant["external_rules"],str(resolved))
+            items.append(row)
+    vu(c,p,8,True)
     return {'items':sorted(items,key=lambda x:x['name']),'truncated':len(scanned)>limit,'directory':relative}
 def CP(p): return cp(p)
 def VU(c,p,need,diagnostic): return vu(c,p,need,diagnostic)

@@ -1,5 +1,5 @@
 """MainCore authority-owned global route ceiling and signed owner UI policy CAS.
-Not a per-file whitelist, not an approval issuer, not a same-account sandbox.
+Includes opt-in external read overlay, not an approval issuer or OS sandbox.
 """
 import datetime as dt,json,secrets,hashlib
 from common import require,Fault
@@ -70,7 +70,7 @@ def owner(c,r,pol):
         version INTEGER PRIMARY KEY,changed_at TEXT NOT NULL,rule_body TEXT NOT NULL,digest TEXT NOT NULL,
         trace_id TEXT NOT NULL,kind TEXT NOT NULL)""")
     stamp=dt.datetime.now(dt.timezone.utc).isoformat()
-    prior=canonical(dict(rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[])))
+    prior=canonical(dict(rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[]),external_rules=live.get("b_external_rules")))
     c.execute("INSERT OR IGNORE INTO b_policy_history VALUES(?,?,?,?,?,?)",
         (before,stamp,prior.decode("ascii"),hashlib.sha256(prior).hexdigest(),r["trace_id"],"OBSERVED_BASELINE"))
     raw=canonical(dict(rules=new,segments=new_segments,external_rules=external))
