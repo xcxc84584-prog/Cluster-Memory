@@ -46,7 +46,7 @@ def create_server(port=8000,reader=call):
         def answer(self,status,data=None,code=None):
             self.response(status,json.dumps(reply.envelope(code is None,data,code,self.trace,self.request_id),ensure_ascii=True,separators=(",",":")).encode())
         def fault(self,e):
-            status={"SESSION_REVOKED":403,"SESSION_EXPIRED":401,"APPROVAL_REQUIRED":403,"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413,"RETRIEVAL_HISTORY_UNAVAILABLE":409,"REVISION_CHANGED":409,"VERSION_CONFLICT":409,"INVALID_SIGNATURE":401,"INVALID_ID":400,"INVALID_SOURCE":400,"INVALID_RESOURCE":400,"INVALID_PERMISSION":400,"SOURCE_NOT_FOUND":404,"SPACE_NOT_FOUND":404,"SPACE_EXISTS":409,"RUNTIME_BUSY":503}.get(e.code,503)
+            status={"SESSION_REVOKED":403,"SESSION_EXPIRED":401,"APPROVAL_REQUIRED":403,"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413,"RETRIEVAL_HISTORY_UNAVAILABLE":409,"REVISION_CHANGED":409,"VERSION_CONFLICT":409,"INVALID_SIGNATURE":401,"INVALID_ID":400,"INVALID_SOURCE":400,"INVALID_RESOURCE":400,"INVALID_PERMISSION":400,"SOURCE_NOT_FOUND":404,"SPACE_NOT_FOUND":404,"SPACE_EXISTS":409,"RUNTIME_BUSY":503,"INSTANCE_NOT_FOUND":404,"UNSUPPORTED_TARGET":400,"UNSUPPORTED_PLATFORM":501,"OUT_OF_BOUNDS":400,"VERSION_MISMATCH":409}.get(e.code,503)
             self.answer(status,code=e.code);return status
         def do_GET(self):
             start=time.monotonic();route="GET unknown";status=503
@@ -58,7 +58,7 @@ def create_server(port=8000,reader=call):
                 if path.startswith("/api/"):
                     route="GET "+path if "GET "+path in routes else "GET unknown"
                     session.VU(self.headers)
-                    if route in ("GET /api/v1/spaces/tree","GET /api/v1/spaces/children"):session.browserVU(self.headers)
+                    if route in ("GET /api/v1/spaces/tree","GET /api/v1/spaces/children","GET /api/v1/lists/external"):session.browserVU(self.headers)
                     if route=="GET /api/v1/events":
                         dispatch.CP(route,url.query,routes)
                         HG_T004.AE(self,session,reader)

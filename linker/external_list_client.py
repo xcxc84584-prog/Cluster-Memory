@@ -13,14 +13,14 @@ from linker.de_wire import element
 
 LIMIT=65536
 
-def execute(plugin,action,p,session):
-    require(plugin in ("D","E") and action in ("query","retrieve","reindex"),
+def execute(plugin,action,p,session,reader=call,trace=None):
+    require(plugin in ("D","E") and action in ("query","retrieve","reindex","plan"),
             "INVALID_REQUEST","Unknown external List client")
-    trace=secrets.token_hex(16)
+    trace=trace or secrets.token_hex(16)
     scope={k:p[k] for k in ("storage_id","resource","format_ref")}
     for k in ("expected_sha256","expected_binding"):
         if p.get(k) is not None:scope[k]=hash_value(p[k])
-    first=call(plugin,"list.inspect",scope,trace,session=session)
+    first=reader(plugin,"list.inspect",scope,trace,session=session)
     doc=first["document"];source=first["source"];binding=first["binding"]
     require(first["source_authorization"]=="READ_VERIFIED" and first["actionable"] is False,
             "PROTOCOL_ERROR","External List inspection proof missing")
@@ -58,15 +58,15 @@ def execute(plugin,action,p,session):
     fmt=p["target_format"]
     cscope=dict(target,format_ref=fmt,coordinate_version=cv,binding_token=token,expected_revision=v)
     def current():
-        now=call("G","native.revision",target,trace,session=session)
+        now=reader("G","native.revision",target,trace,session=session)
         require(now["revision"]==v and now["sha256"]==sha,"REVISION_CHANGED","Target version or content changed")
         return now
     def recheck_list():
-        check=call(plugin,"list.inspect",dict(scope,expected_sha256=source["sha256"],
+        check=reader(plugin,"list.inspect",dict(scope,expected_sha256=source["sha256"],
                        expected_binding=binding["binding_token"]),trace,session=session)
         require(check["source"]==source and check["binding"]==binding,"REVISION_CHANGED","List changed before publication")
     def locate(op,**fields):
-        q=call("C","locate."+op,dict(cscope,**fields),trace,session=session)
+        q=reader("C","locate."+op,dict(cscope,**fields),trace,session=session)
         require(q["location_verified"] is True and q["mutation_authorized"] is False and
                 q["revision"]==v and q["binding_token"]==token and
                 q["coordinate"]["S"]==a["S"] and q["coordinate"]["F"]==a["F"],
@@ -74,7 +74,7 @@ def execute(plugin,action,p,session):
         return q
     def read_range(off,end):
         require(0<=off<end<=LIMIT,"OUT_OF_BOUNDS","Bounded nonempty range required")
-        out=call("G","native.range",dict(target,expected_revision=v,expected_sha256=sha,
+        out=reader("G","native.range",dict(target,expected_revision=v,expected_sha256=sha,
                    offset=off,length=end-off),trace,session=session)
         raw=base64.b64decode(out["data"],validate=True)
         require(out["source_authorization"]=="READ_VERIFIED" and out["mutation_authorized"] is False and
@@ -99,6 +99,9 @@ def execute(plugin,action,p,session):
     x=locate("calculate",address=off);y=locate("calculate",address=end)
     require(x["address"]==off and y["address"]==end,"PROTOCOL_ERROR","Coordinate reply mismatch")
     proof=read_range(off,end)
+    if action=="plan":
+        recheck_list();current()
+        return proof
     require(proof["sha256"]==hash_value(p["expected_range_sha256"]),
             "VERSION_CONFLICT","Selected new range differs from Agent's expected content")
     fresh=element(dict(kind="coordinate_range",start=x["coordinate"],end=y["coordinate"]))
@@ -110,14 +113,14 @@ def execute(plugin,action,p,session):
     raw=encode(doc,doc["kind"])
     require(len(raw)<=LIMIT and source["size"]<=LIMIT,"RESOURCE_LIMIT","Bounded List writeback required")
     list_scope={k:scope[k] for k in ("storage_id","resource")}
-    list_now=call("G","native.revision",list_scope,trace,session=session)
+    list_now=reader("G","native.revision",list_scope,trace,session=session)
     require(list_now["sha256"]==source["sha256"] and list_now["size"]==source["size"],
             "REVISION_CHANGED","List content changed before CAS")
     # Conservatively reject equal content (including aliases); no edit of
     # the target itself masquerading as a separate List source.
     require(list_now["sha256"]!=sha,"INVALID_RESOURCE","List and target must be distinct sources")
     recheck_list();current()
-    commit=call("G","native.patch",dict(list_scope,expected_revision=list_now["revision"],
+    commit=reader("G","native.patch",dict(list_scope,expected_revision=list_now["revision"],
                 expected_sha256=source["sha256"],offset=0,length=source["size"],
                 data=base64.b64encode(raw).decode("ascii")),trace,session=session)
     return dict(commit=commit,instance_id=p["instance_id"],data_id=p["data_id"],

@@ -25,6 +25,9 @@ def CP(route,query,routes):
         require(set(p)<={"kind","snapshot_id","id","version","source_cursor"},"INVALID_ARGUMENT","Unknown detail field")
     elif route=="GET /api/v1/lists/source":
         require(set(p)<={"kind","snapshot_id","id","version","source_id","source_version"},"INVALID_ARGUMENT","Unknown source field")
+    elif route=="GET /api/v1/lists/external":
+        from .HG_T006 import CP as external_CP
+        external_CP(p)
     elif route=="GET /api/v1/spaces/children":
         require(set(p)=={"storage_id","directory"},"INVALID_ARGUMENT","Exact directory selector required")
     else:
@@ -42,6 +45,7 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
             if cap in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
                 required={"tags.list":{"D"},"grammars.list":{"E"}}.get(cap,{"D","E"})
                 enabled=bool(scope.agent and required-server.disabled)
+            if cap=="lists.external":enabled=bool(scope.agent)
             if cap in ("agents.status","spaces.list","dfcs.stats") and not scope.agent:enabled=False
             if cap in ("spaces.tree","spaces.children"):
                 enabled=enabled and bool(server.mount_admin and scope.agent)
@@ -65,6 +69,9 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
                         source_id=p["source_id"],source_version=entry["generation"],status="available",text=raw.decode("utf8"))
         view="detail" if r["capability"]=="lists.detail" else "page"
         return scope.signed(plugin,"index.declarations",dict(view=view,**p),trace)
+    if r["capability"]=="lists.external":
+        from .HG_T006 import AE as external_AE
+        return external_AE(p,scope,trace)
     if r["capability"]=="spaces.children":
         require(server.mount_admin,"NOT_SUPPORTED","Local management opt-in required")
         return scope.signed("G","native.list",dict(view="tree",**p),trace)
