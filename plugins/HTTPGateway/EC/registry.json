@@ -12,6 +12,32 @@
       "CLI": false,
       "MCP": false,
       "TrLog": "English stderr metadata; no raw paths or data"
+    },
+    {
+      "id": "HG-HG_T005",
+      "tasks": [
+        "HG_T001",
+        "HG_T002",
+        "HG_T005",
+        "HG_T003"
+      ],
+      "API": true,
+      "CLI": false,
+      "MCP": false,
+      "TrLog": "English stderr metadata; no raw paths or data"
+    },
+    {
+      "id": "HG-HG_T004",
+      "tasks": [
+        "HG_T001",
+        "HG_T002",
+        "HG_T004",
+        "HG_T003"
+      ],
+      "API": true,
+      "CLI": false,
+      "MCP": false,
+      "TrLog": "English stderr metadata; no raw paths or data"
     }
   ]
 }

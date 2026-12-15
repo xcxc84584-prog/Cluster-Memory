@@ -54,7 +54,7 @@ def segments(rows):
     return sorted(out,key=lambda x:canonical(x))
 def signed_body(p,action):
     required={"contract","state_id","expected_policy_version","action","signature"}|({"rules"} if action=="replace" else set())
-    require(type(p) is dict and required<=set(p)<=required|({"segments"} if action=="replace" else set()),
+    require(type(p) is dict and required<=set(p)<=required|({"segments","external_rules"} if action=="replace" else set()),
             "INVALID_REQUEST","Exact owner UI request fields required")
     require(p["contract"]==CONTRACT and p["action"]==action,"INVALID_REQUEST","Owner policy contract mismatch")
     hex_value(p["state_id"],32);hex_value(p["signature"],128)
@@ -62,4 +62,7 @@ def signed_body(p,action):
     if action=="replace":
         rules(p["rules"])
         if "segments" in p:segments(p["segments"])
+        if "external_rules" in p:
+            from linker.external_policy_wire import rules as external_rules
+            external_rules(p["external_rules"])
     return {k:v for k,v in p.items() if k!="signature"}

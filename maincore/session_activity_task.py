@@ -13,9 +13,9 @@ REQUEST_BUDGET=4096
 G_NEED={"format.declare":4,"format.list":8,"format.inspect":8,
         "space.mount":14,"space.probe":10,"space.list":8,"space.inspect":8,
         "space.unmount":4,"space.test":10,"native.list":8,"native.read":8,
-        "native.stream":8,"resource.snapshot":8,"resource.stream":8,
+        "native.stream":8,"native.revision":8,"native.range":8,"native.create":4,"native.replace":4,"native.patch":4,"native.delete":1,"resource.snapshot":8,"resource.stream":8,
         "dfcs.poll":8,"dfcs.ack":8,"dfcs.stats":8,"maintenance.tick":6,"maintenance.status":6,"de.snapshot":8}
-DIAGNOSTIC={"native.list","native.read","native.stream","dfcs.poll","dfcs.ack","dfcs.stats"}
+DIAGNOSTIC={"native.list","native.read","native.stream","native.revision","native.range","dfcs.poll","dfcs.ack","dfcs.stats"}
 
 def schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS session_activity(
@@ -49,7 +49,9 @@ def validate_g(c,sid,r,row,pol):
     op=r["operation"]
     require(op in G_NEED,"UNSUPPORTED_OPERATION","Unknown G admission")
     need=G_NEED[op]
-    require(mask(row[2])&mask(pol["max_rwxd"])&need==need,"ACCESS_DENIED","G admission permission")
+    from linker.external_policy_wire import delete_ceiling
+    cap=mask(pol["max_rwxd"])|(1 if op=="native.delete" and delete_ceiling(pol) else 0)
+    require(mask(row[2])&cap&need==need,"ACCESS_DENIED","G admission permission")
     if op in DIAGNOSTIC:
         require(pol.get("diagnostic") is True,"ACCESS_DENIED","Diagnostic route disabled")
 

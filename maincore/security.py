@@ -42,13 +42,15 @@ def handle(c,op,p,pol):
         e=environment(c,eid,pol); return {'environment_id':eid,'tecc':e[1],'algorithm':'Ed25519'}
     if op=='auth.challenge':
         eid=hexstr(p.get('environment_id'),64); environment(c,eid,pol); rwxd=p.get('rwxd')
-        require(mask(rwxd)&~mask(pol.get('max_rwxd','1110'))==0,'ACCESS_DENIED','Requested permissions exceed policy')
+        from linker.external_policy_wire import delete_ceiling
+        require(mask(rwxd)&~(mask(pol.get('max_rwxd','1110'))|(1 if delete_ceiling(pol) else 0))==0,'ACCESS_DENIED','Requested permissions exceed policy')
         require(c.execute('SELECT COUNT(*) FROM challenges').fetchone()[0]<128,'RESOURCE_LIMIT','Too many pending challenges')
         nonce=secrets.token_hex(32); c.execute('INSERT INTO challenges VALUES(?,?,?,?)',(nonce,eid,rwxd,now+pol.get('challenge_ttl',60))); return {'challenge':nonce}
     if op=='auth.open':
         eid=hexstr(p.get('environment_id'),64); nonce=hexstr(p.get('challenge'),64); rwxd=p.get('rwxd'); sig=hexstr(p.get('signature'),128)
         e=environment(c,eid,pol); row=c.execute('SELECT eid,rwxd,expires FROM challenges WHERE nonce=?',(nonce,)).fetchone()
-        require(mask(rwxd)&~mask(pol['max_rwxd'])==0,'ACCESS_DENIED','Requested permissions exceed current policy')
+        from linker.external_policy_wire import delete_ceiling
+        require(mask(rwxd)&~(mask(pol['max_rwxd'])|(1 if delete_ceiling(pol) else 0))==0,'ACCESS_DENIED','Requested permissions exceed current policy')
         require(row and row[0]==eid and row[1]==rwxd and row[2]>now,'INVALID_CHALLENGE','Challenge invalid or consumed')
         try:
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -93,13 +95,23 @@ def handle(c,op,p,pol):
             target=r["target"]
             need=activity.G_NEED.get(operation) if target=="G" else (8 if target in ("C","D","E") or operation=="de.binding" else fd.need_for(operation))
             require(need is not None,"UNSUPPORTED_OPERATION","Unknown protected operation")
-            cap=mask(granted)&mask(pol["max_rwxd"])
+            from linker.external_policy_wire import delete_ceiling
+            ceiling=mask(pol["max_rwxd"])|(1 if target=="G" and operation=="native.delete" and delete_ceiling(pol) else 0)
+            cap=mask(granted)&ceiling
             allowed=b_policy.effective(pol,target,operation,cap,need,r)
             granted=format(allowed,"04b")
             b_policy.receipt(c,pol,sid,rid,trace,target,operation,allowed)
         activity.consume(c,sid)
         c.execute('INSERT INTO accepted_requests VALUES(?,?,?,?,?)',(sid,rid,trace,operation,row[3]))
-        return {'session_id':sid,'tecc':e[1],'rwxd':granted,'expires':expiry,'policy_version':row[4]}
+        from . import b_external_read_review
+        b_external_read_review.admit(c,r,pol,sid,expiry)
+        result={'session_id':sid,'tecc':e[1],'rwxd':granted,'expires':expiry,'policy_version':row[4]}
+        if r['target']=='G':result['environment_id']=row[0]
+        if r['target']=='G' and 'b_external_rules' in pol:result['external_rules']=pol['b_external_rules']
+        return result
+    if op=='auth.external.read':
+        from . import b_external_read_review
+        return b_external_read_review.agent(c,p,pol,now)
     sid=hexstr(p.get('session_id'),32)
     if op=='auth.revoke':
         row=c.execute('SELECT eid FROM sessions WHERE sid=?',(sid,)).fetchone(); require(row,'AUTH_REQUIRED','Unknown session')
@@ -118,6 +130,8 @@ def handle(c,op,p,pol):
         require(record and record[0]==trace and record[1]==p.get('operation'),'ACCESS_DENIED','Request scope mismatch')
         if record[1] in ('maintenance.tick','maintenance.status'):
             require(pol.get('maintenance_enabled') is True,'FEATURE_DISABLED','Maintenance disabled by authority')
-        needed=mask(p.get('rwxd')); require(needed&mask(row[2])&mask(pol['max_rwxd'])==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed); de.check(c,sid,rid,trace,needed,row,pol,record[1]); cd.check(c,sid,rid,trace,needed,row,pol,record[1]); b_policy.checkpoint(c,pol,sid,rid,trace,record[1],needed,dict(target='MainCore',operation='auth.check',request_id=rid,trace_id=trace))
+        from linker.external_policy_wire import delete_ceiling
+        ceiling=mask(pol['max_rwxd'])|(1 if record[1]=='native.delete' and delete_ceiling(pol) else 0)
+        needed=mask(p.get('rwxd')); require(needed&mask(row[2])&ceiling==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed); de.check(c,sid,rid,trace,needed,row,pol,record[1]); cd.check(c,sid,rid,trace,needed,row,pol,record[1]); b_policy.checkpoint(c,pol,sid,rid,trace,record[1],needed,dict(target='MainCore',operation='auth.check',request_id=rid,trace_id=trace))
         return {'rwxd':format(needed,'04b'),'tecc':e[1],'policy_version':row[4]}
     raise Fault('UNSUPPORTED_OPERATION','Unknown authentication operation')

@@ -8,7 +8,7 @@ REGISTRY={
 "AUDIT_UNAVAILABLE":(503,"The required durable event record could not be saved.","Check MainCore audit storage; do not start a mutation until audit is available."),
 "INVALID_LOCATION_CODE":(400,"The command requires an explicit two-bit location convention.","Inspect the command contract and select a valid location code."),
 "UNSUPPORTED_OPERATION":(400,"The operation is not registered for this route.","Inspect cm help describe COMMAND; do not invent a route."),
-"APPROVAL_REQUIRED":(403,"The owner rule requires human approval, but no approval workflow is connected.","Ask the owner to review the specific route permission; do not bypass approval."),
+"APPROVAL_REQUIRED":(403,"The owner rule requires explicit human approval before the operation may proceed.","For a supported external DD read, ask the owner to review its pending request and retry the identical command once approved. Other approval routes may remain unavailable; do not bypass approval."),
 "INVALID_PERMISSION":(400,"The permission expression is invalid.","Use the documented four-bit RWXD owner mode."),
 "POLICY_CONFLICT":(409,"Owner policy rules conflict or repeat a selector.","Review the exact route and permission modes in the owner UI."),
 "COORDINATE_OUT_OF_RANGE":(400,"The line or word is outside the current coordinate convention or resource.","Check S,F,L,W,V and calculate a fresh point against the authorized resource."),

@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage07-log-browse",
+  "version": "0.3.0-dev-web-preview",
   "protocol": "linker/1",
-  "status": "stage07-global-log-browse",
+  "status": "trusted-local-preview",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",

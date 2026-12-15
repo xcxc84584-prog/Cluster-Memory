@@ -30,6 +30,28 @@ class Pools(unittest.TestCase):
         counts=p.stats(self.db,self.grant())
         self.assertEqual([x["entries"] for x in counts],[0]+[1]*15)
         self.assertFalse(counts[0]["accessible"])
+    def test_retained_mode_and_latency_stats_preserve_scope(self):
+        q=self.pool(8)
+        self.add(q,"one","UD")
+        self.add(q,"two","GT")
+        self.add(self.pool(8,sid="other"),"foreign","UD")
+        seq=q.candidates("UD",12,1)[0][0]
+        q.delivered(seq,12)
+        q.delivered(seq,13)
+        q.ack("one",14)
+        x=p.stats(self.db,self.grant())[8]
+        self.assertEqual(x["entries"],2)
+        self.assertEqual(x["modes"],{"UD":1,"GT":1})
+        self.assertEqual(x["states"],{"acked":1,"pending":1})
+        self.assertEqual(x["first_delivery_samples"],1)
+        self.assertEqual(x["first_delivery_mean_ms"],2000)
+        self.assertEqual(x["due_wait_mean_ms"],1000)
+        self.assertEqual(x["attempts"],2)
+        hidden=p.stats(self.db,self.grant(mask="0100"))[8]
+        self.assertEqual(hidden["modes"],{})
+        self.assertIsNone(hidden["first_delivery_mean_ms"])
+        self.assertEqual(hidden["entries"],0)
+
     def test_scope_and_attenuation(self):
         self.fault("ACCESS_DENIED",lambda:self.scope(0))
         self.fault("ACCESS_DENIED",lambda:self.scope(4,mask="1000"))

@@ -7,19 +7,19 @@
   },
   "GET /api/v1/tags": {
     "capability": "tags.list",
-    "available": false
+    "available": true
   },
   "GET /api/v1/grammars": {
     "capability": "grammars.list",
-    "available": false
+    "available": true
   },
   "GET /api/v1/lists/detail": {
     "capability": "lists.detail",
-    "available": false
+    "available": true
   },
   "GET /api/v1/lists/source": {
     "capability": "lists.source.preview",
-    "available": false
+    "available": true
   },
   "GET /api/v1/capabilities": {
     "capability": "capabilities.describe",
@@ -29,6 +29,78 @@
     "capability": "logs.browse",
     "target": "MainCore",
     "operation": "log.browse",
+    "available": true
+  },
+  "GET /api/v1/status": {
+    "capability": "runtime.status",
+    "available": true
+  },
+  "GET /api/v1/spaces": {
+    "capability": "spaces.list",
+    "available": true
+  },
+  "GET /api/v1/agents": {
+    "capability": "agents.status",
+    "available": true
+  },
+  "GET /api/v1/owner/descriptor": {
+    "capability": "owner.descriptor",
+    "available": true
+  },
+  "POST /api/v1/owner/requests": {
+    "capability": "owner.requests",
+    "available": false
+  },
+  "POST /api/v1/owner/commit": {
+    "capability": "owner.commit",
+    "available": false
+  },
+  "POST /api/v1/mutations/prepare": {
+    "capability": "mutations.prepare",
+    "available": false
+  },
+  "POST /api/v1/mutations/commit": {
+    "capability": "mutations.commit",
+    "available": false
+  },
+  "POST /api/v1/spaces/mount": {
+    "capability": "spaces.mount",
+    "available": true
+  },
+  "POST /api/v1/spaces/unmount": {
+    "capability": "spaces.unmount",
+    "available": true
+  },
+  "POST /api/v1/agents/revoke": {
+    "capability": "agents.revoke",
+    "available": false
+  },
+  "POST /api/v1/logs/delete": {
+    "capability": "logs.delete",
+    "available": false
+  },
+  "GET /api/v1/metrics": {
+    "capability": "metrics.read",
+    "available": true
+  },
+  "GET /api/v1/events": {
+    "capability": "events.subscribe",
+    "available": true
+  },
+  "GET /api/v1/init": {
+    "capability": "runtime.init",
+    "available": true
+  },
+  "GET /api/v1/dfcs/stats": {
+    "capability": "dfcs.stats",
+    "available": true
+  },
+  "GET /api/v1/spaces/tree": {
+    "capability": "spaces.tree",
+    "available": true
+  },
+  "GET /api/v1/spaces/children": {
+    "capability": "spaces.children",
     "available": true
   }
 }

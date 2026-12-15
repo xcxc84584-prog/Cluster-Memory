@@ -1,7 +1,7 @@
 """PowerShell-friendly CLI; all requests use Linker."""
 import argparse,json,sys,re
 from pathlib import Path
-from common import call,Fault
+from common import call,Fault,require
 import security_client as auth
 class GuideParser(argparse.ArgumentParser):
     def __init__(self,*args,**kwargs):
@@ -50,6 +50,9 @@ def build_parser():
     ac.add_argument('--expected-current-revision');ac.add_argument('--expected-iteration')
     ac.add_argument('--data-file',help='Explicit local input file, maximum 1 MiB; never mounted or written')
     ac.add_argument('--data-id');ac.add_argument('--encoding',choices=['utf8','utf16le','utf16be','binary'])
+    for command in ("start","stop","restart","ui","doctor","version"):
+        lifecycle=sp.add_parser(command,help="Trusted-local web supervisor: "+command)
+        if command in ("ui","restart"):lifecycle.add_argument("--port",type=int,default=8000)
     sp.add_parser('status'); logs=sp.add_parser('log',help='Query TrLog or build UTC performance series')
     logs.add_argument('--limit',type=int); logs.add_argument('--before',type=int,help='Cursor from next_before')
     logs.add_argument('--event'); logs.add_argument('--plugin'); logs.add_argument('--trace-id')
@@ -91,6 +94,12 @@ def build_parser():
     for action in ('list','read'):
         d=ns.add_parser(action); d.add_argument('--id',required=True)
         if action=='read': d.add_argument('--resource',default=''); d.add_argument('--offset',type=int,default=0); d.add_argument('--length',type=int,default=4096); d.add_argument('--delivery',choices=['DD','UD','GT'],default='DD'); d.add_argument('--delivery-id'); d.add_argument('--delay',type=int,default=0)
+    for action in ('revision','create','replace','delete','patch','range'):
+        d=ns.add_parser(action);d.add_argument('--id',required=True);d.add_argument('--resource',default='')
+        if action in ('replace','delete','patch','range'):d.add_argument('--expected-sha256',required=True)
+        if action in ('patch','range'):
+            d.add_argument('--expected-revision',required=True);d.add_argument('--offset',type=int,required=True);d.add_argument('--length',type=int,required=True)
+        if action in ('create','replace','patch'):d.add_argument('--stdin',action='store_true',required=True,help='Read bounded binary content from stdin')
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')
     df=gs.add_parser('dfcs'); ds=df.add_subparsers(dest='action',required=True); ds.add_parser('stats'); po=ds.add_parser('poll'); po.add_argument('--mode',choices=['UD','GT'],default='UD'); po.add_argument('--limit',type=int,default=1); ack=ds.add_parser('ack'); ack.add_argument('--delivery-id',required=True)
     cp=sp.add_parser('c',help='Locate a point in an authorized mounted resource')
@@ -101,6 +110,11 @@ def build_parser():
         co.add_argument('--binding-token',required=action=='reverse');co.add_argument('--expected-revision')
         if action=='calculate':co.add_argument('--address',type=int,required=True)
         else:co.add_argument('--coordinate',required=True,help='JSON point with S,F,L,W,V')
+    patch=cs.add_parser('patch',help='Resolve two pinned C coordinates then request independent G writeback')
+    patch.add_argument('--id',required=True);patch.add_argument('--resource',default='');patch.add_argument('--format',required=True)
+    patch.add_argument('--coordinate-version',required=True);patch.add_argument('--binding-token',required=True)
+    patch.add_argument('--start-coordinate',required=True);patch.add_argument('--end-coordinate',required=True)
+    patch.add_argument('--expected-sha256',required=True);patch.add_argument('--stdin',action='store_true',required=True)
     cal=cs.add_parser('calibrate');cal.add_argument('--storage',required=True);cal.add_argument('--resource',required=True)
     cal.add_argument('--expected-revision');cal.add_argument('--start',type=int);cal.add_argument('--end',type=int)
     for component in ('d','e'):
@@ -109,6 +123,20 @@ def build_parser():
         ls=ds.add_parser('list').add_subparsers(dest='de_action',required=True)
         ins=ls.add_parser('inspect');ins.add_argument('--id',required=True);ins.add_argument('--resource',default='');ins.add_argument('--format',required=True)
         ins.add_argument('--expected-sha256');ins.add_argument('--expected-binding')
+        for action in ('query','retrieve','reindex'):
+            sub=ls.add_parser(action);sub.add_argument('--id',required=True);sub.add_argument('--resource',default='');sub.add_argument('--format',required=True)
+            sub.add_argument('--expected-sha256',required=action!='query');sub.add_argument('--expected-binding',required=action!='query')
+            if action=='query':
+                sub.add_argument('--key',required=True,help='JSON Tag declaration or Grammar element')
+                sub.add_argument('--mode',choices=['EXACT','CONTAINS','WITHIN','OVERLAP'],default='EXACT')
+                sub.add_argument('--after',default='');sub.add_argument('--limit',type=int,default=16)
+            else:
+                for flag in ('instance-id','data-id','target-id','target-format','target-binding','target-revision','target-sha256','coordinate-version'):
+                    sub.add_argument('--'+flag,required=True)
+                sub.add_argument('--target-resource',default='')
+                if action=='reindex':
+                    sub.add_argument('--start-offset',type=int,required=True);sub.add_argument('--end-offset',type=int,required=True)
+                    sub.add_argument('--expected-range-sha256',required=True)
         ix=ds.add_parser('index').add_subparsers(dest='de_action',required=True)
         for action in ('declare','revise','retire','declarations','put','update','delete','get','query','retrieve'):
             sub=ix.add_parser(action);src=sub.add_mutually_exclusive_group(required=True);src.add_argument('--file');src.add_argument('--stdin',action='store_true')
@@ -139,7 +167,10 @@ def main():
         if mode not in ('json','compact','raw'): raise Fault("CLI_INVALID_CHOICE","output must be json, compact or raw")
         a=vars(ap.parse_args(argv)); group=a.pop('group')
         if mode=='raw' and not (group=='g' and a.get('kind')=='native' and a.get('action')=='read' and a.get('delivery')=='DD'): raise Fault('INVALID_REQUEST','Raw output requires native read')
-        if group=='init':
+        if group in ("start","stop","restart","ui","doctor","version"):
+            from web_supervisor import control
+            result=control(group,a.get("port",8000))
+        elif group=='init':
             result=call('MainCore','init',{'roots':a['root'],'hosts':a['host'],'diagnostic':a['diagnostic_read'],'activity_certificates':a['activity_certificates'],'maintenance_enabled':a['maintenance'],'external_lists_enabled':a['external_lists'],'owner_policy_public_key':a['owner_policy_public_key'],'locator_enabled':a['locator'],'index_management_enabled':a['index_management']}); auth.enroll(); result['session']=auth.open_session()
         elif group=='auth':
             action=a['action']; result=auth.enroll() if action=='enroll' else auth.open_session(a['rwxd']) if action=='open' else auth.status() if action=='status' else auth.revoke(a['environment'])
@@ -211,7 +242,14 @@ def main():
             from linker.abc_wire import decode
             if os.environ.get('CM_TRANSPORT','oneshot')!='oneshot':raise Fault('UNSUPPORTED_TRANSPORT','C locator requires oneshot')
             action=a.pop('c_action')
-            if action=='calibrate':
+            if action=='patch':
+                from linker.coordinate_patch_client import execute
+                p={k:v for k,v in a.items() if k not in ('id','format','stdin')}
+                p.update(storage_id=a['id'],format_ref=a['format'])
+                for k in ('start_coordinate','end_coordinate'):p[k]=decode(p[k].encode('utf8'))
+                raw=sys.stdin.buffer.read(65537)
+                result=execute(p,raw,auth.session())
+            elif action=='calibrate':
                 p={k:v for k,v in a.items() if k not in ('storage','resource') and v is not None}
                 p.update(S=a['storage'],F=a['resource'])
                 result=call('C','managed.calibrate',p,session=auth.session())
@@ -232,7 +270,12 @@ def main():
             else:
                 p={k:v for k,v in a.items() if k not in ('de_kind','de_action','id','format') and v is not None}
                 p.update(storage_id=a['id'],format_ref=a['format'])
-                result=call(group.upper(),'list.inspect',p,session=auth.session())
+                if a['de_action']=='inspect':result=call(group.upper(),'list.inspect',p,session=auth.session())
+                else:
+                    from linker.external_list_client import execute
+                    from linker.abc_wire import decode
+                    if a['de_action']=='query':p['key']=decode(p['key'].encode('utf8'))
+                    result=execute(group.upper(),a['de_action'],p,auth.session())
         elif group=='help':
             action=a.pop('help_action') or 'list'
             if 'command' in a:a['command']=' '.join(a['command'])
@@ -247,6 +290,9 @@ def main():
             op=a.pop('kind')+'.'+a.pop('action'); p={k:v for k,v in a.items() if v is not None}
             if 'id' in p: p['storage_id']=p.pop('id')
             if op=='format.declare': p={'format':json.loads(Path(p['file']).read_text(encoding='utf-8-sig') if 'file' in p else sys.stdin.read(1048577).lstrip('\ufeff'))}
+            if op in ('native.create','native.replace','native.patch'):
+                import base64
+                p.pop('stdin');raw=sys.stdin.buffer.read(65537);require(len(raw)<=65536,'RESOURCE_LIMIT','Writeback limited to 65536 bytes');p['data']=base64.b64encode(raw).decode('ascii')
             if op=='native.stream':
                 from stream_client import download
                 destination=p.pop('out'); result=download(p,auth.session(),destination)

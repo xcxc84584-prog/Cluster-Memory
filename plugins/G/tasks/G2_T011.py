@@ -5,7 +5,8 @@ import os,stat,hashlib,base64
 from common import require,Fault
 from security_wire import canonical
 from ..runtime import run,cp,vu,trlog,load_space,load_format
-from ..adapters import resource,root_path
+from ..adapters import resource,root_path,agent_read_rule
+from ..external_mutation import sample,owned
 MAX_SNAPSHOT=1024*1024
 
 from .G2_T010 import identity, path_identity
@@ -37,6 +38,10 @@ def AE(c,p):
                 require(before.st_size<=limit,"RESOURCE_LIMIT","F integrated text snapshot exceeds limit")
                 data=f.read(before.st_size+1)
                 require(len(data)==before.st_size,"REVISION_CHANGED","Source size changed")
+            if agent_read_rule(c,path):
+                observed=sample(path)
+                require(owned(c,path,observed) and (data is None or observed[2]==data),
+                        "ACCESS_DENIED","Agent provenance changed during F snapshot")
             require(identity(f)==key and path_identity(path)==key,
                     "REVISION_CHANGED","Resource changed during read")
     except OSError as exc:

@@ -39,6 +39,28 @@
         "TrLog"
       ],
       "operation": "http.respond"
+    },
+    {
+      "id": "HG_T005",
+      "file": "tasks/HG_T005.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "http.status"
+    },
+    {
+      "id": "HG_T004",
+      "file": "tasks/HG_T004.py",
+      "components": [
+        "AE",
+        "CP",
+        "VU",
+        "TrLog"
+      ],
+      "operation": "http.events"
     }
   ],
   "operations": []

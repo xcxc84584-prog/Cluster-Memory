@@ -168,7 +168,6 @@ const entries = {
     "slRefresh": "重新整理",
     "slList": "清單",
     "slMatrix": "矩陣",
-    "slMatrixNext": "矩陣保留至 PR8",
     "slNameAgent": "名稱／建立者",
     "slCreated": "建立時間",
     "slCount": "檢索次數",
@@ -372,7 +371,6 @@ const entries = {
     "slRefresh": "Refresh",
     "slList": "List",
     "slMatrix": "Matrix",
-    "slMatrixNext": "Matrix reserved for PR8",
     "slNameAgent": "Name / Creator",
     "slCreated": "Created",
     "slCount": "Retrievals",
@@ -576,7 +574,6 @@ const entries = {
     "slRefresh": "更新",
     "slList": "一覧",
     "slMatrix": "行列",
-    "slMatrixNext": "行列は PR8",
     "slNameAgent": "名前／作成者",
     "slCreated": "作成日時",
     "slCount": "検索回数",
@@ -780,7 +777,6 @@ const entries = {
     "slRefresh": "Actualiser",
     "slList": "Liste",
     "slMatrix": "Matrice",
-    "slMatrixNext": "Matrice prévue PR8",
     "slNameAgent": "Nom / Créateur",
     "slCreated": "Création",
     "slCount": "Récupérations",
@@ -984,7 +980,6 @@ const entries = {
     "slRefresh": "Actualizar",
     "slList": "Lista",
     "slMatrix": "Matriz",
-    "slMatrixNext": "Matriz prevista PR8",
     "slNameAgent": "Nombre / Creador",
     "slCreated": "Creado",
     "slCount": "Recuperaciones",
@@ -1188,7 +1183,6 @@ const entries = {
     "slRefresh": "ताज़ा करें",
     "slList": "सूची",
     "slMatrix": "मैट्रिक्स",
-    "slMatrixNext": "मैट्रिक्स PR8 में",
     "slNameAgent": "नाम / निर्माता",
     "slCreated": "निर्माण",
     "slCount": "पुनर्प्राप्तियाँ",
@@ -1227,6 +1221,146 @@ const entries = {
     "lmExportLimit": "निर्यात सीमा पार; दायरा घटाएँ।"
   }
 };
+const extra={
+  "slBox": [
+    "框選",
+    "Box select",
+    "範囲選択",
+    "Sélection par zone",
+    "Seleccionar área",
+    "क्षेत्र चुनें"
+  ],
+  "slReturn": [
+    "返回選取清單",
+    "Back to selection",
+    "選択に戻る",
+    "Retour à la sélection",
+    "Volver a la selección",
+    "चयन पर लौटें"
+  ],
+  "sysOverview": [
+    "系統總覽",
+    "Overview",
+    "概要",
+    "Aperçu",
+    "Resumen",
+    "अवलोकन"
+  ],
+  "spaceMount": ["掛載文件","Mount file","ファイルをマウント","Monter un fichier","Montar archivo","फ़ाइल माउंट करें"],
+  "spaceUnmount": ["解除掛載","Unmount","マウント解除","Démonter","Desmontar","अनमाउंट करें"],
+  "spaceId": ["空間 ID","Storage ID","ストレージ ID","ID de stockage","ID de almacenamiento","स्टोरेज ID"],
+  "spacePath": ["本機絕對路徑（文件或目錄）","Absolute local path (file or folder)","ローカル絶対パス（ファイルまたはフォルダー）","Chemin local absolu (fichier ou dossier)","Ruta local absoluta (archivo o carpeta)","स्थानीय पूर्ण पथ (फ़ाइल या फ़ोल्डर)"],
+  "spaceReadOnly": ["只登記唯讀來源，不會新增文件權限。","Register a read-only source; no new file permission.","読み取り専用の登録。権限は追加されません。","Enregistrement en lecture seule, sans nouveaux droits.","Registro de solo lectura, sin permisos nuevos.","केवल-पठन स्रोत दर्ज करें; कोई नया अधिकार नहीं।"],
+  "spaceKeepSource": ["解除掛載只移除登記，不刪除原文件。","Unmount removes registration only, not the source.","登録のみ解除し、元ファイルは削除しません。","Démonter retire seulement l’enregistrement, pas la source.","Solo se elimina el registro, no el origen.","केवल पंजीकरण हटेगा, मूल फ़ाइल नहीं।"],
+  "spaceOptIn": ["需要本地管理模式及 RW 授權；請參閱 CLI 使用說明。","Requires local admin opt-in and RW authority; see CLI guide.","ローカル管理の有効化と RW 権限が必要です。","Activation locale et droits RW requis ; voir le guide CLI.","Requiere activación local y permisos RW; consulte la guía CLI.","स्थानीय प्रबंधन और RW अधिकार चाहिए; CLI मार्गदर्शिका देखें।"],
+  "spaceInput": ["請輸入有效 ID 與絕對路徑。","Enter a valid ID and absolute path.","有効な ID と絶対パスを入力してください。","Saisissez un ID valide et un chemin absolu.","Introduzca un ID válido y una ruta absoluta.","मान्य ID और पूर्ण पथ दर्ज करें।"],
+  "spaceDone": ["操作完成，已重新整理。","Operation completed; refreshed.","操作完了。更新しました。","Opération terminée ; actualisée.","Operación completada; lista actualizada.","कार्रवाई पूर्ण; सूची रीफ़्रेश हुई।"],
+  "spaceCheck": ["操作未確認成功；請核對清單後再操作。","Success not confirmed; check the list before retrying.","成功未確認。再操作の前に一覧を確認してください。","Succès non confirmé ; vérifiez la liste avant de réessayer.","Éxito no confirmado; compruebe la lista antes de repetir.","सफलता की पुष्टि नहीं; फिर प्रयास से पहले सूची देखें।"],
+  "pmLiveNotice": ["真實掛載清單；資源權限尚未接入，請勿將草稿視為授權。","Live registrations; resource policy is not connected. Drafts are not grants.","実際の登録一覧。権限は未接続です。","Montages réels ; politique non connectée.","Montajes reales; política no conectada.","वास्तविक पंजीकरण; संसाधन नीति अभी जुड़ी नहीं है।"],
+  "pmRegistered": ["已登記","Registered","登録済み","Enregistré","Registrado","पंजीकृत"],
+  "pmChild": ["文件樹項目","Directory entry","ディレクトリ項目","Entrée","Entrada","निर्देशिका प्रविष्टि"],
+  "pmAuthorityUnavailable": ["核心尚無外部文件區段授權契約；此編輯器僅預覽，不能套用。","External-file policy is unavailable; preview only, cannot apply.","外部ファイル権限は未接続。プレビューのみ。","Politique externe indisponible ; aperçu uniquement.","Política externa no disponible; solo vista previa.","बाहरी फ़ाइल नीति उपलब्ध नहीं; केवल पूर्वावलोकन।"],
+  "pmRootOnly": ["請選取已登記的掛載根項；不能解除未獨立掛載的子項（每批最多64項）。","Select registered mount roots, not independent children (max 64 per batch).","登録済みルートを選択（最大64件）。","Sélectionnez les racines enregistrées (64 max).","Seleccione raíces registradas (máx. 64).","पंजीकृत मूल चुनें (अधिकतम 64)।"],
+  "pmLoadedOnly": ["解除掛載只移除登記，保留原始文件；影響數僅計已載入項目。","Unmount removes registration only; sources remain. Impact counts loaded entries only.","登録のみ解除。元ファイルは保持。表示件数のみ。","Retire le montage, conserve les sources ; entrées chargées seulement.","Quita el registro, conserva archivos; solo entradas cargadas.","केवल पंजीकरण हटता है; मूल फ़ाइलें रहती हैं।"],
+  "pmTreeLimited": ["目錄顯示已達上限；未顯示完整內容。","Directory display limit reached; not a complete listing.","表示上限に達しました。","Limite d’affichage atteinte.","Límite de visualización alcanzado.","निर्देशिका प्रदर्शन सीमा पूरी हुई।"],
+  "pmPolicyReadOnly": ["顯示 B 已簽章的資源讀取規則；仍受工作階段、核心與 OS 限制。","Signed B resource read rules; session, core and OS limits still apply.","署名済みの読み取り規則。セッション・コア・OS制限は有効。","Règles de lecture B signées ; limites de session, noyau et OS applicables.","Reglas B firmadas; siguen los límites de sesión, núcleo y SO.","हस्ताक्षरित B पठन नियम; सत्र, कोर और OS सीमाएँ लागू हैं।"],
+  "pmOwnerReady": ["Owner 已配置；首次批准將啟用未涵蓋資源預設拒絕。","Owner provisioned; first approval enables default denial for uncovered resources.","Owner 設定済み。初回承認で未設定資源を既定拒否。","Owner configuré ; le premier accord active le refus par défaut.","Owner configurado; la primera aprobación activa la denegación predeterminada.","Owner तैयार; पहली स्वीकृति से अन्य संसाधन डिफ़ॉल्ट रूप से निषिद्ध होंगे।"],
+  "pmReviewProposal": ["準備 Owner 審查","Prepare Owner review","Owner 審査を準備","Préparer la revue Owner","Preparar revisión Owner","Owner समीक्षा तैयार करें"],
+  "pmOwnerReviewNotice": ["只支援 R_auto、R_allow 或 DENY。R_allow 限單次 DD 讀取，請由 OwnerReview 批准。政策提案需複製到本地 Owner 審查；批准政策後重新開啟工作階段。","Only R_auto, R_allow or DENY. R_allow requires a one-time DD read review in OwnerReview. Copy policy proposals to the local Owner review; reopen session after policy approval.","R_auto、R_allow、DENY のみ。R_allow は OwnerReview で一回限りの DD 読み取りを承認。ポリシー承認後はセッションを再開。","R_auto, R_allow ou DENY uniquement. R_allow nécessite un accord DD unique dans OwnerReview. Rouvrez la session après validation de la politique.","Solo R_auto, R_allow o DENY. R_allow requiere aprobación DD única en OwnerReview. Reabra la sesión tras aprobar la política.","केवल R_auto, R_allow या DENY। R_allow के लिए OwnerReview में एक बार DD पठन की स्वीकृति चाहिए। नीति स्वीकृति के बाद सत्र फिर खोलें।"],
+  "pmCopyProposal": ["複製待審查提案","Copy review proposal","審査提案をコピー","Copier la proposition","Copiar propuesta","समीक्षा प्रस्ताव कॉपी करें"],
+  "pmCopiedProposal": ["提案已複製，尚未套用。","Proposal copied; not applied.","提案をコピーしました。未適用。","Proposition copiée ; non appliquée.","Propuesta copiada; no aplicada.","प्रस्ताव कॉपी हुआ; लागू नहीं हुआ।"],
+  "pmImpactUnknown": ["完整繼承影響須由 Owner 審查","Full inheritance impact requires Owner review","継承への全影響は Owner 審査が必要","Impact complet à examiner par Owner","Impacto completo pendiente de revisión Owner","पूर्ण प्रभाव के लिए Owner समीक्षा आवश्यक है"],
+  "lmSelectResults": ["全選搜尋結果","Select all search results","検索結果をすべて選択","Sélectionner tous les résultats","Seleccionar todos los resultados","सभी खोज परिणाम चुनें"],
+  "lmFacetLoading": ["載入全局篩選選項","Loading global filter options","全体のフィルターを読み込み中","Chargement des filtres globaux","Cargando filtros globales","वैश्विक फ़िल्टर लोड हो रहे हैं"],
+  "lmFacetUnavailable": ["全局選項暫不可用；僅顯示當頁選項","Global options unavailable; current page only","全体の選択肢は利用不可。現在ページのみ","Options globales indisponibles ; page actuelle uniquement","Opciones globales no disponibles; solo página actual","वैश्विक विकल्प अनुपलब्ध; केवल वर्तमान पृष्ठ"],
+  "lmFacetLimited": ["部分選項超過上限，請縮小搜尋範圍","Some global options exceed the display limit","一部の選択肢は上限を超えています","Certaines options dépassent la limite","Algunas opciones superan el límite","कुछ विकल्प सीमा से अधिक हैं"],
+  "lmFacetReady": ["全局選項已載入","Global options loaded","全体の選択肢を読み込み済み","Options globales chargées","Opciones globales cargadas","वैश्विक विकल्प लोड हुए"],
+  "lmSelectionLimit": ["最多選取 10,000 筆；請縮小搜尋範圍","Maximum 10,000 selected IDs; narrow the search","最大10,000件。検索を絞り込んでください","10 000 éléments maximum ; affinez la recherche","Máximo 10.000 elementos; acote la búsqueda","अधिकतम 10,000 चयन; खोज सीमित करें"],
+  "lmSelectionFailed": ["未能完成全選；原有選取保留","Full selection failed; previous selection retained","全選択に失敗。以前の選択を保持","Échec de la sélection globale ; sélection précédente conservée","Falló la selección global; se conserva la anterior","पूर्ण चयन विफल; पूर्व चयन सुरक्षित है"],
+  "lmChainPreview": ["載入可見事件鏈","Load visible event chain","可視イベントチェーンを読み込む","Charger la chaîne visible","Cargar cadena visible","दृश्य इवेंट शृंखला लोड करें"],
+  "lmChainIncomplete": ["事件鏈缺失或循環；僅顯示可見資料","Chain has missing links or a cycle; visible data only","リンク欠落または循環。可視データのみ","Liens manquants ou cycle ; données visibles uniquement","Vínculos ausentes o ciclo; solo datos visibles","शृंखला में कड़ी गायब या चक्र; केवल दृश्य डेटा"],
+  "lmChainVisible": ["可見事件鏈（非完整性證明）","Visible chain (not proof of completeness)","可視チェーン（完全性の証明ではない）","Chaîne visible (sans preuve d’exhaustivité)","Cadena visible (sin prueba de integridad)","दृश्य शृंखला (पूर्णता का प्रमाण नहीं)"],
+  "lmChainLimited": ["預覽最多 100 筆，請使用全局追溯","Preview limited to 100; use global trace","プレビューは100件まで。全体追跡を使用","Aperçu limité à 100 ; utilisez la trace globale","Vista previa de 100; use rastreo global","पूर्वावलोकन 100 तक; वैश्विक ट्रेस उपयोग करें"],
+  "pmPolicyRWD": ["已簽章 R/W/D 外部政策；有效權限仍受 Session、來源驗證與核心限制。","Signed external R/W/D policy; session, provenance and core checks still apply.","署名済みの外部 R/W/D ポリシー。セッション・来歴・コア検証が必要。","Politique externe R/W/D signée ; session, provenance et noyau restent requis.","Política externa R/W/D firmada; se verifican sesión, procedencia y núcleo.","हस्ताक्षरित बाहरी R/W/D नीति; सत्र, स्रोत और कोर जाँच लागू हैं।"],
+  "pmOwnerRWDNotice": ["R/W/D 支援 auto 與 Agent（僅核心驗證的自建檔案）；R_allow 限單次 DD。X、W/D_allow、ALL 尚未開放。寫回限 64 KiB；D 移入復原區而非永久刪除。批准政策後重新開啟 Session，D 另需 D 位元。","R/W/D support auto and Agent (verified core-created files only); R_allow is one-shot DD. X, W/D_allow and ALL remain disabled. Writeback max 64 KiB; D moves to recovery, not permanent deletion. Reopen session after policy approval; D requires the D bit.","R/W/D は auto と Agent（コアが作成を検証したファイルのみ）。R_allow は単発 DD。X、W/D_allow、ALL は無効。書き戻しは64 KiBまで。D は復旧領域へ移動。承認後セッション再開。","R/W/D : auto et Agent (fichiers créés et vérifiés par le noyau). R_allow : DD unique. X, W/D_allow et ALL désactivés. Écriture 64 Kio max ; D déplace vers la récupération. Rouvrir la session après accord.","R/W/D: auto y Agent (archivos creados y verificados por el núcleo). R_allow: DD único. X, W/D_allow y ALL desactivados. Escritura hasta 64 KiB; D mueve a recuperación. Reabra la sesión tras aprobar.","R/W/D में auto और Agent (कोर द्वारा निर्मित सत्यापित फ़ाइलें); R_allow एक DD तक। X, W/D_allow और ALL बंद। लेखन 64 KiB तक; D पुनर्प्राप्ति क्षेत्र में भेजता है। स्वीकृति के बाद सत्र फिर खोलें।"],
+  "pmProvVerified": ["Agent 來源已驗證（快照）","Agent provenance verified (snapshot)","Agent 来歴検証済み（スナップショット）","Provenance Agent vérifiée (instantané)","Procedencia Agent verificada (instantánea)","Agent स्रोत सत्यापित (स्नैपशॉट)"],
+  "pmProvNotVerified": ["未通過 Agent 來源驗證","Agent provenance not verified","Agent 来歴未検証","Provenance Agent non vérifiée","Procedencia Agent no verificada","Agent स्रोत सत्यापित नहीं"],
+  "pmProvNotChecked": ["Agent 來源尚未檢查","Agent provenance not checked","Agent 来歴未確認","Provenance Agent non contrôlée","Procedencia Agent sin comprobar","Agent स्रोत की जाँच नहीं हुई"],
+  "pmProvConditional": ["子檔案須逐一驗證 Agent 來源","Child files require individual provenance checks","子ファイルごとに来歴検証が必要","Chaque fichier enfant exige une vérification","Cada archivo hijo requiere comprobación","हर बाल फ़ाइल की स्रोत जाँच आवश्यक"],
+  "sysSpaces": [
+    "掛載空間",
+    "Spaces",
+    "スペース",
+    "Espaces",
+    "Espacios",
+    "स्थान"
+  ],
+  "sysAgent": [
+    "代理與工作階段",
+    "Agent sessions",
+    "セッション",
+    "Sessions",
+    "Sesiones",
+    "सत्र"
+  ],
+  "sysPerf": [
+    "效能",
+    "Performance",
+    "性能",
+    "Performances",
+    "Rendimiento",
+    "प्रदर्शन"
+  ],
+  "sysDiag": [
+    "診斷",
+    "Diagnostics",
+    "診断",
+    "Diagnostic",
+    "Diagnóstico",
+    "निदान"
+  ],
+  "sysLimit": [
+    "受限預覽，未授權的操作已停用",
+    "Restricted preview. Unauthorized actions disabled.",
+    "制限付きプレビュー。未許可の操作は無効です。",
+    "Aperçu limité. Actions non autorisées désactivées.",
+    "Vista limitada. Acciones sin autorización desactivadas.",
+    "सीमित पूर्वावलोकन। अनधिकृत कार्य बंद हैं।"
+  ],
+  "sysRevoke": [
+    "撤銷網頁工作階段",
+    "Revoke web session",
+    "ウェブセッションを終了",
+    "Révoquer la session web",
+    "Revocar sesión web",
+    "वेब सत्र रद्द करें"
+  ],
+  "sysStop": [
+    "停止服務",
+    "Stop service",
+    "停止",
+    "Arrêter",
+    "Detener",
+    "रोकें"
+  ],
+  "sysUpdate": [
+    "更新程式",
+    "Update",
+    "更新",
+    "Mettre à jour",
+    "Actualizar",
+    "अपडेट"
+  ],
+  "sysRefresh": [
+    "重新整理",
+    "Refresh",
+    "再読み込み",
+    "Actualiser",
+    "Actualizar datos",
+    "रीफ़्रेश"
+  ]
+};
+LOCALES.forEach((l,i)=>{for(const [key,values] of Object.entries(extra))entries[l][key]=values[i];});
 export const MESSAGES = Object.freeze(Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,Object.freeze(v)])));
 export const isLocale = locale => LOCALES.includes(locale);
 export function t(locale,key) {

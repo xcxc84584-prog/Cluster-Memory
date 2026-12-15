@@ -26,5 +26,21 @@
     ],
     "chunk_max_bytes": 4194304,
     "legacy_disk_abi_unchanged": true
+  },
+  "external_writeback": {
+    "status": "trusted-local-bounded-candidate",
+    "operations": [
+      "native.revision",
+      "native.create",
+      "native.replace",
+      "native.delete",
+      "native.patch",
+      "native.range"
+    ],
+    "max_bytes": 65536,
+    "authorization": "signed external owner policy",
+    "delete": "recoverable-quarantine",
+    "provenance": "verified-environment-file-identity-content-digest",
+    "legacy_adapter_mode": "read-only"
   }
 }

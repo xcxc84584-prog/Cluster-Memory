@@ -85,6 +85,39 @@ class AgentIntegration(unittest.TestCase):
         result=self.abc(self.command(cal,"READ",oid,int(a["W"])-1,int(b["W"])-1))
         return base64.b64decode(result["data"],validate=True)
 
+    def test_source_projection_multiple_pages(self):
+        # Projection-scale fixture only; separate test_agent_workflow exercises
+        # the actual signed Linker/HTTP/FG boundary.
+        from maincore import de_browser
+        from common import Fault
+        from linker.de_index_wire import validate
+        for plugin in ("D","E"):
+            with self.subTest(plugin=plugin):
+                k=(plugin,"agent")
+                stamp="a"*64
+                rows=[("topic",1,"Topic","Definition",None,None)]
+                sources=[(str(i),str(i),1,{}) for i in range(205)]
+                p=dict(view="detail",snapshot_id=stamp+"."+"b"*64,id="topic",version="1")
+                with patch.object(de_browser,"state",return_value=(stamp,rows,{})), \
+                     patch.object(de_browser,"sources",side_effect=lambda *args:iter(sources)):
+                    seen=[]
+                    for cursor,size,next_cursor in [(None,100,"100"),("100",100,"200"),("200",5,None)]:
+                        q=dict(p) if cursor is None else dict(p,source_cursor=cursor)
+                        result=de_browser.read(None,k,1,validate(plugin,"declarations",q))
+                        self.assertEqual(len(result["sources"]),size)
+                        self.assertEqual(result["next_source_cursor"],next_cursor)
+                        for item in result["sources"]:
+                            self.assertEqual(set(item),{"source_id","status","version"})
+                            seen.append(item["source_id"])
+                    self.assertEqual(seen,[str(i) for i in range(205)])
+                    with self.assertRaises(Fault):
+                        de_browser.read(None,k,1,dict(p,source_cursor="206"))
+                    with self.assertRaises(Fault):
+                        de_browser.read(None,k,1,dict(p,snapshot_id="c"*129))
+                for cursor in ("-1","01","1000000","１２"):
+                    with self.assertRaises(Fault):
+                        validate(plugin,"declarations",dict(p,source_cursor=cursor))
+
     def test_agent_workflow(self):
         # Discover public commands before use. Owner alone configures authority.
         for cmd,owner in [(("a","normalize"),"A"),(("b",),"B"),(("c","calibrate"),"C"),(("d","index","query"),"D"),(("e","index","query"),"E"),(("f","function","bind"),"F"),(("g","space","mount"),"G")]:
@@ -132,6 +165,47 @@ class AgentIntegration(unittest.TestCase):
             self.assertEqual(result["items"][0]["target_authorization"],"READ_VERIFIED")
             self.assertFalse(result["mutation_authorized"])
             self.assertIn("request_example",self.cli("help","examples",plugin,"index","retrieve"))
+            # Real list -> opaque handle -> verified FG preview. Browsing must not count as retrieval.
+            from plugins.HTTPGateway.runtime import create_server
+            import urllib.parse, http.client, threading
+            server,bootstrap=create_server(0)
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+            def web(path,args=None,body=None,status=200):
+                conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=15)
+                conn.request("POST" if body else "GET","/api/v1/"+path+("?"+urllib.parse.urlencode(args) if args else ""),body,headers)
+                response=conn.getresponse()
+                payload=json.loads(response.read());conn.close()
+                self.assertEqual(response.status,status,payload)
+                if body:
+                    cookie=response.getheader("Set-Cookie")
+                    self.assertIn("HttpOnly",cookie)
+                    self.assertIn("SameSite=Strict",cookie)
+                    headers["Cookie"]=cookie.split(";")[0]
+                return payload.get("data")
+            proof=web("session/bootstrap",body=json.dumps(dict(bootstrap=bootstrap)))
+            web("status",status=403)
+            headers["X-CM-CSRF"]=proof["csrf"]
+            kind="tag" if plugin=="d" else "grammar"
+            args=dict(schema="ui-list-page/1",limit=25,sort="count-desc",time_type="retrieved",start="2000-01-01T00:00:00Z")
+            page=web(kind+"s",args)
+            self.assertEqual(page["total_retrieval_count"],"1")
+            item=page["items"][0]
+            self.assertEqual(item["range_retrieval_count"],1)
+            ctx=dict(kind=kind,snapshot_id=page["snapshot_id"],id=item["id"],version=item["version"])
+            detail=web("lists/detail",ctx)
+            self.assertIsNone(detail["next_source_cursor"])
+            self.assertEqual(web("lists/detail",dict(ctx,source_cursor="0")),detail)
+            web("lists/detail",dict(ctx,source_cursor="2"),status=400)
+            web("lists/detail",dict(ctx,source_cursor="01"),status=400)
+            source=detail["sources"][0]
+            self.assertNotIn("path",source)
+            params=dict(ctx,source_id=source["source_id"],source_version=source["version"])
+            self.assertEqual(web("lists/source",params)["text"],"alpha")
+            web("lists/source",dict(params,source_version=2),status=409)
+            self.assertEqual(web(kind+"s",args),page)
         self.assertEqual(len(self.index("e","query",dict(eq,key=dict(kind="coordinate",point=self.point(m,1)),mode="CONTAINS"))["items"]),1)
         self.assertEqual(len(self.index("e","query",dict(eq,key=self.span(m,0,10),mode="WITHIN"))["items"]),1)
         self.assertEqual(len(self.index("e","query",dict(eq,key=self.span(m,3,7),mode="OVERLAP"))["items"]),1)

@@ -26,6 +26,16 @@ class Ledger(unittest.TestCase):
         d={x["command"]:x for x in walk(build_parser())}
         self.assertIn("help describe",d);self.assertIn("g native read",d)
         self.assertEqual(d["g native read"]["rwxd"],"1000")
+        for name,need in (("revision","1000"),("create","0100"),("replace","0100"),("delete","0001"),("patch","0100")):
+            self.assertEqual(d["g native "+name]["rwxd"],need)
+        self.assertEqual(d["g native range"]["rwxd"],"1000")
+        for name in ("d","e"):
+            self.assertEqual(d[name+" list query"]["rwxd"],"1000")
+            self.assertEqual(d[name+" list retrieve"]["rwxd"],"1000")
+            self.assertEqual(d[name+" list reindex"]["rwxd"],"1100")
+        self.assertEqual(d["c patch"]["rwxd"],"1100")
+        self.assertIn("signed_external_policy",d["c patch"]["requires"])
+        self.assertNotIn("diagnostic_read",d["g native patch"]["requires"])
         self.assertTrue(next(x for x in d["g native read"]["arguments"] if x["name"]=="id")["required"])
         self.assertTrue(d["abc execute"]["exclusive_groups"][0]["required"])
 class CLI(unittest.TestCase):

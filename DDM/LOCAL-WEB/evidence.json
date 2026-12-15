@@ -1,0 +1,184 @@
+{
+  "environment": "Linux x86_64 Python 3.12.16 Node 24.24.0 Chromium 138 TypeScript 5.8.3",
+  "suite": {
+    "test_a_live_release.py": {
+      "tests": 3,
+      "seconds": 4.114,
+      "result": "OK"
+    },
+    "test_abc_stage_beta.py": {
+      "tests": 4,
+      "seconds": 2.326,
+      "result": "OK"
+    },
+    "test_abc_stage_rc3.py": {
+      "tests": 5,
+      "seconds": 0.108,
+      "result": "OK"
+    },
+    "test_agent_e2e_release.py": {
+      "tests": 1,
+      "seconds": 30.489,
+      "result": "OK"
+    },
+    "test_b_owner_policy_release.py": {
+      "tests": 3,
+      "seconds": 6.269,
+      "result": "OK"
+    },
+    "test_b_segment_release.py": {
+      "tests": 2,
+      "seconds": 3.614,
+      "result": "OK"
+    },
+    "test_c_locator_release.py": {
+      "tests": 4,
+      "seconds": 4.235,
+      "result": "OK (skipped=1)"
+    },
+    "test_clihelp_release.py": {
+      "tests": 5,
+      "seconds": 3.26,
+      "result": "OK"
+    },
+    "test_clihelp_revision.py": {
+      "tests": 4,
+      "seconds": 2.356,
+      "result": "OK"
+    },
+    "test_de_fg_mount02.py": {
+      "tests": 9,
+      "seconds": 2.48,
+      "result": "OK (skipped=1)"
+    },
+    "test_de_index_release.py": {
+      "tests": 2,
+      "seconds": 8.789,
+      "result": "OK"
+    },
+    "test_de_live_release.py": {
+      "tests": 4,
+      "seconds": 20.203,
+      "result": "OK"
+    },
+    "test_de_maintenance_live_release.py": {
+      "tests": 1,
+      "seconds": 2.212,
+      "result": "OK"
+    },
+    "test_de_scheduled_release.py": {
+      "tests": 2,
+      "seconds": 0.018,
+      "result": "OK"
+    },
+    "test_de_stage04.py": {
+      "tests": 16,
+      "seconds": 0.099,
+      "result": "OK"
+    },
+    "test_dfcs.py": {
+      "tests": 6,
+      "seconds": 21.361,
+      "result": "OK"
+    },
+    "test_dfcs_activity_release.py": {
+      "tests": 3,
+      "seconds": 9.448,
+      "result": "OK"
+    },
+    "test_dfcs_pools_release.py": {
+      "tests": 5,
+      "seconds": 0.011,
+      "result": "OK"
+    },
+    "test_error_contract_release.py": {
+      "tests": 7,
+      "seconds": 0.004,
+      "result": "OK"
+    },
+    "test_maintenance_release.py": {
+      "tests": 4,
+      "seconds": 3.707,
+      "result": "OK"
+    },
+    "test_managed_owner_release.py": {
+      "tests": 1,
+      "seconds": 12.284,
+      "result": "OK"
+    },
+    "test_release_concurrency.py": {
+      "tests": 1,
+      "seconds": 4.355,
+      "result": "{\"bytes_per_request\": 65536, \"generation_cas\": \"PASS\", \"integrity\": \"PASS\", \"latency_ms_max\": 182.1851099999776, \"latency_ms_median\": 175.1305269999648, \"platform\": \"Linux-6.18.64-x86_64-with-glibc2.41\", \"python\": \"3.12.16\", \"requests\": 6, \"schema\": \"cluster-release-measurement/1\", \"tb_scale_verified\": false, \"throughput_bytes_per_second\": 742269.065959649, \"total_bytes\": 393216, \"unauthorized_mixed_page\": \"DENIED\", \"wall_seconds\": 0.5297486020000406, \"workers\": 2, \"workload\": \"signed-managed-index-retrieve\"}"
+    },
+    "test_security.py": {
+      "tests": 8,
+      "seconds": 4.646,
+      "result": "OK"
+    },
+    "test_session_activity.py": {
+      "tests": 4,
+      "seconds": 0.037,
+      "result": "OK"
+    },
+    "test_trlog_release.py": {
+      "tests": 7,
+      "seconds": 0.017,
+      "result": "OK"
+    }
+  },
+  "generated_page_validation": [
+    {
+      "n": 1000,
+      "ms": 5,
+      "bins": [
+        4,
+        36,
+        160,
+        200,
+        400,
+        200
+      ],
+      "rss": 41750528
+    },
+    {
+      "n": 10000,
+      "ms": 20,
+      "bins": [
+        40,
+        360,
+        1600,
+        2000,
+        4000,
+        2000
+      ],
+      "rss": 48566272
+    },
+    {
+      "n": 100000,
+      "ms": 185,
+      "bins": [
+        400,
+        3600,
+        16000,
+        20000,
+        40000,
+        20000
+      ],
+      "rss": 56905728
+    },
+    {
+      "n": 1000000,
+      "ms": 1993,
+      "bins": [
+        4000,
+        36000,
+        160000,
+        200000,
+        400000,
+        200000
+      ],
+      "rss": 124325888
+    }
+  ]
+}

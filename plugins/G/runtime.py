@@ -11,7 +11,7 @@ class Context:
         if self.events: call('MainCore','log.append',{'events':self.events},self.r['trace_id'])
 def cp(p): require(isinstance(p,dict),'INVALID_REQUEST','Task requires a JSON object'); return p
 def vu(c,p,need,diagnostic=False):
-    allowed=0b1110 if not diagnostic else (0b1000 if c.policy['diagnostic'] else 0)
+    allowed=(0b1111 if c.r["operation"]=="native.delete" and c.grant.get("external_rules") is not None else 0b1110) if not diagnostic else (0b1000 if c.policy['diagnostic'] else 0)
     require((allowed&need)==need,'ACCESS_DENIED','Task permission denied')
     require(time.time()<c.grant['expires'],'SESSION_EXPIRED','Request grant expired')
     require((int(c.grant['rwxd'],2)&need)==need,'ACCESS_DENIED','Session permission insufficient')

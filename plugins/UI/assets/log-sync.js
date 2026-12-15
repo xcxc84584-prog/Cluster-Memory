@@ -47,7 +47,12 @@ export function createLogBrowser(adapter){
   if(signal?.aborted)error("SYNC_CANCELLED");
   if(p?.ok!==true)error(p?.code??"LOG_SYNC_FAILED");return p.data;
  }
- async function head(signal){const d=await ask({head:"1"},signal);if(d?.schema!=="trlog-head/1"||!decimal(d.through))error("INVALID_SYNC");return d.through;}
+ async function head(signal,cursor){
+  if(decimal(cursor)&&adapter.eventHead){
+   const id=await adapter.eventHead(cursor,signal);
+   if(decimal(id))return id;
+  }
+  const d=await ask({head:"1"},signal);if(d?.schema!=="trlog-head/1"||!decimal(d.through))error("INVALID_SYNC");return d.through;}
  async function query(payload,signal){
   const d=await ask(payload,signal);
   if(d?.schema!=="trlog-browse/1"||!decimal(d.through)||payload.through!=null&&payload.through!==d.through||!Array.isArray(d.records)||d.records.length>(payload.limit??25)||!(d.next_cursor===null||typeof d.next_cursor==="string"&&/^-?\d{1,15}:\d{1,19}$/.test(d.next_cursor)&&d.next_cursor!==payload.cursor))error("INVALID_SYNC");
@@ -66,7 +71,19 @@ export function createLogBrowser(adapter){
   if(payload.stats!=="0"&&(!s||![s.total,s.warn,s.error,s.invalid_time].every(count)||s.warn+s.error>s.total||s.invalid_time>s.total||!Array.isArray(s.bins)||s.bins.length!==24||!s.bins.every(b=>b&&[b.normal,b.warn,b.error].every(count))))error("INVALID_STATS");
   return {rows,through:d.through,next:d.next_cursor,stats:s};
  }
- async function collect(payload,signal){
+ async function facets(through,signal){
+  if(!decimal(through))error("INVALID_SYNC");
+  const d=await ask({facets:"1",through},signal);
+  if(d?.schema!=="trlog-facets/1"||d.through!==through)error("INVALID_SYNC");
+  for(const k of ["level","method","status","agent","component"]){const a=d.options?.[k];if(!Array.isArray(a)||a.length>256||new Set(a).size!==a.length||a.some(x=>typeof x!=="string"||!x.length||x.length>256)||typeof d.truncated?.[k]!=="boolean")error("INVALID_SYNC");}
+  return d;
+ }
+ async function selectIds(payload,signal){
+  const d=await ask({...payload,select_ids:"1"},signal);
+  if(d?.schema!=="trlog-selection/1"||d.through!==payload.through||!Array.isArray(d.ids)||d.ids.length>10000||new Set(d.ids).size!==d.ids.length||d.ids.some(id=>!decimal(id)||id==="0"||BigInt(id)>BigInt(d.through)))error("INVALID_SYNC");
+  return d.ids.map(id=>"log:"+id);
+ }
+ async function collectRows(payload,signal){
   const out=[];let used=2,cursor=null,through=payload.through??null;
   const ids=payload.ids?payload.ids.split(","):null,chunks=ids?Array.from({length:Math.ceil(ids.length/100)},(_,i)=>ids.slice(i*100,i*100+100).join(",")):[null];
   for(const chunk of chunks){
@@ -77,7 +94,8 @@ export function createLogBrowser(adapter){
    }while(cursor!==null);
   }
   out.sort((a,b)=>(payload.order==="asc"?1:-1)*((a.time??-8640000000000000)-(b.time??-8640000000000000)||(BigInt(a.id.slice(4))<BigInt(b.id.slice(4))?-1:1)));
-  return out.map(r=>r.raw);
+  return out;
  }
- return {head,query,collect};
+ async function collect(payload,signal){return (await collectRows(payload,signal)).map(r=>r.raw);}
+ return {head,query,collect,collectRows,facets,selectIds};
 }
