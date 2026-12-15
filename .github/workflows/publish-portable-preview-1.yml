@@ -3,6 +3,10 @@ on:
   push:
     branches: ['release/0.3.3-portable-preview.1']
     paths: ['.github/workflows/publish-portable-preview-1.yml']
+  pull_request:
+    branches: ['dev/2prd-05-qualification']
+    types: [opened, synchronize]
+    paths: ['.github/workflows/publish-portable-preview-1.yml']
 permissions:
   contents: read
   actions: read
@@ -11,7 +15,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.repository == 'xcxc84584-prog/Cluster-Memory' && github.ref == 'refs/heads/release/0.3.3-portable-preview.1'
+    if: >-
+      github.repository == 'xcxc84584-prog/Cluster-Memory' &&
+      (github.ref == 'refs/heads/release/0.3.3-portable-preview.1' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'release/0.3.3-portable-preview.1' &&
+      github.event.pull_request.base.sha == 'd5f723eba25a6c7444cfa2b3f2546fdfe613b226'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
