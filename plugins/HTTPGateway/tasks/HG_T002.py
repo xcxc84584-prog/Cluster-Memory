@@ -33,7 +33,7 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
     if r["capability"]=="capabilities.describe":
         return {"schema":"gateway-capabilities/1","runtime_ready":False,"capabilities":{x["capability"]:{"available":x["available"],"code":"OK" if x["available"] else "NOT_SUPPORTED"} for x in routes.values()}}
     if r["capability"] in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
-        if not scope.agent:raise Fault("NOT_SUPPORTED","No signed private index session")
+        if not scope.agent or (r["capability"]=="tags.list" and "D" in server.disabled) or (r["capability"]=="grammars.list" and "E" in server.disabled):raise Fault("NOT_SUPPORTED","No signed private index session")
         kind={"tags.list":"tag","grammars.list":"grammar"}.get(r["capability"]) or p.pop("kind",None)
         require(kind in ("tag","grammar"),"INVALID_ARGUMENT","Invalid list kind")
         plugin="D" if kind=="tag" else "E"

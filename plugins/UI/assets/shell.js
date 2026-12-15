@@ -65,7 +65,7 @@ export function createShell(body,{tr,getPreferences,updatePreferences,onSettings
     edge.setAttribute("aria-label",tr(open?"collapse":"expand"));edge.title=tr(open?"collapse":"expand");
     gear.setAttribute("aria-label",tr("settings"));gear.title=tr("settings");
     navTitle.textContent=tr("navigation");side.setAttribute("aria-label",tr("navigation"));
-    envLabel.textContent=tr("environment");envValue.textContent=tr("localWorkspace");
+    envLabel.textContent=tr("environment");envValue.textContent=tr(gateway?"sysLimit":"localWorkspace");
     for(const [id,{b,label}] of navButtons){label.textContent=tr(id);b.title=tr(id);if(id===active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
     crumb.textContent="Memory / "+tr(active);title.textContent=tr(active);reserved.textContent=tr("placeholder");
     status.textContent=tr(offline?"unavailable":"noLive");
@@ -116,7 +116,7 @@ function systemPanel(tr,gateway){
   status.textContent=data?tr("slReady"):tr("sl_unavailable");
   if(key==="sysOverview"){
    card("MainCore",data?.maincore);card("B · V",data?.policy_version);
-   for(const id of ["A","B","C","D","E","F","G","RDS","CLIHelp","HTTPGateway","UI"])card(id,data?.components?.[id]);
+   for(const id of ["A","B","C","D","E","F","G","RDS","CLIHelp","HTTPGateway","UI"])card(id,data?.disabled?.includes(id)?null:data?.components?.[id]);
   }else if(key==="sysSpaces"){
    if(data?.spaces?.length===0)status.textContent=tr("empty");
    for(const space of data?.spaces??[])card(space.storage_id,space.state);

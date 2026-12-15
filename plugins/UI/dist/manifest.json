@@ -8,8 +8,8 @@
       "sha256": "a7ea1ae46c3ad26b32ff5b54c1a910d64077a90eb374df5a398c6a522024848e"
     },
     "app.js": {
-      "bytes": 668,
-      "sha256": "fdb7f9cf1e4b9edbf082fc4db2a7173cdbd918580a0f367627fcc12406df4719"
+      "bytes": 1250,
+      "sha256": "19633d116ba9580df54ea91b870edeea2f3eada8794ed6eb40e2b970f8f20660"
     },
     "index.html": {
       "bytes": 813,
@@ -56,8 +56,8 @@
       "sha256": "0bb7314d9dd7c112fae7f2a78ac55634c6866f3b41581b8ec7229358c4ce33fa"
     },
     "shell.js": {
-      "bytes": 9699,
-      "sha256": "318ccbdb7695c951aad38d5be7dae9d9a7585aa7afbcd6f9e794f4ab043a7d95"
+      "bytes": 9752,
+      "sha256": "d6a0a1cd30188ef02b188d9437cc961b2dff3045bee82cafc8be1b21ce357bb3"
     },
     "permission-model.js": {
       "bytes": 6493,
@@ -80,8 +80,8 @@
       "sha256": "f5b9ad993b9e073fa033721debd35ea27e3dbd855896ab3cf0eeace4d157708e"
     },
     "gateway-client.js": {
-      "bytes": 2789,
-      "sha256": "54d927ba8f7931630e61683fdaa839aa4063b62b38af0f82cc8579f277cd1009"
+      "bytes": 2819,
+      "sha256": "a5ce9da693339c772cd24e81d50578e26167e13232729cefd2006efac3fd0697"
     },
     "list-model.js": {
       "bytes": 6837,

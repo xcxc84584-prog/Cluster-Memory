@@ -12,16 +12,23 @@ class Session:
     def __init__(self,bootstrap_ttl=60,session_ttl=3600):
         self.lock=Lock()
         self.csrf=None
+        self.bootstrap_ttl=bootstrap_ttl
         self.bootstrap=secrets.token_urlsafe(32)
         self.expires=time.monotonic()+bootstrap_ttl
         self.session_ttl=session_ttl
         self.token=None
         self.session_expires=0
+    def issue(self):
+        with self.lock:
+            self.bootstrap=secrets.token_urlsafe(32)
+            self.expires=time.monotonic()+self.bootstrap_ttl
+            return self.bootstrap
     def exchange(self,value,cookie=False):
         with self.lock:
             return self._exchange(value,cookie)
     def _exchange(self,value,cookie):
         require(type(value) is str and len(value)==43 and self.bootstrap is not None and time.monotonic()<self.expires and hmac.compare_digest(value.encode(),self.bootstrap.encode()),"ACCESS_DENIED","Bootstrap invalid or expired")
+        self.csrf=None
         self.bootstrap=None
         self.token=secrets.token_urlsafe(32)
         self.session_expires=time.monotonic()+self.session_ttl

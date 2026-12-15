@@ -98,6 +98,8 @@ def create_server(port=8000,reader=call):
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
             finally:reply.TrLog(route,status,start,self.trace)
     server=admission.GatewayServer(("127.0.0.1",port),Handler)
+    server.issue=session.issue
+    server.disabled=set()
     server.authority="127.0.0.1:"+str(server.server_port)
     server.origin="http://"+server.authority
     return server,session.bootstrap

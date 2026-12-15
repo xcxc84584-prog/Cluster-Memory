@@ -33,10 +33,35 @@ class Scope:
         return self.reader(target, operation, payload, session=self.agent, trace=trace)
 
     def read(self, cap, trace, server):
+        if cap == "runtime.init":
+            # Readiness is scoped to the restricted shell. Probe both indexes,
+            # report disabled capabilities separately from successful reads.
+            events=[]
+            def complete(stage):
+                events.append(dict(schema="ui-init/1",type="stage",run_id=trace,stage=stage,
+                                   sequence=len(events),status="complete",verified=True,progress=1,error_code=None))
+            status=self.read("runtime.status",trace,server)
+            require(status["maincore"]=="ready","RUNTIME_UNAVAILABLE","Core unavailable")
+            complete("engine")
+            self.read("owner.descriptor",trace,server)
+            complete("permission")
+            self.reader("MainCore","log.browse",{"head":"1"})
+            complete("storage")
+            for plugin,stage in (("D","tags"),("E","grammar")):
+                try:self.signed(plugin,"index.declarations",{"after":"","limit":1},trace)
+                except Fault as exc:
+                    if exc.code not in ("FEATURE_DISABLED","AUTH_REQUIRED","ACCESS_DENIED","APPROVAL_REQUIRED","SESSION_EXPIRED","POLICY_CHANGED"):raise
+                    server.disabled.add(plugin)
+                complete(stage)
+            require(self.reader("UI","assets.manifest",{}).get("integrity")=="VERIFIED_LOCAL_HASHES",
+                    "INTEGRITY_FAILED","UI verification failed")
+            complete("integrity")
+            events.append(dict(schema="ui-init/1",type="ready",verified=True,run_id=trace))
+            return dict(schema="ui-init/1",run_id=trace,events=events)
         if cap == "runtime.status":
             result = self.reader("MainCore","status",{})
             return dict(maincore=result["maincore"], policy_version=result["policy_version"],
-                        components=self.components, mode="trusted-local-preview")
+                        components=self.components, disabled=sorted(server.disabled), mode="trusted-local-preview")
         if cap == "spaces.list":
             result = self.signed("G","space.list",{},trace)
             return {"spaces":[dict(storage_id=s["storage_id"],state=s["state"]) for s in result["spaces"]]}

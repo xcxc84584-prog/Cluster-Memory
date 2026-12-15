@@ -86,5 +86,9 @@
   "GET /api/v1/events": {
     "capability": "events.subscribe",
     "available": true
+  },
+  "GET /api/v1/init": {
+    "capability": "runtime.init",
+    "available": true
   }
 }
