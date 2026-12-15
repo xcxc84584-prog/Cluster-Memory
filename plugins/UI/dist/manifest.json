@@ -72,8 +72,8 @@
       "sha256": "972a051f19b1af48d41ffaa101032a1bf6e37c6ee07ea8fc29bf013295f35cb3"
     },
     "log-manager.js": {
-      "bytes": 20782,
-      "sha256": "5c85a0810b54ded7d0c013c6724b713f73b4c23c5684b9ba01330e4eb16861a7"
+      "bytes": 21540,
+      "sha256": "51c9472d188a72378a40e01c406cadb35bc283e52deef24cdcf7d6e722e39a59"
     },
     "log-sync.js": {
       "bytes": 6498,

@@ -6,13 +6,14 @@ export function createLogManager({tr,offline,logSync=null}){
  status.setAttribute("role","status");heading.append(title,node("span","pm-demo","TRLOG"));root.append(heading,notice,tools,search,chips,timebar,chart,summary,list,pager,status);
  const dialog=node("dialog","lm-dialog");dialog.setAttribute("aria-labelledby","lm-title");root.append(dialog);
  let result=null,filters=emptyFilters(),keyword="",start="",end="",range={start:null,end:null},day=dateKey(Date.now()),order="desc",operation="",page=0,batch=false,selected=new Set(),modal=null,trigger=null,filterDraft=null,detail=null,scope="current",format="raw",exStart="",exEnd="",generation=0,last="",busy=false;
- let facets=null,facetState="",facetController=null,selectController=null,selectBusy=false,chainController=null;
+ let facets=null,facetState="",facetController=null,selectController=null,selectBusy=false,chainController=null,fullSelection=null;
  let visible=false,timer=null,controller=null,syncBusy=false,paused=false,syncState="lmUnavailable",syncEpoch=0,watermark=null,cursors=[null],debounce=null,exportController=null;
  const btn=(key,fn,cls="button")=>button(tr(key),fn,cls);
  const allLabel=()=>tr("lmAll");
  const componentLabel=id=>COMPONENTS.includes(id)?id+"： "+tr("lmComp"+id):id;
  const valueLabel=(k,v)=>v==="all"?allLabel():v==="non-http"?tr("lmNonHttp"):k==="component"?componentLabel(v):v;
  const current=()=>result?.rows??[];
+ const queryKey=()=>JSON.stringify([watermark,args()]);
  const args=()=>({keyword,...filters,operation,start:range.start===null?null:String(range.start),end:range.end===null?null:String(range.end),day:String(dayRange(day).start),order,limit:PAGE_SIZE,stats:"1"});
  function note(key){last=key;status.textContent=tr(key);console.info("UI log: "+key);}
  function close(){generation++;facetController?.abort();facetController=null;chainController?.abort();chainController=null;exportController?.abort();exportController=null;busy=false;closeDropdown();if(dialog.open){dialog.close();if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();}modal=null;}
@@ -28,7 +29,7 @@ export function createLogManager({tr,offline,logSync=null}){
   if(!logSync){chips.replaceChildren();chart.replaceChildren();summary.replaceChildren();list.replaceChildren();pager.replaceChildren();return;}
   const syncButton=btn("lmSyncNow",()=>void synchronize());syncButton.id="lm-sync";syncButton.disabled=syncBusy;
   const pause=btn(paused?"lmResume":"lmPause",()=>{paused=!paused;render();if(!paused)void synchronize();});pause.id="lm-pause";
-  const select=btn(batch?"lmCancelSelection":"lmBatch",()=>{selectController?.abort();selectController=null;selectBusy=false;batch=!batch;selected.clear();render();});select.id="lm-batch";select.setAttribute("aria-pressed",String(batch));
+  const select=btn(batch?"lmCancelSelection":"lmBatch",()=>{selectController?.abort();selectController=null;selectBusy=false;batch=!batch;selected.clear();fullSelection=null;render();});select.id="lm-batch";select.setAttribute("aria-pressed",String(batch));
   const dl=btn(batch?"lmDownloadSelected":"lmDownload",()=>{scope=batch?"selected":"current";format="raw";exStart="";exEnd="";open("export",dl);});dl.id="lm-download";
   const del=btn(batch?"lmDeleteSelected":"lmDelete",()=>{scope=batch?"selected":"current";exStart="";exEnd="";open("delete",del);});del.id="lm-delete";
   tools.append(syncButton,pause,select,dl,del);
@@ -50,13 +51,14 @@ export function createLogManager({tr,offline,logSync=null}){
   facetController?.abort();const ctl=new AbortController();facetController=ctl;
   try{const d=await logSync.facets(through,ctl.signal);if(ctl.signal.aborted||modal!=="filter"||watermark!==through)return;facets=d;facetState=Object.values(d.truncated).some(Boolean)?"lmFacetLimited":"";}
   catch{if(ctl.signal.aborted||modal!=="filter")return;facetState="lmFacetUnavailable";}
-  if(modal==="filter"&&!ctl.signal.aborted){const active=document.activeElement;const key=active?.closest("[data-filter]")?.dataset.filter;if(!dialog.querySelector(".dropdown-list:not([hidden])")){paintDialog();if(key)dialog.querySelector(`[data-filter="${key}"] .button`)?.focus();}else{const note=dialog.querySelector("[data-facet-status]");if(note)note.textContent=tr(facetState||"lmFacetReady");}}
+  if(modal==="filter"&&!ctl.signal.aborted){const active=document.activeElement;const key=active?.closest("[data-filter]")?.dataset.filter;if(!dialog.querySelector(".dropdown-list:not([hidden])")){paintDialog();if(key)dialog.querySelector(`[data-filter="${key}"] .button`)?.focus();}else{const note=dialog.querySelector("[data-facet-status]");if(note)note.textContent=tr(facetState||"lmFacetReady");const refresh=dialog.querySelector("[data-facet-refresh]");if(refresh)refresh.hidden=!facets;}}
  }
  async function selectAll(checked){
   if(selectBusy||!result||!batch)return;
   const snapshot=result,through=watermark,epoch=syncEpoch;
   if(snapshot.stats.total>10000){note("lmSelectionLimit");renderResults();return;}
-  const apply=ids=>{const next=new Set(selected);for(const id of ids)checked?next.add(id):next.delete(id);if(next.size>10000){note("lmSelectionLimit");return;}selected=next;};
+  const key=queryKey();const apply=ids=>{const next=new Set(selected);for(const id of ids)checked?next.add(id):next.delete(id);if(next.size>10000){note("lmSelectionLimit");return;}selected=next;fullSelection=checked?{key,ids:[...ids]}:null;};
+  if(fullSelection?.key===key){apply(fullSelection.ids);renderResults();return;}
   if(snapshot.stats.total===snapshot.rows.length){apply(snapshot.rows.map(r=>r.id));renderResults();return;}
   if(!logSync.selectIds||through===null){note("lmSelectionFailed");renderResults();return;}
   const ctl=new AbortController();selectController=ctl;selectBusy=true;renderResults();
@@ -77,12 +79,12 @@ export function createLogManager({tr,offline,logSync=null}){
    for(const k of ["normal","warn","error"]){const seg=node("span","lm-"+k);seg.style.flex=String(b[k]);if(b[k])stack.append(seg);}x.append(stack);chart.append(x);}
   summary.replaceChildren(node("span","",tr("lmResults")+" "+(result?.stats?.total??"—")),node("span","","WARN "+(result?.stats?.warn??"—")),node("span","","ERROR "+(result?.stats?.error??"—")));
   const sorting=btn(order==="desc"?"lmNewest":"lmOldest",()=>{order=order==="desc"?"asc":"desc";refresh();});summary.append(sorting);
-  if(batch){const label=node("label","pm-checklabel",tr("lmSelectResults"));const a=node("input","");a.type="checkbox";a.id="lm-all";a.checked=!!result?.stats?.total&&result.stats.total===rows.length&&rows.every(r=>selected.has(r.id));a.indeterminate=rows.some(r=>selected.has(r.id))&&!a.checked;a.disabled=selectBusy||!result?.stats?.total;a.addEventListener("change",()=>void selectAll(a.checked));label.prepend(a);summary.append(label,node("span","",tr("lmSelected")+" "+selected.size));}
+  if(batch){const label=node("label","pm-checklabel",tr("lmSelectResults"));const a=node("input","");a.type="checkbox";a.id="lm-all";a.checked=!!result?.stats?.total&&((fullSelection?.key===queryKey()&&fullSelection.ids.length===result.stats.total&&fullSelection.ids.every(id=>selected.has(id)))||(result.stats.total===rows.length&&rows.every(r=>selected.has(r.id))));a.indeterminate=rows.some(r=>selected.has(r.id))&&!a.checked;a.disabled=selectBusy||!result?.stats?.total;a.addEventListener("change",()=>void selectAll(a.checked));label.prepend(a);summary.append(label,node("span","",tr("lmSelected")+" "+selected.size));}
   const dl=tools.querySelector("#lm-download"),del=tools.querySelector("#lm-delete");if(dl)dl.disabled=selectBusy||(batch?!selected.size:!result?.stats?.total);if(del)del.disabled=selectBusy||(batch?!selected.size:!result?.stats?.total);
   list.replaceChildren();
   for(const r of rows){
    const line=node("div","lm-row");line.dataset.event=r.id;
-   if(batch){const check=node("input","");check.type="checkbox";check.checked=selected.has(r.id);check.setAttribute("aria-label",r.id);check.addEventListener("change",()=>{check.checked?selected.add(r.id):selected.delete(r.id);renderResults();});line.append(check);}
+   if(batch){const check=node("input","");check.type="checkbox";check.checked=selected.has(r.id);check.setAttribute("aria-label",r.id);check.addEventListener("change",()=>{if(check.checked&&selected.size>=10000){note("lmSelectionLimit");renderResults();return;}check.checked?selected.add(r.id):selected.delete(r.id);renderResults();});line.append(check);}
    const body=button("",()=>{detail=r;open("detail",body);},"lm-event");
    const meta=node("div","lm-meta");const level=node("span","lm-level",r.level);level.dataset.level=r.level;meta.append(node("span","",r.time===null?tr("lmUnknownTime"):dateKey(r.time)+" "+timeKey(r.time)),level);
    const msg=node("div","lm-message",r.message||r.raw.type||r.id);
@@ -102,7 +104,7 @@ export function createLogManager({tr,offline,logSync=null}){
    const keys={level:"lmLevel",method:"lmMethod",status:"lmHttpStatus",agent:"lmAgent",component:"lmComponent"};
    for(const k of FILTERS){const wrap=node("div","lm-filter-field");wrap.dataset.filter=k;const options=["all",...new Set([...vals[k],...(facets?.options?.[k]??[]),filterDraft[k]].filter(v=>v&&v!=="all"))].map(value=>({value,label:valueLabel(k,value)}));
     wrap.append(node("span","",tr(keys[k])),dropdown(tr(keys[k]),options,filterDraft[k],v=>{filterDraft={...filterDraft,[k]:v};paintDialog();dialog.querySelector('[data-filter="'+k+'"] .button')?.focus();}));grid.append(wrap);}
-   const facetNote=node("p","lm-notice",facetState?tr(facetState):"");facetNote.dataset.facetStatus="";dialog.append(grid,facetNote,actions(btn("lmReset",()=>{filterDraft=emptyFilters();paintDialog();}),btn("lmApply",()=>{filters={...filterDraft};operation="";close();refresh();})));return;
+   const facetNote=node("p","lm-notice",facetState?tr(facetState):"");facetNote.dataset.facetStatus="";const optionsRefresh=btn("lmFacetReady",()=>{paintDialog();});optionsRefresh.hidden=!facets;optionsRefresh.dataset.facetRefresh="";dialog.append(grid,facetNote,optionsRefresh,actions(btn("lmReset",()=>{filterDraft=emptyFilters();paintDialog();}),btn("lmApply",()=>{filters={...filterDraft};operation="";close();refresh();})));return;
   }
   if(modal==="detail"){
    head("lmDetail");const r=detail;dialog.append(node("p","lm-message",r.message),node("pre","lm-json",JSON.stringify(r.raw,null,2)));
@@ -156,10 +158,10 @@ export function createLogManager({tr,offline,logSync=null}){
   try{
    const r=await logSync.query({...args(),through:token,cursor},controller.signal);if(epoch!==syncEpoch||!visible)return;
    watermark=r.through;result=r;syncState="lmSynced";
-  }catch(e){if(epoch!==syncEpoch)return;result=null;syncState="lmSyncFailed";if(e.message==="LOG_CURSOR_RESET"){page=0;cursors=[null];watermark=null;selected.clear();}}
+  }catch(e){if(epoch!==syncEpoch)return;result=null;syncState="lmSyncFailed";if(e.message==="LOG_CURSOR_RESET"){page=0;cursors=[null];watermark=null;selected.clear();fullSelection=null;}}
   finally{if(epoch===syncEpoch){syncBusy=false;controller=null;if(visible){notice.textContent=tr(syncState);renderResults();const b=tools.querySelector("#lm-sync");if(b)b.disabled=false;schedule();}}}
  }
  function activate(){if(!visible){visible=true;render();void synchronize();}else render();}
- function deactivate(){selectController?.abort();selectController=null;selectBusy=false;visible=false;syncEpoch++;clearTimeout(timer);clearTimeout(debounce);timer=null;controller?.abort();controller=null;syncBusy=false;close();result=null;watermark=null;}
+ function deactivate(){selected.clear();fullSelection=null;selectController?.abort();selectController=null;selectBusy=false;visible=false;syncEpoch++;clearTimeout(timer);clearTimeout(debounce);timer=null;controller?.abort();controller=null;syncBusy=false;close();result=null;watermark=null;}
  return {root,render,close,activate,deactivate};
 }

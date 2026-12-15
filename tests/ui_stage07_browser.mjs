@@ -24,8 +24,11 @@ assert.equal(await cell.getAttribute("aria-pressed"),"true");
 await cell.click();
 await p.locator(".selection-list button").click();
 await p.locator(".sl-detail-body").getByText("Definition",{exact:true}).waitFor();
-await p.keyboard.press("Escape");
+await p.locator(".sl-detail-body .pm-actions button").last().click();
+await p.locator(".sl-detail-body").getByText("101–101 / 101",{exact:true}).waitFor();
+await p.locator("[data-sl-return]").click();
 await p.locator(".selection-list button").waitFor();
+assert.equal(await p.locator(".selection-list button").first().evaluate(e=>e===document.activeElement),true);
 await p.keyboard.press("Escape");
 await p.locator("#sl-list").click();
 await p.locator('[data-kind="grammar"]').click();await p.locator(".sl-page > .sl-notice").filter({hasText:"正式授權清單接口尚未接通"}).waitFor();assert.equal(await p.locator(".sl-row").count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await p.close();}}finally{await browser.close();await new Promise(r=>server.close(r));}

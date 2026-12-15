@@ -14,6 +14,9 @@ const init=spawn(python,["cm.py","init","--index-management","--diagnostic-read"
 assert.equal((await once(init,"exit"))[0],0);
 const session=spawn(python,["cm.py","auth","open","--rwxd","1110"],{env,stdio:"ignore"});
 assert.equal((await once(session,"exit"))[0],0);
+const seed=spawn(python,["-c",`from common import call
+call("MainCore","log.append",{"events":[dict(timestamp="2026-12-14T21:00:00+08:00",type="INFO",message="ui-regression-unique",event_id="ui-test-"+str(i),operation_id="ui-regression-chain",agent_id="older-agent" if i==0 else "visible-agent",component="B",sequence=i,**({"parent_event_id":"missing-parent"} if i==30 else {})) for i in range(31)]})`],{env,stdio:"ignore"});
+assert.equal((await once(seed,"exit"))[0],0);
 const server=spawn(python,["-m","plugins.HTTPGateway","--port","0"],{env,stdio:["ignore","pipe","inherit"]});
 let browser;
 try{
@@ -28,6 +31,31 @@ try{
  await page.goto(url);
  await page.locator("#cm-sidebar").waitFor();
  assert.ok(!page.url().includes("access="));
+ await page.locator('[data-route="log"]').click();
+ await page.locator("#lm-pause").click();
+ await page.locator("#lm-keyword").fill("ui-regression-unique");
+ await page.locator(".lm-row").first().filter({hasText:"ui-regression-unique"}).waitFor();
+ await page.locator("#lm-filter").click();
+ await page.locator("[data-facet-refresh]").waitFor({state:"visible"});
+ await page.locator('[data-filter="agent"] .dropdown>.button').click();
+ await page.locator('[data-filter="agent"] .dropdown-option').filter({hasText:"older-agent"}).waitFor();
+ await page.keyboard.press("Escape");await page.keyboard.press("Escape");
+ await page.locator("#lm-batch").click();await page.locator("#lm-all").check();
+ await page.waitForFunction(()=>document.querySelector("#lm-all")?.checked&&!document.querySelector("#lm-all")?.disabled);
+ assert.ok((await page.locator(".lm-summary").textContent()).includes("31"));
+ await page.locator(".lm-pager button").last().click();
+ await page.locator(".lm-row").first().waitFor();
+ await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===6);
+ assert.equal(await page.locator("#lm-all").isChecked(),true);
+ await page.locator("#lm-all").uncheck();
+ await page.waitForFunction(()=>!document.querySelector("#lm-all")?.checked);
+ assert.equal(await page.locator(".lm-row input:checked").count(),0);
+ await page.locator("#lm-batch").click();
+ await page.locator(".lm-event").first().click();
+ await page.locator(".lm-dialog .button").nth(1).click();
+ await page.locator(".lm-chain-preview ol li").first().waitFor();
+ assert.equal(await page.locator(".lm-chain-preview ol li").count(),31);
+ await page.keyboard.press("Escape");
  await page.locator('[data-route="tags"]').click();
  await page.locator(".sl-rows .pm-empty").waitFor();
  await page.locator(".sl-stat strong").first().filter({hasText:/^0$/}).waitFor();
