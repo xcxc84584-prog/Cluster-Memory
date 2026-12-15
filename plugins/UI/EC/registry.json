@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage05-permission-draft-only",
+  "status": "stage06-log-preview-only",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -92,6 +92,26 @@
       "CP": "ui-permission-draft/1",
       "VU": "bounded resource set, disjoint bits, revision and exact preview",
       "TrLog": "English local action codes only; no paths or policy bodies"
+    },
+    {
+      "id": "UI-LOG-PREVIEW-01",
+      "CLI": false,
+      "API": false,
+      "MCP": false,
+      "tasks": [
+        "P06.1",
+        "P06.2",
+        "P06.3",
+        "P06.4",
+        "P06.5"
+      ],
+      "dependencies": [
+        "UI-SHELL-01"
+      ],
+      "execution": "browser-local-import-only",
+      "CP": "ui-log-snapshot/1",
+      "VU": "bounded JSON, unique IDs, explicit offset, fixed filter and frozen export IDs",
+      "TrLog": "English local diagnostic codes only; no raw log bodies"
     }
   ]
 }
