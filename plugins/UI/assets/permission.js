@@ -9,7 +9,7 @@ export function createPermission({tr,offline,gateway=null}){
  const dialog=node("dialog","pm-dialog");dialog.setAttribute("aria-labelledby","pm-dialog-title");root.append(dialog);
  let s=newDraft(),expanded=new Set(),checks=new Set(),batch=false,query="",filter="all",last=null,modal=null,trigger=null,draft=null,mode="auto",picked=[],pending=null,kind="folder",path="",errorCode=null;
  const live=!offline&&!!gateway;
- let active=false,busy=false,loading=false,canMount=false,canUnmount=false,epoch=0,liveStatus="",reviewState=null,policyVersion=null,policyEnabled=false;
+ let active=false,busy=false,loading=false,canMount=false,canUnmount=false,epoch=0,liveStatus="",reviewState=null,policyVersion=null,policyEnabled=false,writeSupported=false,agentSupported=false;
  const selected=()=>s.nodes.filter(n=>checks.has(n.id));
  const byId=id=>s.nodes.find(n=>n.id===id);
  const btn=(key,fn,cls="button")=>button(tr(key),fn,cls);
@@ -31,14 +31,14 @@ export function createPermission({tr,offline,gateway=null}){
   const [cap,response]=await Promise.all([gateway.request("capabilities.describe"),gateway.request("spaces.tree")]);
   if(run!==epoch){loading=false;if(active)void reload();return;}
   loading=false;
-  reviewState=null;policyVersion=null;policyEnabled=false;
+  reviewState=null;policyVersion=null;policyEnabled=false;writeSupported=false;agentSupported=false;
   canMount=cap?.ok&&cap.data?.capabilities?.["spaces.mount"]?.available===true;
   canUnmount=cap?.ok&&cap.data?.capabilities?.["spaces.unmount"]?.available===true;
   if(!response?.ok||!Array.isArray(response.data?.registrations)){
    s={...newDraft(),revision:s.revision+1};checks.clear();expanded.clear();canMount=canUnmount=false;
    liveStatus=tr("sl_unavailable")+" · "+(response?.code??"GATEWAY_UNAVAILABLE");
   }else{
-   reviewState=response.data.owner_review_state??null;policyVersion=response.data.policy_version??null;policyEnabled=response.data.authority==="VERIFIED_POLICY";
+   reviewState=response.data.owner_review_state??null;policyVersion=response.data.policy_version??null;policyEnabled=response.data.authority==="VERIFIED_POLICY";writeSupported=response.data.external_write_supported===true;agentSupported=response.data.external_agent_supported===true;
    const nodes=response.data.registrations.map(x=>({id:"mount:"+x.storage_id,parent:null,
     storage_id:x.storage_id,snapshot:x.snapshot,path:x.path,name:x.path.split(/[\\/]/).filter(Boolean).at(-1)??x.storage_id,
     kind:x.kind,relative:"",policy:x.policy,rule:x.policy?.status==="VERIFIED_POLICY"&&x.policy.explicit?decodeRule(x.policy.permission,false):null,registered:true,loaded:false}));
@@ -87,13 +87,14 @@ export function createPermission({tr,offline,gateway=null}){
  function activate(){if(!active){active=true;if(live){void reload();return;}}render();}
  function deactivate(){active=false;epoch++;close();}
  function ruleFor(n){return n?.policy?.status==="VERIFIED_POLICY"?decodeRule(n.policy.permission,false):["deny","deny","deny","deny"];}
+ function supported(i,m){if(m==="deny"||m==="keep")return true;if(i===2)return false;if(m==="agent"&&!agentSupported)return false;if(i===0)return ["auto","allow","agent"].includes(m);return writeSupported&&["auto","agent"].includes(m);}
  function proposal(remove){
   if(!reviewState||!Number.isSafeInteger(policyVersion)||picked.length>64)throw Error("OWNER_UNAVAILABLE");
   const patches=new Map();
   for(const id of picked){const n=byId(id);if(!n)throw Error("STALE_DRAFT");
    if(remove&&!n.policy?.explicit)continue;
    const old=ruleFor(n),next=draft.map((x,i)=>x==="keep"?old[i]:x);
-   if(!remove&&next.some((x,i)=>i===0?!["auto","allow","deny"].includes(x):x!=="deny"))throw Error("INVALID_PERMISSION");
+   if(!remove&&next.some((x,i)=>!supported(i,x)))throw Error("INVALID_PERMISSION");
    const p={path:n.path,kind:n.kind,permission:remove?null:encodeRule(next,false)};
    if(patches.has(n.path)&&JSON.stringify(patches.get(n.path))!==JSON.stringify(p))throw Error("CONFLICT");
    patches.set(n.path,p);
@@ -109,7 +110,7 @@ export function createPermission({tr,offline,gateway=null}){
  function change(id){if(checks.has(id))checks.delete(id);else checks.add(id);renderRows();}
  function render(){
   title.textContent=tr("permission");root.setAttribute("aria-label",tr("permission"));
-  notice.textContent=tr(offline?"pmDemoNotice":live?(policyEnabled?"pmPolicyReadOnly":reviewState?"pmOwnerReady":"pmLiveNotice"):"pmUnavailable");
+  notice.textContent=tr(offline?"pmDemoNotice":live?(policyEnabled?(writeSupported?"pmPolicyRWD":"pmPolicyReadOnly"):reviewState?"pmOwnerReady":"pmLiveNotice"):"pmUnavailable");
   demo.hidden=!offline;
   tools.replaceChildren();searchbar.replaceChildren();
   if(!offline&&!live){summary.replaceChildren();tree.replaceChildren(node("p","pm-empty",tr("pmUnavailable")));return;}
@@ -190,19 +191,19 @@ export function createPermission({tr,offline,gateway=null}){
   }
   if(modal==="confirm"){
    header("pmConfirm");const p=pending;
-   if(live){const text=node("textarea","pm-input");text.rows=9;text.readOnly=true;text.value=JSON.stringify(p,null,2);text.setAttribute("aria-label",tr("pmReviewProposal"));const copy=btn("pmCopyProposal",async()=>{try{await navigator.clipboard.writeText(text.value);note("pmCopiedProposal");}catch{text.focus();text.select();}});dialog.append(paths(),node("p","pm-notice",tr("pmOwnerReviewNotice")),text,actions(btn("pmCancel",close),copy));return;}
+   if(live){const text=node("textarea","pm-input");text.rows=9;text.readOnly=true;text.value=JSON.stringify(p,null,2);text.setAttribute("aria-label",tr("pmReviewProposal"));const copy=btn("pmCopyProposal",async()=>{try{await navigator.clipboard.writeText(text.value);note("pmCopiedProposal");}catch{text.focus();text.select();}});dialog.append(paths(),node("p","pm-notice",tr(writeSupported?"pmOwnerRWDNotice":"pmOwnerReviewNotice")),text,actions(btn("pmCancel",close),copy));return;}
    dialog.append(paths(),node("p","",tr("pmDirect")+" "+p.direct+" · "+tr("pmAffected")+" "+p.affected),node("p","pm-notice",tr("pmDraftOnly")),actions(btn("pmCancel",close),btn("pmConfirm",()=>{
     try{s=commitRules(s,p);note("pmDraftApplied");close();render();}catch{note("pmStale");close();}
    })));return;
   }
-  header("pmEdit");if(live)dialog.append(node("p","pm-notice",tr(reviewState?"pmOwnerReviewNotice":"pmAuthorityUnavailable")));dialog.append(node("p","pm-path-caption",picked.length===1?tr("pmPath"):tr("pmSelected")+" "+picked.length));
+  header("pmEdit");if(live)dialog.append(node("p","pm-notice",tr(reviewState?(writeSupported?"pmOwnerRWDNotice":"pmOwnerReviewNotice"):"pmAuthorityUnavailable")));dialog.append(node("p","pm-path-caption",picked.length===1?tr("pmPath"):tr("pmSelected")+" "+picked.length));
   const pathRow=node("div","pm-path-row"),all=button("ALL",()=>{draft=toggleAll(draft,mode);refresh();},"button pm-allops");
   all.disabled=live;pathRow.append(paths(),all);dialog.append(pathRow);
   const bitRow=node("div","pm-four"),bitButtons=BITS.map((b,i)=>{
-   const x=button("",()=>{draft=toggleBit(draft,i,mode);refresh();},"button pm-bit");x.dataset.bit=String(i);x.disabled=live&&(i!==0||!reviewState);
+   const x=button("",()=>{draft=toggleBit(draft,i,mode);refresh();},"button pm-bit");x.dataset.bit=String(i);x.disabled=live&&(!reviewState||!supported(i,mode));
    const bit=node("strong","",b),label=node("span","",tr("pmBit"+b)),value=node("small","");x.append(bit,label,value);bitRow.append(x);return {x,value};
   });
-  const modeRow=node("div","pm-three"),modeButtons=MODES.map(m=>{const b=button(tr("pm_"+m),()=>{mode=m;refresh();});b.dataset.mode=m;b.disabled=live&&(m==="agent"||!reviewState);modeRow.append(b);return b;});
+  const modeRow=node("div","pm-three"),modeButtons=MODES.map(m=>{const b=button(tr("pm_"+m),()=>{mode=m;refresh();});b.dataset.mode=m;b.disabled=live&&(!reviewState||m==="agent"&&!agentSupported);modeRow.append(b);return b;});
   dialog.append(bitRow,modeRow);
   if(batch||picked.length>1){const keeps=node("div","pm-four");BITS.forEach((b,i)=>keeps.append(button(b+" "+tr("pm_keep"),()=>{draft=draft.map((x,j)=>i===j?"keep":x);refresh();},"button pm-keep")));dialog.append(keeps);}
   const pre=node("div","pm-preview"),codes=node("div","pm-preview-code"),impact=node("p","pm-impact");pre.append(node("div","",tr(live?"pmDraftOnly":"pmPreview")),codes,impact);
@@ -213,6 +214,7 @@ export function createPermission({tr,offline,gateway=null}){
   if(picked.length===1){const n=byId(picked[0]);if(n.parent===null){const unmount=btn("pmUnmount",()=>remove(picked,trigger));unmount.disabled=live&&!canUnmount;secondary.append(unmount);}if(n.kind==="folder")secondary.append(btn("pmChildren",()=>{batch=true;checks=new Set(s.nodes.filter(x=>x.id===n.id||x.path.toLowerCase().startsWith(n.path.toLowerCase().replace(/\/$/,"")+"/")).map(x=>x.id));close();render();}));}
   dialog.append(pre,secondary,actions(btn("pmCancel",close),apply));
   function refresh(){
+   if(live)dialog.querySelectorAll(".pm-bit").forEach(x=>x.disabled=!reviewState||!supported(Number(x.dataset.bit),mode));
    bitButtons.forEach(({x,value},i)=>{x.setAttribute("aria-pressed",String(draft[i]===mode));x.dataset.state=draft[i];value.textContent=tr("pm_"+draft[i]);});
    modeButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
    all.setAttribute("aria-pressed",String(draft.every(x=>x===mode)));
