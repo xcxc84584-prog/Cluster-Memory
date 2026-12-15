@@ -24,6 +24,8 @@ G={"format declare":("format.declare","0100"),"format list":("format.list","1000
    "space mount":("space.mount","1110"),"space probe":("space.probe","1010"),"space list":("space.list","1000"),
    "space inspect":("space.inspect","1000"),"space unmount":("space.unmount","0100"),"space test":("space.test","1010"),
    "native list":("native.list","1000"),"native read":("native.read","1000"),"native stream":("native.stream","1000"),
+   "native revision":("native.revision","1000"),"native create":("native.create","0100"),
+   "native replace":("native.replace","0100"),"native patch":("native.patch","0100"),"native delete":("native.delete","0001"),
    "dfcs stats":("dfcs.stats","1000"),"dfcs poll":("dfcs.poll","1000"),"dfcs ack":("dfcs.ack","1000")}
 F_WRITE={"function declare","function bind","function unbind","function remove"}
 def metadata(path):
@@ -32,7 +34,11 @@ def metadata(path):
     if group=="g":
         require(tail in G,"CATALOG_INVALID","G CLI metadata missing")
         d.update(owner="G",operation=G[tail][0],rwxd=G[tail][1],requires=["signed_session"])
-        if parts[1] in ("native","dfcs"):d["requires"].append("diagnostic_read")
+        if tail in ("native list","native read","native stream","native revision") or parts[1]=="dfcs":d["requires"].append("diagnostic_read")
+        if tail in ("native create","native replace","native delete","native patch"):
+            d.update(availability="owner-gated-bounded-external-writeback");d["requires"]+=["signed_external_policy","ordinary_local_file","bounded_64_KiB"]
+            if tail!="native create":d["requires"].append("expected_sha256")
+            if tail=="native patch":d["requires"].append("expected_revision")
         if tail=="native stream":d["requires"].append("Windows")
     elif group=="f":
         d.update(owner="F",operation=tail.replace(" ",".").replace("range-verify","range.verify"),rwxd="1100" if tail in F_WRITE else "1000",requires=["signed_session","oneshot"])
@@ -44,6 +50,8 @@ def metadata(path):
         require(tail=="list inspect","CATALOG_INVALID","Unknown List command metadata")
         d.update(owner=group.upper(),operation="list.inspect",rwxd="1000",availability="owner-gated-structural-inspection",
                  requires=["signed_session","owner_external_lists","oneshot","mounted_local_file","explicit_utf8_binding"])
+    elif group=="c" and tail=="patch":
+        d.update(owner="C",operation="locate.reverse | G.native.patch",rwxd="1100",availability="owner-gated-coordinate-writeback-client",requires=["signed_session","owner_locator","oneshot","Windows","explicit_F_binding","signed_external_policy","expected_sha256","pinned_coordinate_revision","bounded_64_KiB"],components=["C","F","G"])
     elif group=="c" and tail=="calibrate":
         d.update(owner="C",operation="managed.calibrate",rwxd="1000",availability="owner-gated-managed",requires=["signed_session","owner_managed_provisioning","resource_grant"])
     elif group=="c":

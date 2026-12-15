@@ -1,7 +1,8 @@
 """One Task, one file."""
 import json,sqlite3,os,stat,itertools
 from pathlib import Path
-from linker.external_policy_wire import describe,reserved
+from linker.external_policy_wire import describe,reserved,masks
+from ..external_mutation import owned
 from common import require,Fault
 from ..runtime import run,cp,vu,trlog,valid_id,load_space,load_format
 from .. import adapters
@@ -26,7 +27,7 @@ def AE(c,p):
     folder=adapters.external_path(c,adapters.root_path(c,str(folder)))
     require(folder.is_relative_to(root) and folder.is_dir(),'INVALID_RESOURCE','Directory escapes mount or is unavailable')
     limit=min(256,c.policy['max_list'])
-    items=[]
+    items=[];provenance_budget=32
     with os.scandir(folder) as it:
         scanned=list(itertools.islice(it,limit+1))
     for entry in scanned[:limit]:
@@ -37,7 +38,14 @@ def AE(c,p):
             try:resolved=adapters.external_path(c,adapters.root_path(c,entry.path))
             except Fault:continue
             row=dict(name=entry.name,kind=kind)
-            if c.grant.get("external_rules") is not None:row["policy"]=describe(c.grant["external_rules"],str(resolved))
+            if c.grant.get("external_rules") is not None:
+                pview=describe(c.grant["external_rules"],str(resolved));a,h,g=masks(pview["permission"])
+                if g:
+                    pview["provenance"]="CONDITIONAL" if kind=="folder" else "NOT_CHECKED"
+                    if kind=="file" and provenance_budget:
+                        provenance_budget-=1
+                        pview["provenance"]="VERIFIED" if owned(c,resolved) else "NOT_VERIFIED"
+                row["policy"]=pview
             items.append(row)
     vu(c,p,8,True)
     return {'items':sorted(items,key=lambda x:x['name']),'truncated':len(scanned)>limit,'directory':relative}
