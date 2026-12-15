@@ -13,7 +13,7 @@ def dispatch(r):
             # Recheck authority after registry changes, before committing.
             # MainCore and G remain separate DBs: not a cross-DB atomic fence.
             if op in ('space.mount','space.unmount'):
-                vu(c,p,10 if op=='space.mount' else 4,False)
+                vu(c,p,14 if op=='space.mount' else 4,False)
                 c.log('VU_NORMAL',None,phase='precommit',status='success')
         c.log('EC',None,status='success'); return p
     except Exception:

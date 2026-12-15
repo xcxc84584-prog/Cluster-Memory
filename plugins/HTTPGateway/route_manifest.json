@@ -94,5 +94,13 @@
   "GET /api/v1/dfcs/stats": {
     "capability": "dfcs.stats",
     "available": true
+  },
+  "GET /api/v1/spaces/tree": {
+    "capability": "spaces.tree",
+    "available": true
+  },
+  "GET /api/v1/spaces/children": {
+    "capability": "spaces.children",
+    "available": true
   }
 }

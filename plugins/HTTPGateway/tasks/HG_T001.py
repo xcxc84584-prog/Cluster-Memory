@@ -58,6 +58,10 @@ class Session:
             return
         a=headers.get_all("Authorization") or []
         require(len(a)==1 and self.token is not None and time.monotonic()<self.session_expires and hmac.compare_digest(a[0].encode(),("Bearer "+self.token).encode()),"ACCESS_DENIED","Session invalid or expired")
+    def browserVU(self,headers):
+        with self.lock:
+            self._verify(headers)
+            require(self.csrf is not None,"ACCESS_DENIED","Cookie session required")
     def mutate(self,headers,action):
         # Serialize browser revocation/bootstrap against dispatch. The core
         # independently checks its own signed session and policy.

@@ -50,13 +50,13 @@ The developer ZIP builder now streams files into a same-directory staging archiv
 
 ### Optional local mount registration (5.6 stage 01)
 
-The default startup remains read-only. In a trusted local Windows account, an operator may explicitly enable file/directory registration in System Settings > Spaces. This uses the **same G registry and signed session as the CLI**, not a new policy grant. Existing allowed roots are never expanded. No source file is copied, edited or deleted; no network adapter, credential, arbitrary target or operation is accepted by the browser routes. The browser does not receive the original source path back from the API. Input paths are absolute local paths.
+The default startup remains read-only. In a trusted local Windows account, an operator may explicitly enable file/directory registration in Permission Manager V1.4. This uses the **same G registry and signed session as the CLI**, not a new policy grant. Existing allowed roots are never expanded. No source file is copied, edited or deleted; no network adapter, credential, arbitrary target or operation is accepted by the browser routes. The ordinary system status API remains masked. The separate opt-in cookie-only management tree exposes local registered paths to the trusted operator. Directory expansion uses the existing diagnostic-read G permission; without it the tree cannot enumerate children. Input paths are absolute local paths.
 
-If you already have an initialized state with authorized roots, stop the supervisor in that state, open a RW session, set the process environment flag, then launch the UI:
+If you already have an initialized state with authorized roots, stop the supervisor in that state, open a RWX session, set the process environment flag, then launch the UI:
 
 ```powershell
 .\cm.exe stop
-.\cm.exe auth open --rwxd 1100
+.\cm.exe auth open --rwxd 1110
 $env:CM_WEB_MOUNT_ADMIN = '1'
 .\cm.exe ui
 ```
@@ -65,13 +65,13 @@ For a fresh development/preview state (only if the selected directory is new), s
 
 ```powershell
 $env:CM_HOME = 'D:\ClusterMemory-TestState'
-.\cm.exe init --root 'D:\AuthorizedDocuments'
-.\cm.exe auth open --rwxd 1100
+.\cm.exe init --root 'D:\AuthorizedDocuments' --diagnostic-read
+.\cm.exe auth open --rwxd 1110
 $env:CM_WEB_MOUNT_ADMIN = '1'
 .\cm.exe ui
 ```
 
-The root must already exist. If the default double-click startup initialized a state without allowed roots, do not reset it or overwrite it: use a separate explicitly provisioned state. To disable mount administration, stop the supervisor, remove the environment flag, and restart it. The flag is captured when the Gateway starts and never grants RWXD, Owner permissions or a new root. A new CLI session requires restarting the supervisor to pin it. Browser actions require same-origin cookie plus CSRF proof. Recheck the list before retrying an uncertain operation; no automatic retry occurs.
+The root must already exist. If the default double-click startup initialized a state without allowed roots, do not reset it or overwrite it: use a separate explicitly provisioned state. To disable mount administration, stop the supervisor, remove the environment flag, and restart it. The flag is captured when the Gateway starts and never grants RWXD, Owner permissions or a new root. A new CLI session requires restarting the supervisor to pin it. The original Permission Manager toolbar and application dialogs are reused. Batch unmount validates every registration snapshot and deletes registrations in one G transaction (maximum 64), never deletes source files. Child-only unmount is unavailable. The live permission editor is preview-only until the external-resource policy is connected. System Settings > Spaces remains read-only. Browser actions require same-origin cookie plus CSRF proof. Recheck the list before retrying an uncertain operation; no automatic retry occurs.
 
 Equivalent CLI operations (the CLI does not need the web opt-in flag):
 

@@ -25,6 +25,8 @@ def CP(route,query,routes):
         require(set(p)<={"kind","snapshot_id","id","version","source_cursor"},"INVALID_ARGUMENT","Unknown detail field")
     elif route=="GET /api/v1/lists/source":
         require(set(p)<={"kind","snapshot_id","id","version","source_id","source_version"},"INVALID_ARGUMENT","Unknown source field")
+    elif route=="GET /api/v1/spaces/children":
+        require(set(p)=={"storage_id","directory"},"INVALID_ARGUMENT","Exact directory selector required")
     else:
         require(not p,"INVALID_ARGUMENT","No query fields accepted")
     return p
@@ -41,6 +43,8 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
                 required={"tags.list":{"D"},"grammars.list":{"E"}}.get(cap,{"D","E"})
                 enabled=bool(scope.agent and required-server.disabled)
             if cap in ("agents.status","spaces.list","dfcs.stats") and not scope.agent:enabled=False
+            if cap in ("spaces.tree","spaces.children"):
+                enabled=enabled and bool(server.mount_admin and scope.agent)
             if cap in ("spaces.mount","spaces.unmount"):
                 enabled=enabled and storage_enabled(scope,server)
             caps[cap]={"available":enabled,"code":"OK" if enabled else "NOT_SUPPORTED"}
@@ -61,6 +65,9 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
                         source_id=p["source_id"],source_version=entry["generation"],status="available",text=raw.decode("utf8"))
         view="detail" if r["capability"]=="lists.detail" else "page"
         return scope.signed(plugin,"index.declarations",dict(view=view,**p),trace)
+    if r["capability"]=="spaces.children":
+        require(server.mount_admin,"NOT_SUPPORTED","Local management opt-in required")
+        return scope.signed("G","native.list",dict(view="tree",**p),trace)
     if "target" not in r:
         return scope.read(r["capability"],trace,server)
     return reader(r["target"],r["operation"],p)
@@ -68,12 +75,15 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
 def storage_enabled(scope,server):
     # Capability is advisory; the signed G route always runs its own VU.
     return bool(server.mount_admin and scope.agent and
-                str(scope.agent.get("rwxd","")) in ("1100","1101","1110","1111"))
+                str(scope.agent.get("rwxd","")) in ("1110","1111"))
 
 def storage_CP(route,p):
     require(type(p) is dict,"INVALID_ARGUMENT","Storage object required")
+    if route=="POST /api/v1/spaces/unmount" and set(p)=={"entries"}:
+        require(type(p["entries"]) is list and 1<=len(p["entries"])<=64,"INVALID_ARGUMENT","Invalid batch size")
+        return p
     fields={"storage_id","source"} if route=="POST /api/v1/spaces/mount" else {"storage_id"}
-    require(set(p)==fields,"INVALID_ARGUMENT","Unexpected storage fields")
+    require(fields<=set(p)<=fields|({"kind"} if "source" in fields else set()),"INVALID_ARGUMENT","Unexpected storage fields")
     identifier=p["storage_id"]
     require(type(identifier) is str and re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}",identifier),
             "INVALID_ID","Invalid storage identifier")
@@ -91,16 +101,24 @@ def storage_CP(route,p):
                     not re.fullmatch(r"(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])",part.split(".")[0].rstrip(" "),re.I)
                     for part in path.parts[1:]),
                 "INVALID_SOURCE","Use an ordinary drive-local path")
-    return dict(storage_id=identifier,source=source,format="builtin-local@1.0.0",mode="read-only")
+    payload=dict(storage_id=identifier,source=source,format="builtin-local@1.0.0",mode="read-only")
+    if "kind" in p:
+        require(p["kind"] in ("file","folder"),"INVALID_SOURCE","Invalid source kind")
+        payload["expected_kind"]="directory" if p["kind"]=="folder" else "file"
+    return payload
 
 def storage_AE(route,p,scope,server,trace):
     require(route in ("POST /api/v1/spaces/mount","POST /api/v1/spaces/unmount"),
             "NOT_SUPPORTED","Storage operation unavailable")
     require(server.mount_admin,"NOT_SUPPORTED","Storage administration requires explicit local opt-in")
-    require(storage_enabled(scope,server),"ACCESS_DENIED","Read and write session permissions required")
+    require(storage_enabled(scope,server),"ACCESS_DENIED","Read, write and execute session permissions required")
     payload=storage_CP(route,p)
     op="space.mount" if "source" in payload else "space.unmount"
     result=scope.signed("G",op,payload,trace)
+    if "entries" in payload:
+        require(result.get("storage_ids")==[x["storage_id"] for x in payload["entries"]] and result.get("source_deleted") is False,
+                "PROTOCOL_ERROR","Batch unmount response mismatch")
+        return dict(storage_ids=result["storage_ids"],state="unmounted",source_deleted=False)
     require(result.get("storage_id")==payload["storage_id"],"PROTOCOL_ERROR","Storage response mismatch")
     if op=="space.mount":
         require(result.get("state")=="mounted" and result.get("mode")=="read-only",
