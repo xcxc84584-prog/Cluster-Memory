@@ -25,8 +25,8 @@ class Preview(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def gateway(self):
-        call("MainCore","init",{"roots":[],"hosts":[]})
+    def gateway(self,diagnostic=False):
+        call("MainCore","init",{"roots":[],"hosts":[],"diagnostic":diagnostic})
         auth.enroll()
         auth.open_session("1000")
         server,key=create_server(0)
@@ -49,7 +49,7 @@ class Preview(unittest.TestCase):
         return self.ask("session/bootstrap",json.dumps({"bootstrap":key}))
 
     def test_admission_and_stream(self):
-        key=self.gateway()
+        key=self.gateway(diagnostic=True)
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             results=list(pool.map(self.login,[key]*8))
         self.assertEqual(sorted(x[0] for x in results),[200]+[403]*7)
@@ -92,6 +92,13 @@ class Preview(unittest.TestCase):
         self.assertNotIn("session_id",dfcs)
         self.assertEqual(self.ask("session/revoke","")[0],200)
         self.assertEqual(self.ask("metrics")[0],403)
+        self.assertEqual(self.ask("dfcs/stats")[0],403)
+
+    def test_dfcs_requires_explicit_diagnostic_authority(self):
+        key=self.gateway()
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
         self.assertEqual(self.ask("dfcs/stats")[0],403)
 
     def test_replacement_session_cannot_be_revoked_by_stale_request(self):
@@ -183,6 +190,12 @@ class Preview(unittest.TestCase):
             statement=json.dumps(doc).encode()
             return verify_candidate(path,statement,signer.sign(statement),key.public_key().public_bytes_raw(),installed)
         self.assertEqual(check(),doc)
+        duplicate=json.dumps(doc).replace('"version": "0.3.3"','"version": "0.3.3", "version": "0.3.3"').encode()
+        with self.assertRaises(ValueError):
+            verify_candidate(path,duplicate,key.sign(duplicate),key.public_key().public_bytes_raw(),(0,3,2))
+        doc["version"]="00.3.3"
+        with self.assertRaises(ValueError):check()
+        doc["version"]="0.3.3"
         with self.assertRaises(InvalidSignature):check(signer=Ed25519PrivateKey.generate())
         with self.assertRaises(ValueError):check((0,4,0))
         doc["gates"]["W09"]="BLOCKED"

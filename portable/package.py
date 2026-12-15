@@ -18,22 +18,50 @@ NATIVE={"C":["c_locator"],"F":["f_native","f_index","f_scan","f_parallel_scan","
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
+def file_sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream,"sha256").hexdigest()
+
+
 def bundle(source,out):
     entries={}
+    total=0
     for file in sorted(source.rglob("*")):
-        if file.is_dir():continue
+        info=file.lstat()
+        if file.is_symlink() or getattr(info,"st_file_attributes",0)&0x400:
+            raise ValueError("Unexpected package link or reparse point")
+        if stat.S_ISDIR(info.st_mode):continue
         name=file.relative_to(source).as_posix()
-        if file.is_symlink() or file.suffix.lower() in (".key",".db",".sqlite3",".pem",".pfx",".env") or file.name=="session.json":
+        if not stat.S_ISREG(info.st_mode) or file.suffix.lower() in (".key",".db",".sqlite3",".pem",".pfx",".env") or file.name=="session.json" or name.casefold()=="bundle.json":
             raise ValueError("Unexpected package input")
-        entries[name]=sha(file.read_bytes())
+        total+=info.st_size
+        if len(entries)>=99999 or total>512*1024**2:raise ValueError("Package bounds exceeded")
+        entries[name]=file_sha(file)
     manifest=dict(schema="cm-portable/1",channel="unsigned-preview",arch="win-x64",
                   commit=os.environ["GITHUB_SHA"],files=entries)
-    with zipfile.ZipFile(out,"x") as z:
-        for name in [*entries,"bundle.json"]:
-            data=json.dumps(manifest,sort_keys=True).encode() if name=="bundle.json" else (source/name).read_bytes()
-            z.writestr(zipfile.ZipInfo(name),data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=6)
-    verify(out)
-    (out.parent/"SHA256SUMS").write_text(sha(out.read_bytes())+"  "+out.name+"\n",encoding="ascii")
+    # Never publish a partially written or unverified archive. Keep the
+    # staging file in the same directory; do not overwrite an existing output.
+    import tempfile
+    fd,tmp=tempfile.mkstemp(prefix=".cm-package-",suffix=".tmp",dir=out.parent)
+    os.close(fd)
+    staged=Path(tmp)
+    try:
+        with zipfile.ZipFile(staged,"w") as z:
+            for name in entries:
+                info=zipfile.ZipInfo(name)
+                info.compress_type=zipfile.ZIP_DEFLATED
+                with (source/name).open("rb") as src,z.open(info,"w") as dst:
+                    shutil.copyfileobj(src,dst,length=1024*1024)
+            z.writestr(zipfile.ZipInfo("bundle.json"),json.dumps(manifest,sort_keys=True).encode(),
+                       compress_type=zipfile.ZIP_DEFLATED,compresslevel=6)
+        verify(staged)
+        digest=file_sha(staged)
+        # Hard link creates the final name only if it is absent, without a
+        # check-then-replace race. Unsupported filesystems fail closed.
+        os.link(staged,out)
+        (out.parent/"SHA256SUMS").write_text(digest+"  "+out.name+"\n",encoding="ascii")
+    finally:
+        staged.unlink(missing_ok=True)
 
 def _unique_object(pairs):
     result={}
