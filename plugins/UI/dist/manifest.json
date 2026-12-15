@@ -84,12 +84,12 @@
       "sha256": "a5ce9da693339c772cd24e81d50578e26167e13232729cefd2006efac3fd0697"
     },
     "list-model.js": {
-      "bytes": 7323,
-      "sha256": "62aaa1ab98fa788bdad31b783e8af4371bf1d3059e176070d0d9d8f83ed232b4"
+      "bytes": 7882,
+      "sha256": "c84f445ef1ef3d2fdc93c73f1558a0ee9d9b0b928b07d72cf166a7207c25eddf"
     },
     "list-manager.js": {
-      "bytes": 14855,
-      "sha256": "23fa2e3fa661c192ba1064d3b1b1967d894d69b58ae49f20517a672f31705229"
+      "bytes": 15353,
+      "sha256": "a2c6e2362e9f4515850cc43706ad024ae949b128988078182300e81204f0f68b"
     }
   }
 }
