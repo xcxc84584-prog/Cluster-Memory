@@ -71,6 +71,9 @@ def dispatch(r):
             if op=='log.sync':
                 from .trlog_sync_task import AE
                 return AE(c,p)
+            if op=='log.browse':
+                from .trlog_browse_task import AE
+                return AE(c,p)
             if op=='log.stats':
                 from .trlog_stats_task import AE
                 return AE(c,p)

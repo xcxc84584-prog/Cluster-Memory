@@ -24,5 +24,11 @@
   "GET /api/v1/capabilities": {
     "capability": "capabilities.describe",
     "available": true
+  },
+  "GET /api/v1/logs/query": {
+    "capability": "logs.browse",
+    "target": "MainCore",
+    "operation": "log.browse",
+    "available": true
   }
 }

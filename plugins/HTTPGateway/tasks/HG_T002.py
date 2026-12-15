@@ -3,12 +3,17 @@ from urllib.parse import parse_qs
 from common import require, Fault
 def CP(route,query,routes):
     require(route in routes,"NOT_FOUND","Route not found")
-    require(len(query)<=4096,"INVALID_ARGUMENT","Query too large")
-    p=parse_qs(query,keep_blank_values=True,max_num_fields=12)
+    require(len(query)<=32768,"INVALID_ARGUMENT","Query too large")
+    p=parse_qs(query,keep_blank_values=True,max_num_fields=20)
     require(all(len(v)==1 for v in p.values()),"INVALID_ARGUMENT","Duplicate query parameter")
     p={k:v[0] for k,v in p.items()}
     if route=="GET /api/v1/logs":
         require(set(p)<={"after","through","limit"},"INVALID_ARGUMENT","Unknown log query field")
+        if "limit" in p:
+            require(p["limit"].isascii() and p["limit"].isdigit() and len(p["limit"])<=3,"INVALID_ARGUMENT","Invalid page size")
+            p["limit"]=int(p["limit"])
+    elif route=="GET /api/v1/logs/query":
+        require(set(p)<={"through","cursor","limit","keyword","level","method","status","agent","component","operation","start","end","day","order","ids","stats","head"},"INVALID_ARGUMENT","Unknown browse field")
         if "limit" in p:
             require(p["limit"].isascii() and p["limit"].isdigit() and len(p["limit"])<=3,"INVALID_ARGUMENT","Invalid page size")
             p["limit"]=int(p["limit"])
