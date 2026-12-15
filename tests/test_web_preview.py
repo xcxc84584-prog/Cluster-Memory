@@ -21,7 +21,7 @@ class Preview(unittest.TestCase):
         root=tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
         self.base=Path(root.name)
-        env=patch.dict(os.environ,CM_HOME=str(self.base/"測試 state"),CM_TRANSPORT="oneshot")
+        env=patch.dict(os.environ,CM_HOME=str(self.base/"測試 state"),CM_TRANSPORT="oneshot",CM_WEB_MOUNT_ADMIN="0")
         env.start()
         self.addCleanup(env.stop)
 
@@ -248,6 +248,72 @@ class Preview(unittest.TestCase):
                 self.assertEqual(code,200)
                 self.assertIn(b"event: reset",body)
         self.assertEqual(stream(6)[0],200)
+
+    def test_mount_ui_and_cli_share_real_registry(self):
+        allowed=self.base/"allowed"
+        allowed.mkdir()
+        source=allowed/"測試 text.txt"
+        source.write_bytes(b"unchanged")
+        outside=self.base/"outside.txt"
+        outside.write_bytes(b"private")
+        call("MainCore","init",{"roots":[str(allowed)],"hosts":[]})
+        auth.enroll()
+        auth.open_session("1100")
+        with patch.dict(os.environ,CM_WEB_MOUNT_ADMIN="1"):
+            server,key=create_server(0)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.server=server
+        self.headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        before=call("B","ui.descriptor",{})
+        def post(action,p,expected):
+            code,_,raw=self.ask("spaces/"+action,json.dumps(p))
+            self.assertEqual(code,expected,raw)
+            self.assertNotIn(str(source).encode("utf-8"),raw)
+            return json.loads(raw)
+        def cli(*args):
+            p=subprocess.run([sys.executable,str(ROOT/"cm.py"),*args],cwd=ROOT,
+                             encoding="utf-8",capture_output=True,timeout=90)
+            self.assertEqual(p.returncode,0,p.stdout)
+            return json.loads(p.stdout)["result"]
+        caps=json.loads(self.ask("capabilities")[2])["data"]["capabilities"]
+        self.assertTrue(caps["spaces.mount"]["available"])
+        payload=dict(storage_id="web-file",source=str(source))
+        self.assertEqual(self.ask("spaces/mount",json.dumps(payload),extra={"X-CM-CSRF":"invalid"})[0],403)
+        post("mount",dict(payload,mode="read-write"),400)
+        post("mount",dict(payload,source="https://example.invalid/"),400)
+        post("mount",dict(payload,source=str(outside)),403)
+        self.assertEqual(post("mount",payload,200)["data"]["mode"],"read-only")
+        self.assertEqual(post("mount",payload,409)["code"],"SPACE_EXISTS")
+        self.assertEqual(cli("g","space","list")["spaces"][0]["storage_id"],"web-file")
+        cli("g","space","mount","--id","cli-file","--source",str(source))
+        spaces=json.loads(self.ask("spaces")[2])["data"]["spaces"]
+        self.assertEqual([x["storage_id"] for x in spaces],["cli-file","web-file"])
+        self.assertTrue(all("source" not in x for x in spaces))
+        self.assertFalse(post("unmount",{"storage_id":"cli-file"},200)["data"]["source_deleted"])
+        cli("g","space","unmount","--id","web-file")
+        self.assertEqual(json.loads(self.ask("spaces")[2])["data"]["spaces"],[])
+        self.assertEqual(source.read_bytes(),b"unchanged")
+        self.assertEqual(outside.read_bytes(),b"private")
+        self.assertEqual(call("B","ui.descriptor",{}),before)
+        self.assertEqual(self.ask("owner/commit","{}")[0],501)
+        auth.revoke()
+        post("mount",payload,403)
+        self.assertEqual(source.read_bytes(),b"unchanged")
+
+    def test_opt_in_does_not_grant_write(self):
+        with patch.dict(os.environ,CM_WEB_MOUNT_ADMIN="1"):
+            key=self.gateway()
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        caps=json.loads(self.ask("capabilities")[2])["data"]["capabilities"]
+        self.assertFalse(caps["spaces.mount"]["available"])
+        self.assertEqual(self.ask("spaces/mount",json.dumps(dict(storage_id="denied",source=str(self.base))))[0],403)
 
     def test_lifecycle(self):
         def cli(*args):
