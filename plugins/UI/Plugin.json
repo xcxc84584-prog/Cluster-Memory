@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage06-gateway",
+  "version": "0.3.0-dev-stage07-gateway",
   "protocol": "linker/1",
-  "status": "stage06-shared-gateway",
+  "status": "stage07-gateway-list-ui",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",
@@ -158,6 +158,26 @@
       "id": "P06.7",
       "file": "assets/gateway-client.js",
       "operation": "gateway.request"
+    },
+    {
+      "id": "P07.1",
+      "file": "assets/list-manager.js",
+      "operation": "list.render"
+    },
+    {
+      "id": "P07.2",
+      "file": "assets/list-model.js",
+      "operation": "list.query"
+    },
+    {
+      "id": "P07.3",
+      "file": "assets/list-manager.js",
+      "operation": "list.detail"
+    },
+    {
+      "id": "P07.4",
+      "file": "assets/list-model.js",
+      "operation": "list.adapter"
     }
   ]
 }

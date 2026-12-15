@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {resolve} from "node:path";
+const root=resolve("plugins/UI/dist"),mime={js:"text/javascript",css:"text/css",html:"text/html",svg:"image/svg+xml"};
+const server=createServer(async(req,res)=>{
+ const u=new URL(req.url,"http://127.0.0.1"),json=(status,data)=>res.writeHead(status,{"Content-Type":"application/json"}).end(JSON.stringify(data));
+ if(u.pathname==="/api/v1/session/bootstrap")return json(200,{ok:true,data:{token:"A".repeat(43)}});
+ if(u.pathname==="/api/v1/logs")return json(200,{ok:true,data:{schema:"trlog-sync/1",records:[],through:"0",next_after:"0",has_more:false}});
+ if(u.pathname==="/api/v1/tags"){assert.equal(req.headers.authorization,"Bearer "+"A".repeat(43));return json(200,{ok:true,data:{schema:"ui-list-page/1",kind:"tag",snapshot_id:"s",total:1,matched:1,total_retrieval_count:"4",items:[{id:"a",type:"tag",name:"Tag A",agent_id:"agent",created_at:"2026-12-14T21:00:00+08:00",version:1,retrieval_count:4,source_count:0}],next_cursor:null}});}
+ if(u.pathname==="/api/v1/lists/detail")return json(200,{ok:true,data:{kind:"tag",snapshot_id:"s",id:"a",version:1,definition:"Definition",notes:"Notes",updated_at:null,last_retrieved_at:null,sources:[]}});
+ if(u.pathname==="/api/v1/grammars")return json(501,{ok:false,error:{code:"NOT_SUPPORTED"}});
+ const n=u.pathname==="/"? "index.html":u.pathname.slice(1);if(!/^[a-z0-9.-]+$/.test(n))return res.writeHead(404).end();
+ try{res.writeHead(200,{"Content-Type":mime[n.split(".").pop()]||"application/octet-stream"}).end(await readFile(resolve(root,n)));}catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true});
+try{for(const width of [320,390,1280]){const p=await browser.newPage({viewport:{width,height:760},reducedMotion:"reduce"});const errors=[];p.on("pageerror",e=>errors.push(String(e)));await p.goto("http://127.0.0.1:"+server.address().port+"/?view=gateway#access="+"A".repeat(43));await p.locator('[data-route="tags"]').click();await p.locator(".sl-row").first().waitFor();assert.equal(await p.locator(".sl-row").count(),1);await p.locator("#sidebar-edge").click();await p.locator(".sl-row").first().click();await p.locator(".sl-detail-body").getByText("Definition",{exact:true}).waitFor();await p.keyboard.press("Escape");await p.locator('[data-kind="grammar"]').click();await p.locator(".sl-notice").first().getByText("正式授權清單接口尚未接通",{exact:true}).waitFor().catch(async()=>{await p.waitForFunction(()=>document.querySelector(".sl-notice").textContent==="正式授權清單接口尚未接通");});assert.equal(await p.locator(".sl-row").count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await p.close();}}finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -22,7 +22,7 @@ def AE():
         for name in contract["assets"]:
             require(name in ("adapter.js", "app.js", "index.html", "styles.css", "logo.svg",
                              "theme.js", "i18n.js", "preferences.js", "components.js", "design.js",
-                             "loading-state.js", "loading.js", "loading-logo.svg", "shell.js", "permission-model.js", "permission.js", "log-model.js", "log-manager.js", "log-sync.js", "gateway-client.js"),
+                             "loading-state.js", "loading.js", "loading-logo.svg", "shell.js", "permission-model.js", "permission.js", "log-model.js", "log-manager.js", "log-sync.js", "gateway-client.js", "list-model.js", "list-manager.js"),
                     "CATALOG_INVALID", "Unknown UI asset")
             path = root / name
             require(not path.is_symlink() and path.is_file()
