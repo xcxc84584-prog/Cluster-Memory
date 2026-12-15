@@ -79,9 +79,12 @@ def path_for(c,p,create=False):
     return path
 
 def CP(p,op):
-    fields={"storage_id","resource"}|({"expected_sha256"} if op in ("native.replace","native.delete") else set())|({"data"} if op in ("native.create","native.replace") else set())
+    fields={"storage_id","resource"}|({"expected_sha256"} if op in ("native.replace","native.delete","native.patch") else set())|({"data"} if op in ("native.create","native.replace","native.patch") else set())
+    if op=="native.patch":fields|={"offset","length","expected_revision"}
     require(type(p) is dict and set(p)==fields and type(p["storage_id"]) is str,"INVALID_REQUEST","Exact native mutation fields required")
     if "expected_sha256" in p:require(type(p["expected_sha256"]) is str and re.fullmatch("[a-f0-9]{64}",p["expected_sha256"]),"INVALID_REQUEST","Expected content SHA-256 required")
+    if op=="native.patch":
+        require(type(p["offset"]) is int and type(p["length"]) is int and 0<=p["offset"]<=LIMIT and 0<=p["length"]<=LIMIT and type(p["expected_revision"]) is str and re.fullmatch("[a-f0-9]{64}",p["expected_revision"]),"INVALID_REQUEST","Exact range and source revision required")
     if "data" in p:
         require(type(p["data"]) is str and len(p["data"])<=4*((LIMIT+2)//3),"RESOURCE_LIMIT","Bounded base64 data required")
         try:raw=base64.b64decode(p["data"],validate=True)
@@ -108,6 +111,22 @@ def replace(path,stage,backup,old):
         durable(backup,old[2]);os.chmod(stage,stat.S_IMODE(old[3].st_mode));os.chown(stage,-1,old[3].st_gid)
         os.replace(stage,path)
 
+def revision(c,p,path,observed):
+    # Same Windows metadata revision as the existing F/G snapshot contract.
+    # Portable bounded revision on other platforms is explicitly a different scheme.
+    s=load_space(c,p["storage_id"])
+    root=Path(s["source"])
+    rid=path.relative_to(root).as_posix() if root.is_dir() else path.name
+    if os.name=="nt":
+        from .tasks.G2_T010 import identity as handle_identity,path_identity
+        with path.open("rb",buffering=0) as f:
+            key=handle_identity(f)
+            require(identity(os.fstat(f.fileno()))==observed[0] and path_identity(path)==key,"REVISION_CHANGED","Source changed before version binding")
+        value=[s["storage_id"],rid,s["format"],str(path),key]
+    else:
+        value=["bounded-local-revision/1",s["storage_id"],rid,s["format"],str(path),observed[0],observed[1]]
+    return hashlib.sha256(canonical(value)).hexdigest()
+
 def mutate(c,p,op):
     require(c.grant.get("external_rules") is not None and c.grant.get("environment_id"),"ACCESS_DENIED","Owner-signed external mutation policy required")
     require("delegation" not in c.r,"ACCESS_DENIED","Direct signed mutation required")
@@ -116,10 +135,17 @@ def mutate(c,p,op):
     was_owned=False if create else owned(c,path,old)
     check(c.grant["external_rules"],path,need,was_owned,creating=create)
     if old:require(old[1]==p["expected_sha256"],"VERSION_CONFLICT","File content differs from expected SHA-256")
+    if op=="native.patch":
+        require(revision(c,p,path,old)==p["expected_revision"],"REVISION_CHANGED","Pinned source revision differs")
+        require(p["offset"]+p["length"]<=len(old[2]),"OUT_OF_BOUNDS","Patch exceeds source")
     # A unique same-volume recovery directory is hidden from G resource access.
     recovery=Path(tempfile.mkdtemp(prefix=".cm-writeback-",dir=path.parent))
     stage=recovery/"new.bin";backup=recovery/"previous.bin"
     raw=base64.b64decode(p["data"],validate=True) if "data" in p else None
+    if op=="native.patch":
+        off,n=p["offset"],p["length"]
+        raw=old[2][:off]+raw+old[2][off+n:]
+        require(len(raw)<=LIMIT,"RESOURCE_LIMIT","Patched file exceeds 65536 bytes")
     durable(recovery/"intent.json",canonical(dict(operation=op,path=str(path),before=old[1] if old else None,
                  after=hashlib.sha256(raw).hexdigest() if raw is not None else None,request_id=c.r["request_id"])))
     if raw is not None:durable(stage,raw)
@@ -134,15 +160,16 @@ def mutate(c,p,op):
     if old:
         latest=sample(path);require(latest[:2]==old[:2],"VERSION_CONFLICT","Resource changed before commit")
         check(c.grant["external_rules"],path,need,owned(c,path,latest))
+        if op=="native.patch":require(revision(c,p,path,latest)==p["expected_revision"],"REVISION_CHANGED","Pinned revision changed before commit")
     try:
         if create:
             os.link(stage,path) # exclusive publication, no overwrite
             stage.unlink()      # single link is required for provenance
-        elif op=="native.replace":replace(path,stage,backup,old)
+        elif op in ("native.replace","native.patch"):replace(path,stage,backup,old)
         else:os.rename(path,backup) # recoverable removal, never recursive
         schema(c)
         c.db.execute("DELETE FROM external_provenance WHERE path=?",(str(path),))
-        if create or op=="native.replace" and was_owned:remember(c,path)
+        if create or op in ("native.replace","native.patch") and was_owned:remember(c,path)
         if os.name!="nt":
             fd=os.open(path.parent,os.O_RDONLY)
             try:os.fsync(fd)
@@ -157,4 +184,5 @@ def mutate(c,p,op):
     c.log("USER_OPERATION",None,phase="WRITEBACK",status="success",operation=op)
     return dict(operation=op,state="quarantined" if op=="native.delete" else "committed",
                 sha256=None if raw is None else hashlib.sha256(raw).hexdigest(),recovery=str(recovery),
-                agent_created=create or op=="native.replace" and was_owned)
+                agent_created=create or op in ("native.replace","native.patch") and was_owned,
+                index_status="REVALIDATION_REQUIRED",previous_revision=p.get("expected_revision"))

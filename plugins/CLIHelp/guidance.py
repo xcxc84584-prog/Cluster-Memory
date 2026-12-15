@@ -56,6 +56,7 @@ EXAMPLES={"c calculate":["cm c calculate --id demo --format builtin-local@1.0.0 
 "g native revision":["cm g native revision --id demo --resource notes.txt"],
 "g native create":["cm g native create --id demo --resource new.txt --stdin"],
 "g native replace":["cm g native replace --id demo --resource notes.txt --expected-sha256 SHA256 --stdin"],
+"g native patch":["cm g native patch --id demo --resource notes.txt --expected-sha256 SHA256 --expected-revision V --offset 0 --length 1 --stdin"],
 "g native delete":["cm g native delete --id demo --resource notes.txt --expected-sha256 SHA256"],
 "g dfcs poll":["cm g dfcs poll --mode UD --limit 4"],
 "g dfcs ack":["cm g dfcs ack --delivery-id ID"],

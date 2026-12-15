@@ -33,7 +33,8 @@
       "native.revision",
       "native.create",
       "native.replace",
-      "native.delete"
+      "native.delete",
+      "native.patch"
     ],
     "max_bytes": 65536,
     "authorization": "signed external owner policy",

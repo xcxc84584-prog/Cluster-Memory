@@ -2,7 +2,7 @@
 from common import require
 from ..runtime import run,vu,trlog,load_space
 from ..adapters import resource
-from ..external_mutation import sample,owned
+from ..external_mutation import sample,owned,revision
 from linker.external_policy_wire import check
 def CP(p):
     require(type(p) is dict and set(p)=={"storage_id","resource"},"INVALID_REQUEST","Exact revision selector required")
@@ -14,5 +14,5 @@ def AE(c,p):
     observed=sample(path);key,digest,data,_=observed
     provenance=owned(c,path,observed);check(c.grant.get('external_rules'),path,8,provenance)
     vu(c,p,8,True)
-    return dict(sha256=digest,size=len(data),agent_created=provenance)
+    return dict(sha256=digest,size=len(data),agent_created=provenance,revision=revision(c,p,path,observed))
 def execute(c,p):return run(c,"G2_T016",p,AE,CP,vu,trlog,8,True)
