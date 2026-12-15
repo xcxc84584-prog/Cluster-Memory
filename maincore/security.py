@@ -99,7 +99,9 @@ def handle(c,op,p,pol):
             b_policy.receipt(c,pol,sid,rid,trace,target,operation,allowed)
         activity.consume(c,sid)
         c.execute('INSERT INTO accepted_requests VALUES(?,?,?,?,?)',(sid,rid,trace,operation,row[3]))
-        return {'session_id':sid,'tecc':e[1],'rwxd':granted,'expires':expiry,'policy_version':row[4]}
+        result={'session_id':sid,'tecc':e[1],'rwxd':granted,'expires':expiry,'policy_version':row[4]}
+        if r['target']=='G' and 'b_external_rules' in pol:result['external_rules']=pol['b_external_rules']
+        return result
     sid=hexstr(p.get('session_id'),32)
     if op=='auth.revoke':
         row=c.execute('SELECT eid FROM sessions WHERE sid=?',(sid,)).fetchone(); require(row,'AUTH_REQUIRED','Unknown session')

@@ -22,7 +22,7 @@ def AE(c,p):
         info=folder.lstat()
         require(not stat.S_ISLNK(info.st_mode) and not getattr(info,'st_file_attributes',0)&0x400,
                 'ACCESS_DENIED','Linked directory is unavailable')
-    folder=adapters.root_path(c,str(folder))
+    folder=adapters.external_path(c,adapters.root_path(c,str(folder)))
     require(folder.is_relative_to(root) and folder.is_dir(),'INVALID_RESOURCE','Directory escapes mount or is unavailable')
     limit=min(256,c.policy['max_list'])
     items=[]
@@ -33,6 +33,8 @@ def AE(c,p):
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:continue
         kind='folder' if stat.S_ISDIR(info.st_mode) else 'file' if stat.S_ISREG(info.st_mode) else None
         if kind and len(entry.name)<=255 and not any(ord(ch)<32 for ch in entry.name):
+            try:adapters.external_path(c,adapters.root_path(c,entry.path))
+            except Fault:continue
             items.append(dict(name=entry.name,kind=kind))
     return {'items':sorted(items,key=lambda x:x['name']),'truncated':len(scanned)>limit,'directory':relative}
 def CP(p): return cp(p)

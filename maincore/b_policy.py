@@ -15,7 +15,7 @@ def descriptor(pol):
     key=pol.get("b_owner_public_key")
     return dict(enabled=bool(key),state_id=pol.get("b_state_id"),
         owner_key_fingerprint=hashlib.sha256(bytes.fromhex(key)).hexdigest() if key else None,
-        policy_version=pol["policy_version"],managed_storage_enabled=pol.get("abc_managed_enabled") is True,scope="global-route-ceiling",managed_segment_rules=True,approval_supported=False)
+        policy_version=pol["policy_version"],managed_storage_enabled=pol.get("abc_managed_enabled") is True,scope="global-route-ceiling",managed_segment_rules=True,approval_supported=False,external_policy_enabled="b_external_rules" in pol,external_write_supported=False)
 def fault(code,msg,r,field):
     d=envelope(code,r);d["location"].update(component="B",operation="policy.evaluate",task="B_T007",phase="VU",field=field,precision="field")
     return Fault(code,msg,d)
@@ -60,8 +60,10 @@ def owner(c,r,pol):
     except ImportError:raise Fault("CRYPTO_REQUIRED","Owner signature verification requires cryptography")
     except Exception:raise Fault("INVALID_SIGNATURE","Owner policy signature verification failed")
     require(p["expected_policy_version"]==live["policy_version"],"POLICY_CHANGED","Owner policy version differs; refresh the UI")
-    if action=="inspect":return dict(descriptor(live),rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[]))
+    if action=="inspect":return dict(descriptor(live),rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[]),external_rules=live.get("b_external_rules"))
     new=rules(p["rules"]);new_segments=segments(p["segments"]) if "segments" in p else live.get("b_segment_rules",[]);before=live["policy_version"]
+    from .b_external_policy import canonical_rules
+    external=canonical_rules(p["external_rules"],live["roots"]) if "external_rules" in p else live.get("b_external_rules")
     require(before<2**53-2,"VERSION_OVERFLOW","Policy generation exhausted")
     # Preserve observed policy generations in the same authority transaction.
     c.execute("""CREATE TABLE IF NOT EXISTS b_policy_history(
@@ -71,13 +73,14 @@ def owner(c,r,pol):
     prior=canonical(dict(rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[])))
     c.execute("INSERT OR IGNORE INTO b_policy_history VALUES(?,?,?,?,?,?)",
         (before,stamp,prior.decode("ascii"),hashlib.sha256(prior).hexdigest(),r["trace_id"],"OBSERVED_BASELINE"))
-    raw=canonical(dict(rules=new,segments=new_segments))
+    raw=canonical(dict(rules=new,segments=new_segments,external_rules=external))
     c.execute("INSERT INTO b_policy_history VALUES(?,?,?,?,?,?)",
         (before+1,stamp,raw.decode("ascii"),hashlib.sha256(raw).hexdigest(),r["trace_id"],"OWNER_REPLACE"))
     live.update(b_route_rules=new,b_segment_rules=new_segments,policy_version=before+1)
+    if external is not None:live["b_external_rules"]=external
     c.execute("UPDATE policy SET val=? WHERE key='active'",(json.dumps(live),))
     trlog_store.append(c,[dict(timestamp=dt.datetime.now(dt.timezone.utc).isoformat(),type="USER_OPERATION",
         plugin="B",task_id="B_T008",ec_id="b.ui.replace",phase="COMMIT",status="success",code="OK",
         account=live["principal"],ip=None,request_id=r["request_id"],trace_id=r["trace_id"],
-        previous_policy_version=before,policy_version=before+1,rule_count=len(new),segment_count=len(new_segments))])
-    return dict(descriptor(live),rules=new,segments=new_segments,sessions_invalidated=True)
+        previous_policy_version=before,policy_version=before+1,rule_count=len(new),segment_count=len(new_segments),external_rule_count=len(external or []))])
+    return dict(descriptor(live),rules=new,segments=new_segments,external_rules=external,sessions_invalidated=True)
