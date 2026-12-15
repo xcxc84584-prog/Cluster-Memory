@@ -31,6 +31,8 @@ class GuideParser(argparse.ArgumentParser):
 
 def build_parser():
     ap=GuideParser(prog='cm',allow_abbrev=False); sp=ap.add_subparsers(dest='group',required=True)
+    agent=sp.add_parser('agent').add_subparsers(dest='action',required=True)
+    agent.add_parser('run').add_argument('--stdin',action='store_true',required=True)
     i=sp.add_parser('init'); i.add_argument('--root',action='append',default=[]); i.add_argument('--host',action='append',default=[]); i.add_argument('--diagnostic-read',action='store_true'); i.add_argument('--activity-certificates',action='store_true',help='Owner initialization: activity-based certificates with bounded idle and absolute lifetime'); i.add_argument('--maintenance',action='store_true',help='Owner initialization: allow bounded internal expired-data maintenance')
     i.add_argument('--owner-policy-public-key',help='Owner initialization: external Ed25519 public key only; no private key')
     i.add_argument('--index-management',action='store_true',help='Owner initialization: private D/E index CRUD')
@@ -99,7 +101,11 @@ def build_parser():
         if action in ('replace','delete','patch','range'):d.add_argument('--expected-sha256',required=True)
         if action in ('patch','range'):
             d.add_argument('--expected-revision',required=True);d.add_argument('--offset',type=int,required=True);d.add_argument('--length',type=int,required=True)
-        if action in ('create','replace','patch'):d.add_argument('--stdin',action='store_true',required=True,help='Read bounded binary content from stdin')
+        if action in ('create','replace','patch'):
+            d.add_argument('--stdin',action='store_true',required=True,help='Stream binary input')
+            d.add_argument('--resume-size',type=int,help='Total input bytes for resumable staging')
+            d.add_argument('--resume-sha256',help='SHA-256 of complete input, distinct from target digest')
+            d.add_argument('--resume-offset',type=int,help='Start of this input chunk in bytes')
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')
     df=gs.add_parser('dfcs'); ds=df.add_subparsers(dest='action',required=True); ds.add_parser('stats'); po=ds.add_parser('poll'); po.add_argument('--mode',choices=['UD','GT'],default='UD'); po.add_argument('--limit',type=int,default=1); ack=ds.add_parser('ack'); ack.add_argument('--delivery-id',required=True)
     cp=sp.add_parser('c',help='Locate a point in an authorized mounted resource')
@@ -227,6 +233,10 @@ def main():
                     p['data']=base64.b64encode(raw).decode('ascii')
                     p.setdefault('data_id','payload');p.setdefault('encoding','utf8')
                 result=call('A','command.prepare',p)
+        elif group=='agent':
+            from linker.agent_flow import execute
+            from linker.abc_wire import decode,MAX_FRAME
+            result=execute(decode(sys.stdin.buffer.read(MAX_FRAME+1)),auth.session())
         elif group=='abc':
             from linker.abc_wire import decode,MAX_FRAME
             if a.get('file'):
@@ -247,8 +257,8 @@ def main():
                 p={k:v for k,v in a.items() if k not in ('id','format','stdin')}
                 p.update(storage_id=a['id'],format_ref=a['format'])
                 for k in ('start_coordinate','end_coordinate'):p[k]=decode(p[k].encode('utf8'))
-                raw=sys.stdin.buffer.read(65537)
-                result=execute(p,raw,auth.session())
+                from linker.write_stream import stage
+                with stage(sys.stdin.buffer) as raw:result=execute(p,raw,auth.session())
             elif action=='calibrate':
                 p={k:v for k,v in a.items() if k not in ('storage','resource') and v is not None}
                 p.update(S=a['storage'],F=a['resource'])
@@ -291,9 +301,10 @@ def main():
             if 'id' in p: p['storage_id']=p.pop('id')
             if op=='format.declare': p={'format':json.loads(Path(p['file']).read_text(encoding='utf-8-sig') if 'file' in p else sys.stdin.read(1048577).lstrip('\ufeff'))}
             if op in ('native.create','native.replace','native.patch'):
-                import base64
-                p.pop('stdin');raw=sys.stdin.buffer.read(65537);require(len(raw)<=65536,'RESOURCE_LIMIT','Writeback limited to 65536 bytes');p['data']=base64.b64encode(raw).decode('ascii')
-            if op=='native.stream':
+                from linker.write_stream import submit
+                p.pop('stdin')
+                result=submit(sys.stdin.buffer,op,p,auth.session(),call)
+            elif op=='native.stream':
                 from stream_client import download
                 destination=p.pop('out'); result=download(p,auth.session(),destination)
             else: result=call('G',op,p,session=auth.session())

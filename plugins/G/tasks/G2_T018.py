@@ -14,7 +14,7 @@ def CP(p):
             "INVALID_REQUEST","Explicit mounted resource required")
     hash_value(p["expected_revision"]);hash_value(p["expected_sha256"])
     a,n=p["offset"],p["length"]
-    require(type(a) is int and type(n) is int and 0<=a<=LIMIT and 0<n<=LIMIT,
+    require(type(a) is int and type(n) is int and 0<=a<2**63 and 0<n<=LIMIT,
             "OUT_OF_BOUNDS","Bounded nonempty byte range required")
     return p
 
@@ -22,15 +22,15 @@ def AE(c,p):
     s=load_space(c,p["storage_id"])
     require(s["adapter"]=="local","ACCESS_DENIED","Local snapshot only")
     path=resource(c,s,p["resource"])
-    observed=sample(path);key,digest,data,_=observed
+    observed=sample(path,(p["offset"],p["length"]));key,digest,data,_=observed
     provenance=owned(c,path,observed)
     check(c.grant.get("external_rules"),path,8,provenance)
     v=revision(c,p,path,observed)
     require(v==p["expected_revision"] and digest==p["expected_sha256"],
             "REVISION_CHANGED","Pinned target version or digest differs")
     a,n=p["offset"],p["length"]
-    require(n<=c.policy["max_read_bytes"] and a+n<=len(data),"OUT_OF_BOUNDS","Range exceeds source or diagnostic read limit")
-    raw=data[a:a+n]
+    require(n<=c.policy["max_read_bytes"] and a+n<=observed[3].st_size and len(data)==n,"OUT_OF_BOUNDS","Range exceeds source or diagnostic read limit")
+    raw=data
     # Both proofs refer to these exact sampled bytes; R_allow is not extended.
     vu(c,p,8,True)
     return dict(storage_id=p["storage_id"],resource=p["resource"],revision=v,source_sha256=digest,

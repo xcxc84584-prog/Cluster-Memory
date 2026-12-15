@@ -11,9 +11,9 @@ def AE(c,p):
     s=load_space(c,p["storage_id"])
     require(s["adapter"]=="local","ACCESS_DENIED","Local revision only")
     path=resource(c,s,p["resource"])
-    observed=sample(path);key,digest,data,_=observed
+    observed=sample(path,(0,0));key,digest,data,_=observed
     provenance=owned(c,path,observed);check(c.grant.get('external_rules'),path,8,provenance)
     v=revision(c,p,path,observed)
     vu(c,p,8,True)
-    return dict(sha256=digest,size=len(data),agent_created=provenance,revision=v)
+    return dict(sha256=digest,size=observed[3].st_size,agent_created=provenance,revision=v)
 def execute(c,p):return run(c,"G2_T016",p,AE,CP,vu,trlog,8,True)

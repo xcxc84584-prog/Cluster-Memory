@@ -28,7 +28,7 @@ def call(target,op,payload,trace=None,session=None):
             from linker.pipe_client import exchange
             rep=exchange(req)
         elif transport=='oneshot':
-            p=subprocess.run([sys.executable,'-m','linker'],input=json.dumps(req),text=True,encoding='utf-8',capture_output=True,cwd=ROOT,timeout=120)
+            p=subprocess.run([sys.executable,'-m','linker'],input=json.dumps(req),text=True,encoding='utf-8',capture_output=True,cwd=ROOT,timeout=None if target=="G" and op in ("native.create","native.replace","native.patch","native.delete","native.revision","native.range") else 120)
             rep=json.loads(p.stdout)
         else: raise Fault('INVALID_TRANSPORT','Use oneshot or pipe')
     except (ValueError,OSError,subprocess.TimeoutExpired): raise Fault('LINKER_UNAVAILABLE','Local Linker request failed')

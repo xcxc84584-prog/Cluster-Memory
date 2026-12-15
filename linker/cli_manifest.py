@@ -36,7 +36,7 @@ def metadata(path):
         d.update(owner="G",operation=G[tail][0],rwxd=G[tail][1],requires=["signed_session"])
         if tail in ("native list","native read","native stream","native revision","native range") or parts[1]=="dfcs":d["requires"].append("diagnostic_read")
         if tail in ("native create","native replace","native delete","native patch"):
-            d.update(availability="owner-gated-bounded-external-writeback");d["requires"]+=["signed_external_policy","ordinary_local_file","bounded_64_KiB"]
+            d.update(availability="owner-gated-bounded-external-writeback");d["requires"]+=["signed_external_policy","ordinary_local_file","streamed_stdin_or_delete"]
             if tail!="native create":d["requires"].append("expected_sha256")
             if tail=="native patch":d["requires"].append("expected_revision")
         if tail=="native range":d["requires"]+=["ordinary_local_file","bounded_64_KiB","expected_revision","expected_sha256"]
@@ -57,7 +57,7 @@ def metadata(path):
             d["requires"]+=["Windows","owner_locator","diagnostic_read","pinned_list_sha256","pinned_target_revision","pinned_target_sha256","explicit_F_binding","bounded_64_KiB"]
             if tail=="list reindex":d["requires"]+=["signed_external_policy","expected_range_sha256"]
     elif group=="c" and tail=="patch":
-        d.update(owner="C",operation="locate.reverse | G.native.patch",rwxd="1100",availability="owner-gated-coordinate-writeback-client",requires=["signed_session","owner_locator","oneshot","Windows","explicit_F_binding","signed_external_policy","expected_sha256","pinned_coordinate_revision","bounded_64_KiB"],components=["C","F","G"])
+        d.update(owner="C",operation="locate.reverse | G.native.patch",rwxd="1100",availability="owner-gated-coordinate-writeback-client",requires=["signed_session","owner_locator","oneshot","Windows","explicit_F_binding","signed_external_policy","expected_sha256","pinned_coordinate_revision","streamed_stdin"],components=["C","F","G"])
     elif group=="c" and tail=="calibrate":
         d.update(owner="C",operation="managed.calibrate",rwxd="1000",availability="owner-gated-managed",requires=["signed_session","owner_managed_provisioning","resource_grant"])
     elif group=="c":
@@ -68,6 +68,8 @@ def metadata(path):
         require(tail in ("normalize","prepare"),"CATALOG_INVALID","Unknown A command metadata")
         d.update(owner="A",operation="command."+tail,availability="structural-preparation",
                  requires=["oneshot","no_execution_authority"])
+    elif group=="agent":
+        d.update(operation="index.retrieve | abc.execute",availability="owner-gated-managed",requires=["signed_session","owner_managed_provisioning","resource_APM"],components=list("ABCDEFG"))
     elif group=="abc":
         d.update(operation="abc.execute",availability="owner-gated-managed-or-beta",requires=["signed_session","owner_managed_or_beta_provisioning","resource_APM"],components=["A","B","C","F","G"])
     elif group=="maintenance" and tail=="index-tick":

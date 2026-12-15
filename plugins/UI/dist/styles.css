@@ -67,3 +67,20 @@ dialog{width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflo
 .sys-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
 .sys-content>p{grid-column:1/-1}.sys-card{border:1px solid var(--line);background:var(--surface);border-radius:10px;display:grid;gap:6px;padding:12px}
 .sys-card small{color:var(--muted)}.sys-card strong{font-size:.9rem}
+
+.cm-basic{display:grid;gap:12px;margin:4px 0 18px;min-width:0}
+.cm-basic :is(h1,h2,h3,p){margin:0}
+.cm-basic h2{font-size:.94rem}
+.cm-activation{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.cm-activation h3{font-size:1rem}
+.cm-activation p{line-height:1.65;margin:6px 0;font-size:.9rem}
+.cm-activation small,.cm-download-status{color:var(--muted)}
+.cm-ai{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--shell-hover);color:var(--primary);font-weight:700;align-self:start}
+.cm-basic-actions,.cm-basic-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cm-basic .button{white-space:normal;height:auto;min-height:var(--control-height)}
+.cm-download-status:empty{display:none}
+.cm-basic-dialog{width:min(720px,92vw);max-height:88dvh;box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.cm-basic-dialog::backdrop{background:color-mix(in srgb,var(--text) 35%,transparent)}
+.cm-basic-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:57dvh;font:inherit;font-size:.88rem;line-height:1.7;background:var(--bg);padding:12px}
+@media(max-width:950px){.cm-activation{grid-template-columns:auto minmax(0,1fr);padding:12px;gap:10px}.cm-basic-actions{grid-column:1/-1}.cm-basic-actions .button{flex:1 1 auto}}
+@media(max-width:500px){.cm-activation{grid-template-columns:minmax(0,1fr);padding:9px}.cm-ai{width:32px;height:32px}.cm-basic-actions .button{min-width:0;width:100%;overflow-wrap:anywhere}.cm-basic-dialog{padding:12px}}

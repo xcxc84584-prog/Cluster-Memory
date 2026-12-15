@@ -94,6 +94,54 @@ class Preview(unittest.TestCase):
         self.assertEqual(self.ask("metrics")[0],403)
         self.assertEqual(self.ask("dfcs/stats")[0],403)
 
+    def test_external_list_cookie_page_detail_and_stale_source(self):
+        from urllib.parse import urlencode
+        from linker.de_file_wire import CONTRACT
+        root=self.base/"docs";root.mkdir()
+        path=root/"tag.json"
+        element=dict(kind="coordinate",point=dict(S="target",F="text",L=1,W=1,V="a"*64))
+        rows=[dict(id=f"item-{i:02}",body=dict(declaration=dict(id="TOPIC",revision=1),
+              data=[dict(id="d",element=element)])) for i in range(26)]
+        doc=dict(contract=CONTRACT,kind="tag",items=rows)
+        path.write_text(json.dumps(doc),encoding="utf8")
+        call("MainCore","init",dict(roots=[str(root)],hosts=[],diagnostic=True,external_lists_enabled=True))
+        auth.enroll();auth.open_session("1110")
+        session=auth.session()
+        call("G","space.mount",dict(storage_id="ext-tag",source=str(path)),session=session)
+        fmt="builtin-local@1.0.0"
+        call("F","function.bind",dict(format_ref=fmt,function_id="utf8@1.0.0",coordinate_version="unicode-codepoint/1"),session=session)
+        server,key=create_server(0);threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown);self.server=server
+        self.headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+        query=dict(kind="tag",view="page",storage_id="ext-tag",resource="",format_ref=fmt)
+        def get(p,headers=None):return self.ask("lists/external?"+urlencode(p),extra=headers)
+        self.assertIn(get(query)[0],(401,403))
+        code,cookie,body=self.login(key);self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        code,_,body=get(query);self.assertEqual(code,200,body)
+        page=json.loads(body)["data"]
+        self.assertEqual(page["total"],26);self.assertEqual(len(page["items"]),25)
+        self.assertIsNone(page["retrieval_count"])
+        self.assertFalse(page["mutation_authorized"])
+        self.assertEqual(page["items"][0]["target_status"],"NOT_VERIFIED")
+        self.assertNotIn("agent_id",page["items"][0])
+        pins=dict(expected_sha256=page["source"]["sha256"],expected_binding=page["binding"]["binding_token"])
+        code,_,body=get(dict(query,**pins,cursor=page["next_cursor"]));self.assertEqual(code,200,body)
+        self.assertEqual(json.loads(body)["data"]["items"][0]["id"],"item-25")
+        code,_,body=get(dict(query,**pins,view="detail",instance_id="item-00"));self.assertEqual(code,200,body)
+        self.assertEqual(json.loads(body)["data"]["items"][0]["element"],element)
+        self.assertEqual(get(dict(query,cursor="25"))[0],400)
+        self.assertEqual(get(dict(query,operation="native.patch"))[0],400)
+        self.assertEqual(get(dict(query,view="reindex"))[0],400)
+        self.assertEqual(get(query,{"X-CM-CSRF":"wrong"})[0],403)
+        doc["items"].pop()
+        path.write_text(json.dumps(doc),encoding="utf8")
+        self.assertEqual(get(dict(query,**pins,cursor="25"))[0],409)
+        self.assertEqual(get(dict(query,**pins,view="detail",instance_id="item-00"))[0],409)
+        code,_,body=get(query);self.assertEqual(code,200,body)
+        self.assertEqual(json.loads(body)["data"]["total"],25)
+        self.assertEqual(self.ask("lists/external","{}")[0],404)
+
     def test_dfcs_requires_explicit_diagnostic_authority(self):
         key=self.gateway()
         code,cookie,body=self.login(key)
