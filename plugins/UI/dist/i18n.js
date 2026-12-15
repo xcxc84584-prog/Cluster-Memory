@@ -199,7 +199,12 @@ const entries = {
     "sl_denied": "權限不足",
     "sl_stale": "失效",
     "sl_version-mismatch": "版本不符",
-    "sl_unavailable": "不可用"
+    "sl_unavailable": "不可用",
+    "lmSelectPage": "全選本頁",
+    "lmUnknownTime": "未知時間",
+    "lmTraceGlobal": "按需查詢整個關聯事件範圍；同一 Trace 不代表因果關係。",
+    "lmExportBound": "匯出按需讀取全範圍；單檔最多 4 MiB／10,000 筆。",
+    "lmExportLimit": "匯出超過單檔限制，請縮小範圍。"
   },
   "en": {
     "stage": "Stage 02 · Design system",
@@ -398,7 +403,12 @@ const entries = {
     "sl_denied": "Denied",
     "sl_stale": "Stale",
     "sl_version-mismatch": "Version mismatch",
-    "sl_unavailable": "Unavailable"
+    "sl_unavailable": "Unavailable",
+    "lmSelectPage": "Select this page",
+    "lmUnknownTime": "Unknown time",
+    "lmTraceGlobal": "Browse related events on demand; correlation is not causation.",
+    "lmExportBound": "Export reads the requested scope; 4 MiB / 10,000 events per file.",
+    "lmExportLimit": "Export exceeds file limit; narrow the range."
   },
   "ja": {
     "stage": "Stage 02 · デザインシステム",
@@ -597,7 +607,12 @@ const entries = {
     "sl_denied": "拒否",
     "sl_stale": "失効",
     "sl_version-mismatch": "版不一致",
-    "sl_unavailable": "利用不可"
+    "sl_unavailable": "利用不可",
+    "lmSelectPage": "このページを選択",
+    "lmUnknownTime": "不明な時刻",
+    "lmTraceGlobal": "関連イベントをオンデマンド検索。同一トレースは因果を示しません。",
+    "lmExportBound": "1ファイル4 MiB／10,000件まで。",
+    "lmExportLimit": "出力上限超過。範囲を絞ってください。"
   },
   "fr": {
     "stage": "Stage 02 · Système graphique",
@@ -796,7 +811,12 @@ const entries = {
     "sl_denied": "Refusé",
     "sl_stale": "Périmé",
     "sl_version-mismatch": "Version différente",
-    "sl_unavailable": "Indisponible"
+    "sl_unavailable": "Indisponible",
+    "lmSelectPage": "Sélectionner cette page",
+    "lmUnknownTime": "Heure inconnue",
+    "lmTraceGlobal": "Parcourir les événements associés ; corrélation n’est pas causalité.",
+    "lmExportBound": "Export à la demande ; 4 MiB / 10 000 événements par fichier.",
+    "lmExportLimit": "Limite d’export dépassée ; réduire la plage."
   },
   "es": {
     "stage": "Stage 02 · Sistema de diseño",
@@ -995,7 +1015,12 @@ const entries = {
     "sl_denied": "Denegado",
     "sl_stale": "Obsoleto",
     "sl_version-mismatch": "Versión distinta",
-    "sl_unavailable": "No disponible"
+    "sl_unavailable": "No disponible",
+    "lmSelectPage": "Seleccionar esta página",
+    "lmUnknownTime": "Hora desconocida",
+    "lmTraceGlobal": "Consultar eventos relacionados; correlación no es causalidad.",
+    "lmExportBound": "Exportación bajo demanda; 4 MiB / 10 000 eventos por archivo.",
+    "lmExportLimit": "Límite de exportación superado; reduzca el rango."
   },
   "hi": {
     "stage": "Stage 02 · डिज़ाइन प्रणाली",
@@ -1194,7 +1219,12 @@ const entries = {
     "sl_denied": "अस्वीकृत",
     "sl_stale": "पुराना",
     "sl_version-mismatch": "संस्करण बेमेल",
-    "sl_unavailable": "अनुपलब्ध"
+    "sl_unavailable": "अनुपलब्ध",
+    "lmSelectPage": "इस पृष्ठ का चयन",
+    "lmUnknownTime": "अज्ञात समय",
+    "lmTraceGlobal": "संबंधित घटनाएँ देखें; सहसंबंध कारण नहीं है।",
+    "lmExportBound": "माँग पर निर्यात; प्रति फ़ाइल 4 MiB / 10,000 घटनाएँ।",
+    "lmExportLimit": "निर्यात सीमा पार; दायरा घटाएँ।"
   }
 };
 export const MESSAGES = Object.freeze(Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,Object.freeze(v)])));

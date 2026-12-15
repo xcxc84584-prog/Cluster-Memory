@@ -1,8 +1,8 @@
 {
   "id": "UI",
-  "version": "0.3.0-dev-stage07-gateway",
+  "version": "0.3.0-dev-stage07-log-browse",
   "protocol": "linker/1",
-  "status": "stage07-gateway-list-ui",
+  "status": "stage07-global-log-browse",
   "enabled": true,
   "entry": "plugins.UI",
   "subcore": "SubCore/contract.json",

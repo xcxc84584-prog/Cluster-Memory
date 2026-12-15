@@ -161,21 +161,26 @@
     "owner_commit_stage": 14
   },
   "logs": {
-    "schema": "trlog-sync/1",
+    "schema": "trlog-browse/1",
     "authority": "HTTPGateway session + existing MainCore local-principal gate",
     "connected": "authenticated-HTTPGateway",
-    "sync": {
-      "route": "GET /api/v1/logs -> MainCore.log.sync",
-      "page_size": 200,
+    "browse": {
+      "route": "GET /api/v1/logs/query -> MainCore.log.browse",
+      "page_size": 25,
+      "reply_bytes": 1000000,
+      "total_history_limit": null,
+      "watermark": "fixed row ID",
+      "cursor": "timestamp-ms:storage-id",
       "poll_ms": 3000,
-      "cache_max_bytes": 4194304,
-      "cache_max_events": 10000,
-      "overflow": "explicit failure; no silent truncation",
-      "cursor": "decimal sqlite log row id; fixed upper watermark"
+      "poll": "head only on first page",
+      "stats": "server-side full query"
     },
-    "page_size": 25,
+    "export": {
+      "max_bytes": 4194304,
+      "max_events": 10000
+    },
+    "legacy_sync": "GET /api/v1/logs retained for compatibility",
     "timezone": "UTC+08:00",
-    "dictionary": "cluster-log-dictionary/v1",
     "delete": "disabled"
   },
   "gateway": {

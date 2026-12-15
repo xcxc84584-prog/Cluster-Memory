@@ -1,6 +1,6 @@
 {
   "schema": "ui-resources/1",
-  "version": "0.3.0-dev-stage07-gateway",
+  "version": "0.3.0-dev-stage07-log-browse",
   "compiler": "5.8.3",
   "assets": {
     "adapter.js": {
@@ -8,8 +8,8 @@
       "sha256": "a7ea1ae46c3ad26b32ff5b54c1a910d64077a90eb374df5a398c6a522024848e"
     },
     "app.js": {
-      "bytes": 662,
-      "sha256": "6141bb8affcfb65f6cc13738d0840c3a930e1b0fdd8616c7049aa16399152445"
+      "bytes": 668,
+      "sha256": "fdb7f9cf1e4b9edbf082fc4db2a7173cdbd918580a0f367627fcc12406df4719"
     },
     "index.html": {
       "bytes": 813,
@@ -28,8 +28,8 @@
       "sha256": "dcf9601a1c3568404dde8ac312dec7af053f02996819fdd62f7c5cc96daf1488"
     },
     "i18n.js": {
-      "bytes": 46395,
-      "sha256": "b38892b7bc6a0c0903bc2584ff002ead9564059387cd040b24362a867614ae21"
+      "bytes": 48588,
+      "sha256": "37192f2b6394c604e018c82e2cfcca17f72cc52c6e7c23fa16e8639896a7d49b"
     },
     "preferences.js": {
       "bytes": 1829,
@@ -72,16 +72,16 @@
       "sha256": "972a051f19b1af48d41ffaa101032a1bf6e37c6ee07ea8fc29bf013295f35cb3"
     },
     "log-manager.js": {
-      "bytes": 15569,
-      "sha256": "73dde8cc7b9cc1377779254e450a17006530078fb3f65f14bfd1b9e7b2d71b9c"
+      "bytes": 16946,
+      "sha256": "b3801bd83b262f03ccfc3d96cadac4ed346315d5748b66af894396e6bc443472"
     },
     "log-sync.js": {
-      "bytes": 2344,
-      "sha256": "203a44e08e1b43f3e43689d4f836fa90024dee3388e12b93323d80fde75db448"
+      "bytes": 5368,
+      "sha256": "aee37285ecabc7a67c7230f8a47fbb36128b2304277c6f8fdd4520dc389bf70a"
     },
     "gateway-client.js": {
-      "bytes": 1891,
-      "sha256": "54294c5208ab0f122bec17b9ba0039cd061c241eb4da4c597fee96407e0b879e"
+      "bytes": 1926,
+      "sha256": "178ea7bb5ee86a172f33359ea21858645fcd25afa21e6392c013bbcfa1115c35"
     },
     "list-model.js": {
       "bytes": 6282,

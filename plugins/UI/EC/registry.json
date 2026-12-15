@@ -1,6 +1,6 @@
 {
   "plugin": "UI",
-  "status": "stage07-gateway-list-ui",
+  "status": "stage07-global-log-browse",
   "events": [
     {
       "id": "UI-RESOURCES-01",
@@ -111,8 +111,8 @@
         "UI-SHELL-01"
       ],
       "execution": "authenticated-shared-HTTPGateway",
-      "CP": "trlog-sync/1",
-      "VU": "gateway session, fixed route, immutable storage IDs and bounded pages",
+      "CP": "trlog-browse/1",
+      "VU": "gateway session, fixed watermark, keyset cursor, server-side filters, bounded per-page reply and export",
       "TrLog": "English local status diagnostics; do not log bearer or raw data"
     },
     {

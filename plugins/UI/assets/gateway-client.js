@@ -1,5 +1,5 @@
 /** Shared authenticated HTTP adapter; no arbitrary URL, target or operation. */
-const ROUTES=Object.freeze({"logs.list":"/api/v1/logs","tags.list":"/api/v1/tags","grammars.list":"/api/v1/grammars","lists.detail":"/api/v1/lists/detail","lists.source.preview":"/api/v1/lists/source","capabilities.describe":"/api/v1/capabilities"});
+const ROUTES=Object.freeze({"logs.list":"/api/v1/logs","logs.browse":"/api/v1/logs/query","tags.list":"/api/v1/tags","grammars.list":"/api/v1/grammars","lists.detail":"/api/v1/lists/detail","lists.source.preview":"/api/v1/lists/source","capabilities.describe":"/api/v1/capabilities"});
 export function accessFromLocation(){
  const m=location.hash.match(/^#access=([A-Za-z0-9_-]{43})$/);
  if(m){history.replaceState(null,"",location.pathname+location.search+"#log");return m[1];}

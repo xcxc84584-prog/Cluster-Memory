@@ -37,3 +37,47 @@ export function createLogSync(adapter){
  }
  return {pull,reset(){if(active)error("SYNC_BUSY");records=[];cursor="0";cached=makeSnapshot([]);}};
 }
+
+/** Global log browser: only fetch the requested page, not all history. */
+const count=n=>Number.isSafeInteger(n)&&n>=0;
+export function createLogBrowser(adapter){
+ if(!adapter||typeof adapter.request!=="function")return null;
+ async function ask(payload,signal){
+  const p=await adapter.request("logs.browse",payload,signal);
+  if(signal?.aborted)error("SYNC_CANCELLED");
+  if(p?.ok!==true)error(p?.code??"LOG_SYNC_FAILED");return p.data;
+ }
+ async function head(signal){const d=await ask({head:"1"},signal);if(d?.schema!=="trlog-head/1"||!decimal(d.through))error("INVALID_SYNC");return d.through;}
+ async function query(payload,signal){
+  const d=await ask(payload,signal);
+  if(d?.schema!=="trlog-browse/1"||!decimal(d.through)||payload.through!=null&&payload.through!==d.through||!Array.isArray(d.records)||d.records.length>(payload.limit??25)||!(d.next_cursor===null||typeof d.next_cursor==="string"&&/^-?\d{1,15}:\d{1,19}$/.test(d.next_cursor)&&d.next_cursor!==payload.cursor))error("INVALID_SYNC");
+  if(d.next_cursor!==null&&!d.records.length)error("INVALID_SYNC");
+  const seen=new Set(),rows=[];
+  for(const r of d.records){
+   if(!decimal(r.storage_id)||r.storage_id==="0"||BigInt(r.storage_id)>BigInt(d.through)||seen.has(r.storage_id)||typeof r.time_valid!=="boolean"||!r.event||typeof r.event!=="object"||Array.isArray(r.event))error("INVALID_SYNC");
+   seen.add(r.storage_id);
+   const safe=r.time_valid?r.event:{...r.event,timestamp:"1970-01-01T00:00:00Z"};let row;
+   try{row=makeSnapshot([safe],[r.storage_id]).rows[0];}
+   catch(e){if(e.message!=="INVALID_TIME")throw e;row=makeSnapshot([{...r.event,timestamp:"1970-01-01T00:00:00Z"}],[r.storage_id]).rows[0];row.time=null;}
+   if(!r.time_valid)row.time=null;
+   row.raw=r.event;row.parent=typeof r.event.parent_event_id==="string"?r.event.parent_event_id:"";rows.push(row);
+  }
+  const s=d.stats;
+  if(payload.stats!=="0"&&(!s||![s.total,s.warn,s.error,s.invalid_time].every(count)||s.warn+s.error>s.total||s.invalid_time>s.total||!Array.isArray(s.bins)||s.bins.length!==24||!s.bins.every(b=>b&&[b.normal,b.warn,b.error].every(count))))error("INVALID_STATS");
+  return {rows,through:d.through,next:d.next_cursor,stats:s};
+ }
+ async function collect(payload,signal){
+  const out=[];let used=2,cursor=null,through=payload.through??null;
+  const ids=payload.ids?payload.ids.split(","):null,chunks=ids?Array.from({length:Math.ceil(ids.length/100)},(_,i)=>ids.slice(i*100,i*100+100).join(",")):[null];
+  for(const chunk of chunks){
+   cursor=null;
+   do{
+    const d=await query({...payload,ids:chunk,through,cursor,limit:200,stats:"0"},signal);through=d.through;cursor=d.next;
+    for(const r of d.rows){used+=sizeOf(r.raw)+1;if(out.length>=MAX_EVENTS||used>MAX_BYTES)error("EXPORT_LIMIT");out.push(r);}
+   }while(cursor!==null);
+  }
+  out.sort((a,b)=>(payload.order==="asc"?1:-1)*((a.time??-8640000000000000)-(b.time??-8640000000000000)||(BigInt(a.id.slice(4))<BigInt(b.id.slice(4))?-1:1)));
+  return out.map(r=>r.raw);
+ }
+ return {head,query,collect};
+}
