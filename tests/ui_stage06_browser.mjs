@@ -24,7 +24,8 @@ try{
   await page.locator("#lm-batch").click();await page.locator("#lm-all").check();
   await page.locator("#lm-keyword").fill("no results");assert.equal(await page.locator(".lm-row").count(),0);
   await page.locator("#lm-delete").click();assert.equal(await page.locator("#lm-confirm-delete").isDisabled(),true);await page.keyboard.press("Escape");
-  await page.locator("#lm-keyword").fill("");assert.equal(await page.locator(".lm-row").count(),15);
+  await page.locator(".lm-dialog").waitFor({state:"hidden"});
+  await page.locator("#lm-keyword").fill("");await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===15);assert.equal(await page.locator(".lm-row").count(),15);
   await page.locator("#lm-download").click();const promise=page.waitForEvent("download");await page.locator("#lm-confirm-download").click();const download=await promise;assert.equal(download.suggestedFilename(),"cluster-log.json");await page.keyboard.press("Escape");
   await page.locator(".lm-event").first().click();await page.locator(".lm-dialog .button").last().click();assert.equal(await page.locator(".lm-row").count(),25);
   await page.locator("#lm-keyword").fill("");
