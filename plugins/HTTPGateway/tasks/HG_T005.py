@@ -50,12 +50,13 @@ class Scope:
             for plugin,stage in (("D","tags"),("E","grammar")):
                 try:self.signed(plugin,"index.declarations",{"after":"","limit":1},trace)
                 except Fault as exc:
-                    if exc.code not in ("FEATURE_DISABLED","AUTH_REQUIRED","ACCESS_DENIED","APPROVAL_REQUIRED","SESSION_EXPIRED","POLICY_CHANGED"):raise
+                    if exc.code not in ("FEATURE_DISABLED","AUTH_REQUIRED","ACCESS_DENIED","APPROVAL_REQUIRED","SESSION_EXPIRED","SESSION_REVOKED","POLICY_CHANGED"):raise
                     server.disabled.add(plugin)
                 complete(stage)
             require(self.reader("UI","assets.manifest",{}).get("integrity")=="VERIFIED_LOCAL_HASHES",
                     "INTEGRITY_FAILED","UI verification failed")
             complete("integrity")
+            server.ready=True
             events.append(dict(schema="ui-init/1",type="ready",verified=True,run_id=trace))
             return dict(schema="ui-init/1",run_id=trace,events=events)
         if cap == "runtime.status":

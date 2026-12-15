@@ -62,6 +62,10 @@ class Preview(unittest.TestCase):
         code,_,data=self.ask("init")
         self.assertEqual(code,200,data)
         self.assertEqual(json.loads(data)["data"]["events"][-1]["type"],"ready")
+        caps=json.loads(self.ask("capabilities")[2])["data"]
+        self.assertTrue(caps["runtime_ready"])
+        self.assertFalse(caps["capabilities"]["tags.list"]["available"])
+        self.assertFalse(caps["capabilities"]["owner.commit"]["available"])
         self.assertEqual(self.ask("events",extra={"Last-Event-ID":"bad"})[0],400)
         self.assertIn(b"event: reset",self.ask("events",extra={"Last-Event-ID":"999999999"})[2])
         self.assertNotIn(b"principal",self.ask("status")[2])

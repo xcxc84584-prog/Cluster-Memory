@@ -31,7 +31,16 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
     r=routes[route]
     if not r["available"]: raise Fault("NOT_SUPPORTED","Authorized core adapter is not implemented")
     if r["capability"]=="capabilities.describe":
-        return {"schema":"gateway-capabilities/1","runtime_ready":False,"capabilities":{x["capability"]:{"available":x["available"],"code":"OK" if x["available"] else "NOT_SUPPORTED"} for x in routes.values()}}
+        caps={}
+        for item in routes.values():
+            cap=item["capability"]
+            enabled=item["available"]
+            if cap in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
+                required={"tags.list":{"D"},"grammars.list":{"E"}}.get(cap,{"D","E"})
+                enabled=bool(scope.agent and required-server.disabled)
+            if cap in ("agents.status","spaces.list") and not scope.agent:enabled=False
+            caps[cap]={"available":enabled,"code":"OK" if enabled else "NOT_SUPPORTED"}
+        return {"schema":"gateway-capabilities/1","runtime_ready":server.ready,"capabilities":caps}
     if r["capability"] in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
         if not scope.agent or (r["capability"]=="tags.list" and "D" in server.disabled) or (r["capability"]=="grammars.list" and "E" in server.disabled):raise Fault("NOT_SUPPORTED","No signed private index session")
         kind={"tags.list":"tag","grammars.list":"grammar"}.get(r["capability"]) or p.pop("kind",None)

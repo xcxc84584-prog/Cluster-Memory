@@ -43,7 +43,7 @@ def create_server(port=8000,reader=call):
         def answer(self,status,data=None,code=None):
             self.response(status,json.dumps(reply.envelope(code is None,data,code,self.trace),ensure_ascii=True,separators=(",",":")).encode())
         def fault(self,e):
-            status={"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413}.get(e.code,503)
+            status={"SESSION_REVOKED":403,"SESSION_EXPIRED":401,"APPROVAL_REQUIRED":403,"AUTH_REQUIRED":401,"FEATURE_DISABLED":501,"INVALID_REQUEST":400,"GENERATION_CONFLICT":409,"POLICY_CHANGED":409,"RESOURCE_LIMIT":413,"RATE_LIMIT":429,"ACCESS_DENIED":403,"NOT_FOUND":404,"NOT_SUPPORTED":501,"INVALID_ARGUMENT":400,"LOG_CURSOR_RESET":409,"LOG_EVENT_TOO_LARGE":413}.get(e.code,503)
             self.answer(status,code=e.code);return status
         def do_GET(self):
             start=time.monotonic();route="GET unknown";status=503
@@ -51,7 +51,7 @@ def create_server(port=8000,reader=call):
                 self.server.admit()
                 admission.CP(self.headers,self.server.authority,self.server.origin,"GET")
                 url=urlsplit(self.path);path=url.path
-                if path=="/health":self.answer(200,{"gateway":"running","runtime_ready":False});return
+                if path=="/health":self.answer(200,{"gateway":"running","runtime_ready":self.server.ready});return
                 if path.startswith("/api/"):
                     route="GET "+path if "GET "+path in routes else "GET unknown"
                     session.VU(self.headers)
@@ -102,6 +102,7 @@ def create_server(port=8000,reader=call):
     server=admission.GatewayServer(("127.0.0.1",port),Handler)
     server.issue=session.issue
     server.disabled=set()
+    server.ready=False
     server.authority="127.0.0.1:"+str(server.server_port)
     server.origin="http://"+server.authority
     return server,session.bootstrap
