@@ -17,6 +17,13 @@ export function createGatewayAdapter(token,transport=(url,options)=>fetch(url,op
   return m?.[1]??null;
  },async revoke(){
   try{return (await transport("/api/v1/session/revoke",{method:"POST",headers,credentials,redirect:"error"})).ok;}catch{return false;}
+ },async mutate(cap,payload){
+  const route={"spaces.mount":"/api/v1/spaces/mount","spaces.unmount":"/api/v1/spaces/unmount"}[cap];
+  if(!cookie||!Object.hasOwn({"spaces.mount":1,"spaces.unmount":1},cap))return {ok:false,code:"NOT_SUPPORTED"};
+  try{
+   const r=await transport(route,{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store",credentials,redirect:"error"});
+   const p=await r.json();return r.ok&&p.ok===true?{ok:true,data:p.data}:{ok:false,code:p.error?.code??p.code??"GATEWAY_UNAVAILABLE"};
+  }catch{return {ok:false,code:"OUTCOME_UNKNOWN"};}
  },async request(cap,payload={},signal){
   if(!Object.hasOwn(ROUTES,cap))return {ok:false,code:"NOT_SUPPORTED"};
   const q=new URLSearchParams();
