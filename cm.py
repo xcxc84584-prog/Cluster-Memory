@@ -101,7 +101,11 @@ def build_parser():
         if action in ('replace','delete','patch','range'):d.add_argument('--expected-sha256',required=True)
         if action in ('patch','range'):
             d.add_argument('--expected-revision',required=True);d.add_argument('--offset',type=int,required=True);d.add_argument('--length',type=int,required=True)
-        if action in ('create','replace','patch'):d.add_argument('--stdin',action='store_true',required=True,help='Read bounded binary content from stdin')
+        if action in ('create','replace','patch'):
+            d.add_argument('--stdin',action='store_true',required=True,help='Stream binary input')
+            d.add_argument('--resume-size',type=int,help='Total input bytes for resumable staging')
+            d.add_argument('--resume-sha256',help='SHA-256 of complete input, distinct from target digest')
+            d.add_argument('--resume-offset',type=int,help='Start of this input chunk in bytes')
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')
     df=gs.add_parser('dfcs'); ds=df.add_subparsers(dest='action',required=True); ds.add_parser('stats'); po=ds.add_parser('poll'); po.add_argument('--mode',choices=['UD','GT'],default='UD'); po.add_argument('--limit',type=int,default=1); ack=ds.add_parser('ack'); ack.add_argument('--delivery-id',required=True)
     cp=sp.add_parser('c',help='Locate a point in an authorized mounted resource')
@@ -297,10 +301,9 @@ def main():
             if 'id' in p: p['storage_id']=p.pop('id')
             if op=='format.declare': p={'format':json.loads(Path(p['file']).read_text(encoding='utf-8-sig') if 'file' in p else sys.stdin.read(1048577).lstrip('\ufeff'))}
             if op in ('native.create','native.replace','native.patch'):
-                from linker.write_stream import stage
+                from linker.write_stream import submit
                 p.pop('stdin')
-                with stage(sys.stdin.buffer) as descriptor:
-                    result=call('G',op,dict(p,data=descriptor),session=auth.session())
+                result=submit(sys.stdin.buffer,op,p,auth.session(),call)
             elif op=='native.stream':
                 from stream_client import download
                 destination=p.pop('out'); result=download(p,auth.session(),destination)

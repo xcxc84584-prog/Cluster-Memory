@@ -12,6 +12,25 @@ from plugins.OwnerBroker.external_review import prepare_patch,inspect
 from plugins.OwnerBroker.tasks.OB_T002 import ReadReview
 
 class ExternalPolicy(unittest.TestCase):
+    def test_cli_resume_verified_input(self):
+        import sys,subprocess,json,hashlib
+        self.replace([self.row(self.folder,"folder","1100_auto")])
+        raw=b"resume"*100000
+        target=self.folder/"resumed.txt"
+        def chunk(offset,data,digest=hashlib.sha256(raw).hexdigest()):
+            cmd=[sys.executable,str(Path(__file__).resolve().parents[1]/"cm.py"),"g","native","create",
+                 "--id","folder","--resource",target.name,"--stdin","--resume-size",str(len(raw)),
+                 "--resume-sha256",digest,"--resume-offset",str(offset)]
+            result=subprocess.run(cmd,input=data,capture_output=True,timeout=120)
+            return json.loads(result.stdout)
+        self.assertEqual(chunk(0,raw,"0"*64)["code"],"HASH_MISMATCH")
+        self.assertEqual(chunk(0,raw[:120000])["result"]["next_offset"],120000)
+        self.assertEqual(chunk(0,b"x")["code"],"OFFSET_CONFLICT")
+        self.assertEqual(chunk(120000,raw)["code"],"OUT_OF_BOUNDS")
+        self.assertFalse(target.exists())
+        self.assertEqual(chunk(120000,raw[120000:])["result"]["state"],"committed")
+        self.assertEqual(target.read_bytes(),raw)
+        self.assertFalse(list((self.root/"state"/"write-streams").glob("*.part")))
     def test_stream_writeback(self):
         import io
         from linker.write_stream import stage

@@ -1238,6 +1238,13 @@ const extra={
     "Volver a la selección",
     "चयन पर लौटें"
   ],
+  "basicTitle": ["基礎設定", "Basic settings", "基本設定", "Paramètres de base", "Configuración básica", "मूल सेटिंग्स"],
+  "basicPrompt": ["Agent 啟用提示詞", "Agent activation prompt", "エージェント起動プロンプト", "Instructions de démarrage de l’agent", "Instrucciones de inicio del agente", "एजेंट सक्रियण प्रॉम्प्ट"],
+  "basicDescription": ["引導 AI 探索 CM 指令、使用五元座標與 Tag／Grammar 檢索、驗證權限、執行 CRUD、處理錯誤與大型資料傳輸。", "Guide an agent through CM discovery, coordinates, Tag and Grammar retrieval, permissions, CRUD, errors and large transfers.", "CM のコマンド探索、五元座標、Tag・Grammar 検索、権限確認、CRUD、エラー処理と大容量転送を案内します。", "Guidez l’agent dans la découverte de CM, les coordonnées, la recherche Tag et Grammar, les droits, le CRUD, les erreurs et les transferts volumineux.", "Guía para explorar CM, usar coordenadas y buscar por Tag y Grammar, verificar permisos y gestionar CRUD, errores y transferencias grandes.", "CM कमांड, निर्देशांक, Tag और Grammar खोज, अनुमतियाँ, CRUD, त्रुटियाँ और बड़े डेटा का स्थानांतरण।"],
+  "basicPrivacy": ["Markdown · CLI / MCP · 不含權杖或本機機密", "Markdown · CLI / MCP · No tokens or local secrets", "Markdown · CLI / MCP · トークンやローカル機密情報なし", "Markdown · CLI / MCP · Sans jetons ni secrets locaux", "Markdown · CLI / MCP · Sin tokens ni secretos locales", "Markdown · CLI / MCP · कोई टोकन या स्थानीय रहस्य नहीं"],
+  "basicPreview": ["預覽提示詞", "Preview prompt", "プレビュー", "Aperçu", "Vista previa", "पूर्वावलोकन"],
+  "basicSave": ["下載 .md", "Download .md", ".md をダウンロード", "Télécharger .md", "Descargar .md", ".md डाउनलोड करें"],
+  "basicStarted": ["已開始下載", "Download started", "ダウンロード開始", "Téléchargement lancé", "Descarga iniciada", "डाउनलोड शुरू हुआ"],
   "sysOverview": [
     "系統總覽",
     "Overview",

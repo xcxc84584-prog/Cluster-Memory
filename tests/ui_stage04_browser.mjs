@@ -32,6 +32,18 @@ try{
    assert.equal(await page.locator('[aria-current="page"]').getAttribute("data-route"),id);
    assert.ok(page.url().endsWith("#"+id));
   }
+  await page.locator("#cm-prompt-preview").click();
+  const modal=page.locator(".cm-basic-dialog[open]");
+  const markdown=await modal.locator("pre").textContent();
+  assert.ok(markdown.includes("cm help") && markdown.includes("(S,F,L,W,V)"));
+  assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  const pending=page.waitForEvent("download");
+  await modal.locator(".primary").click();
+  const download=await pending;
+  assert.equal(download.suggestedFilename(),"cluster-memory-agent-activation.md");
+  assert.equal(await readFile(await download.path(),"utf8"),markdown);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(()=>document.activeElement?.id==="cm-prompt-preview");
   assert.equal(await page.locator("[data-panel]").count(),5);
   for(const tab of await page.locator("[data-panel]").all()){await tab.click();assert.equal(await tab.getAttribute("aria-pressed"),"true");}
   assert.equal(await page.locator(".sys-panel .button:disabled").count(),2);
