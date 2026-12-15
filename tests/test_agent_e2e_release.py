@@ -162,7 +162,12 @@ class AgentIntegration(unittest.TestCase):
             item=page["items"][0]
             self.assertEqual(item["range_retrieval_count"],1)
             ctx=dict(kind=kind,snapshot_id=page["snapshot_id"],id=item["id"],version=item["version"])
-            source=web("lists/detail",ctx)["sources"][0]
+            detail=web("lists/detail",ctx)
+            self.assertIsNone(detail["next_source_cursor"])
+            self.assertEqual(web("lists/detail",dict(ctx,source_cursor="0")),detail)
+            web("lists/detail",dict(ctx,source_cursor="2"),status=400)
+            web("lists/detail",dict(ctx,source_cursor="01"),status=400)
+            source=detail["sources"][0]
             self.assertNotIn("path",source)
             params=dict(ctx,source_id=source["source_id"],source_version=source["version"])
             self.assertEqual(web("lists/source",params)["text"],"alpha")
