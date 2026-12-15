@@ -43,4 +43,4 @@ def check(policy,path):
     row=select(policy,path)
     a,h=permission(row["permission"]) if row else (0,0)
     require(a|h,"ACCESS_DENIED","External resource policy denies read")
-    require(a&8,"APPROVAL_REQUIRED","External read requires owner approval; no approval issuer connected")
+    require(a&8,"APPROVAL_REQUIRED","External read requires Owner approval; only immediate native.read DD supports one-time review")

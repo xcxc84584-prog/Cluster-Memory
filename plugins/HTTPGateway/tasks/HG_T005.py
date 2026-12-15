@@ -88,7 +88,7 @@ class Scope:
             descriptor=self.reader("B","ui.descriptor",{})
             return dict(enabled=descriptor["enabled"],policy_version=descriptor["policy_version"],
                         managed_storage_enabled=descriptor["managed_storage_enabled"],
-                        approval_supported=False,reason="ISOLATED_OWNER_REQUIRED")
+                        approval_supported=False,external_read_approval_supported=descriptor.get("external_read_approval_supported",False),reason="ISOLATED_OWNER_REQUIRED")
         if cap == "dfcs.stats":
             result=self.signed("G","dfcs.stats",{},trace)
             # Never expose certificate, TECC, SID or delivery IDs to browser.

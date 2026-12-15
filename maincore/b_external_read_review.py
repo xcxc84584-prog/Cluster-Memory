@@ -29,6 +29,7 @@ def prune(c,now,version):
 
 def admit(c,r,pol,sid,expires):
     if r["target"]!="G" or r["operation"]!="native.read" or "b_external_rules" not in pol:return
+    if not any(row["permission"]=="1000_allow" for row in pol["b_external_rules"]):return
     schema(c);prune(c,time.time(),pol["policy_version"])
     require(c.execute("SELECT COUNT(*) FROM external_read_attempt").fetchone()[0]<8192,
             "RESOURCE_LIMIT","External read admission queue full")
@@ -38,7 +39,7 @@ def admit(c,r,pol,sid,expires):
 def audit(c,pol,r,event,review_id):
     trlog_store.append(c,[dict(timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         type="USER_OPERATION" if event in ("approved","denied") else "EC",
-        plugin="B",task_id="B_T017",ec_id="external.read.review",phase=event.upper(),
+        plugin="B",task_id="B_T018" if event in ("approved","denied") else "B_T017",ec_id="external.read.review",phase=event.upper(),
         status="success",code="OK",account=pol["principal"],ip=None,
         request_id=r["request_id"],trace_id=r["trace_id"],review_id=review_id,
         policy_version=pol["policy_version"])])
