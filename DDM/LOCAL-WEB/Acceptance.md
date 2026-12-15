@@ -32,3 +32,13 @@ The Windows CI artifact expires and is for testing only. Its initial run precede
 [Windows package and live browser checks at 1f82780](https://github.com/xcxc84584-prog/Cluster-Memory/actions/runs/49441244330) both succeeded. The Windows job ran portable/probe.py with the extracted interpreter, verified static delivery, exchanged a cookie, checked restricted initialization and revoked access. The hosted artifact wrapper digest was `5a9261248618b929261df795ac28f8590c801b1623db5402e9f3e9fc06f5c9e1`. The SHA256SUMS inside it applies to the inner preview ZIP.
 
 After aligning the health and capability fields with the restricted shell, a local rerun of the four web checks passed in 3.776 s, 11 TrLog checks passed in 1.329 s and the live Chromium check passed. Readiness covers shell probes. Disabled private indexes remain unavailable.
+
+## W12 follow-up — Windows archive namespace
+
+Implementation: [cdeb79c](https://github.com/xcxc84584-prog/Cluster-Memory/commit/cdeb79c6f92a4b4f0b873724374dc8746c547866); regression tests: [1398435](https://github.com/xcxc84584-prog/Cluster-Memory/commit/13984355ce6fcb3857db0d045cec47c3269a985a).
+
+EC: read central directory → validate regular file entries and bounded Windows namespace → decode unique manifest → validate identity and digest syntax → stream SHA-256 verification → return verified metadata or reject. No extraction, permission grant, installation or publication occurs. The verifier rejects Windows device names, illegal characters, trailing spaces/dots, ambiguous case-insensitive directory spellings, file/directory collisions, symlink and reparse metadata, duplicate manifest keys and invalid manifest identity.
+
+Replay: `python -m unittest discover -s tests -p test_web_archive_security.py -v`. Existing preview workflow discovers this file on Linux; Windows packaging invokes the same verifier. CI on the new commits was not yet reported at handoff. The original 499adff CI success must not be treated as evidence for these commits.
+
+W12 remains BLOCKED for formal release: independent Windows filesystem extraction review (including short-name aliases and destination reparse races), signed release provenance, clean offline Windows 11, rollback and recovery are still outstanding. No release authority, keys, gate results, or Owner isolation are implied by this patch.
