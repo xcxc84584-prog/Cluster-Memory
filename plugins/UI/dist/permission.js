@@ -13,7 +13,7 @@ export function createPermission({tr,offline,gateway=null}){
  const selected=()=>s.nodes.filter(n=>checks.has(n.id));
  const byId=id=>s.nodes.find(n=>n.id===id);
  const btn=(key,fn,cls="button")=>button(tr(key),fn,cls);
- function note(code){last=code;status.textContent=tr(code);console.info("UI permission: "+code);}
+ function note(code){last=code;if(live)liveStatus=tr(code);status.textContent=tr(code);console.info("UI permission: "+code);}
  function close(){if(busy)return;closeDropdown();if(dialog.open)dialog.close();modal=null;pending=null;draft=null;}
  dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
  dialog.addEventListener("close",()=>{if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();});
@@ -44,6 +44,7 @@ export function createPermission({tr,offline,gateway=null}){
    liveStatus=tr("slReady");
   }
   if(active)render();
+  return response?.ok===true;
  }
  async function expand(n){
   if(expanded.has(n.id)){expanded.delete(n.id);renderRows();return;}
@@ -77,8 +78,8 @@ export function createPermission({tr,offline,gateway=null}){
   dialog.querySelectorAll("button,input").forEach(x=>x.disabled=true);
   const response=await gateway.mutate(cap,payload);
   busy=false;close();checks.clear();batch=false;
-  await reload();
-  liveStatus=response?.ok?tr("spaceDone"):tr("spaceCheck")+" · "+(response?.code??"OUTCOME_UNKNOWN");
+  const refreshed=await reload();
+  liveStatus=response?.ok&&refreshed?tr("spaceDone"):tr("spaceCheck")+" · "+(response?.ok?"REFRESH_REQUIRED":response?.code??"OUTCOME_UNKNOWN");
   if(active)render();
  }
  function activate(){if(!active){active=true;if(live){void reload();return;}}render();}
@@ -105,7 +106,7 @@ export function createPermission({tr,offline,gateway=null}){
   }
   const input=node("input","pm-input");input.type="search";input.id="pm-search";input.placeholder=tr("pmSearch");input.setAttribute("aria-label",tr("pmSearch"));input.value=query;
   input.addEventListener("input",()=>{query=input.value;renderRows();});
-  searchbar.append(input,dropdown(tr("pmFilter"),["all","explicit","inherited"].map(value=>({value,label:tr("pm_"+value)})),filter,value=>{filter=value;render();}));
+  searchbar.append(input,dropdown(tr("pmFilter"),(live?["all","registered","children"]:["all","explicit","inherited"]).map(value=>({value,label:tr(value==="registered"?"pmRegistered":value==="children"?"pmChild":"pm_"+value)})),filter,value=>{filter=value;render();}));
   if(live){const refresh=btn("sysRefresh",()=>reload());refresh.disabled=busy||loading;summary.before(refresh);refresh.dataset.pmRefresh="";for(const old of root.querySelectorAll("[data-pm-refresh]"))if(old!==refresh)old.remove();}
   renderRows();status.textContent=live?(liveStatus||tr("slLoading")):last?tr(last):"";
  }
@@ -154,11 +155,11 @@ export function createPermission({tr,offline,gateway=null}){
  function paintDialog(){
   closeDropdown();dialog.replaceChildren();
   if(modal==="mount"){
-   header("pmMount");const input=node("input","pm-input");input.type="text";input.id="pm-path";input.placeholder="C:/Workspace";input.value=path;input.setAttribute("aria-label",tr("pmPath"));
+   header("pmMount");const input=node("input","pm-input");input.type="text";input.id="pm-path";input.maxLength=4096;input.placeholder="C:/Workspace";input.value=path;input.setAttribute("aria-label",tr("pmPath"));
    input.addEventListener("input",()=>path=input.value);
    const err=node("p","pm-error",errorCode?tr(errorCode):"");err.setAttribute("role","alert");
    dialog.append(dropdown(tr("pmKind"),["folder","file"].map(value=>({value,label:tr(value==="folder"?"pmFolder":"pmFile")})),kind,value=>{kind=value;paintDialog();}),input,err,actions(btn("pmCancel",close),btn("pmConfirm",()=>{
-    if(live){if(!canMount||busy)return;if(!path||path.length>4096){err.textContent=tr("pmInvalidPath");return;}const storage_id="ui-"+crypto.randomUUID();void mutate("spaces.mount",{storage_id,source:path,kind});return;}
+    if(live){if(!canMount||busy)return;if(!path||path.length>4096||/[\u0000-\u001f\u007f]/.test(path)||path.includes("://")||!(/^[A-Za-z]:[\\/]/.test(path)||/^\/[^/]/.test(path))||path.split(/[\\/]/).includes("..")){err.textContent=tr("pmInvalidPath");return;}const storage_id="ui-"+crypto.randomUUID();void mutate("spaces.mount",{storage_id,source:path,kind});return;}
     try{s=addMount(s,path,kind);const n=s.nodes.at(-1);if(n.parent)expanded.add(n.parent);note("pmDraftMounted");close();render();}
     catch(e){errorCode=e.message==="DUPLICATE_PATH"?"pmDuplicate":e.message==="OVERLAPPING_PATH"?"pmOverlap":e.message==="RESOURCE_LIMIT"?"pmLimit":"pmInvalidPath";err.textContent=tr(errorCode);}
    })));return;
@@ -187,7 +188,7 @@ export function createPermission({tr,offline,gateway=null}){
   dialog.append(bitRow,modeRow);
   if(batch||picked.length>1){const keeps=node("div","pm-four");BITS.forEach((b,i)=>keeps.append(button(b+" "+tr("pm_keep"),()=>{draft=draft.map((x,j)=>i===j?"keep":x);refresh();},"button pm-keep")));dialog.append(keeps);}
   const pre=node("div","pm-preview"),codes=node("div","pm-preview-code"),impact=node("p","pm-impact");pre.append(node("div","",tr(live?"pmDraftOnly":"pmPreview")),codes,impact);
-  if(picked.length===1){const source=effective(s,picked[0]).source;pre.append(node("small","pm-source",tr("pmSource")+": "+(source?byId(source).path:tr("pmDefaultDeny"))));}
+  if(picked.length===1){const source=effective(s,picked[0]).source;pre.append(node("small","pm-source",tr("pmSource")+": "+(live?tr("sl_unavailable"):source?byId(source).path:tr("pmDefaultDeny"))));}
   const apply=btn("pmApply",()=>propose(false));apply.id="pm-apply";
   function propose(remove){try{pending=previewRules(s,picked,draft,remove);modal="confirm";paintDialog();place();}catch{note("pmInvalidSelection");}}
   const secondary=node("div","pm-actions");const restore=btn("pmRestore",()=>propose(true));restore.disabled=live;secondary.append(restore);

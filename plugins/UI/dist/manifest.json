@@ -60,12 +60,12 @@
       "sha256": "16408cf68d1f8d5904efb15b80cc5416f55cf114aba7170a7163813a69af54b7"
     },
     "permission-model.js": {
-      "bytes": 6493,
-      "sha256": "26223a549b4b4258a8829e51cba15ff7991469b18c0728629bbdfc3b6808af00"
+      "bytes": 6576,
+      "sha256": "da9a5f10302ffddd61c8826c9c92c65012e341a1df2f94981534e8a7c645f021"
     },
     "permission.js": {
-      "bytes": 17444,
-      "sha256": "17858a6d82bcaa9eb29b1ccec0d93838135deb39eb32883e19da12ba3b9f9396"
+      "bytes": 17861,
+      "sha256": "109c111c63607a4b677d652b6b6c81c6c3b83b28daa7220a8ddedd0fde104b52"
     },
     "log-model.js": {
       "bytes": 9993,

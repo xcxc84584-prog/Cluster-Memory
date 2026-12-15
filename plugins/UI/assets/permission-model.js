@@ -117,7 +117,7 @@ export function commitUnmount(s,p){
 export function visibleRows(s,expanded,query="",filter="all"){
  const map=index(s),children=new Map(),q=String(query).toLowerCase().slice(0,4096),out=[];
  for(const n of s.nodes){const arr=children.get(n.parent)??[];arr.push(n);children.set(n.parent,arr);}
- const match=n=>(!q||key(n.path).includes(q))&&(filter==="all"||(filter==="explicit"?n.rule!==null:filter==="inherited"?n.rule===null:false));
+ const match=n=>(!q||key(n.path).includes(q))&&(filter==="all"||(filter==="explicit"?n.rule!==null:filter==="inherited"?n.rule===null:filter==="registered"?n.registered===true:filter==="children"?n.registered===false:false));
  const search=!!q||filter!=="all";
  function visit(n,depth){
   if(match(n))out.push({node:n,depth,children:(children.get(n.id)??[]).length,effective:effective(s,n.id,map)});

@@ -40,6 +40,9 @@ try{
  await page.locator("#pm-mount").click();
  await page.locator(".pm-dialog .dropdown button").first().click();
  await page.locator(".pm-dialog .dropdown-option").nth(1).click();
+ await page.locator("#pm-path").fill("relative.txt");
+ await page.locator(".pm-dialog .pm-actions button").last().click();
+ assert.ok((await page.locator(".pm-dialog .pm-error").textContent()).trim());
  await page.locator("#pm-path").fill(file);
  let nativeDialogs=0;page.on("dialog",async d=>{nativeDialogs++;await d.dismiss();});
  await page.locator(".pm-dialog .pm-actions button").last().click();
