@@ -3,6 +3,7 @@ import {chromium} from "playwright";
 import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
 import {resolve,basename} from "node:path";
+async function waitUntil(check,label){const deadline=Date.now()+15000;while(Date.now()<deadline){if(await check())return;await new Promise(r=>setTimeout(r,50));}assert.fail("Timed out: "+label);}
 const dist=resolve("plugins/UI/dist"),mime={js:"text/javascript",css:"text/css",html:"text/html",svg:"image/svg+xml"};
 const server=createServer(async(req,res)=>{if(req.url==="/api/v1/session/bootstrap"){res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({ok:true,data:{token:"A".repeat(43)}}));return;}if(req.url.startsWith("/api/v1/logs/query?")){
  assert.equal(req.headers.authorization,"Bearer "+"A".repeat(43));
@@ -31,24 +32,24 @@ try{
   await page.locator(".lm-row").first().waitFor();assert.equal(await page.locator(".lm-row").count(),25);
   assert.equal(await page.locator(".lm-row input").count(),0);
   await page.locator("#lm-pause").click();
-  await page.locator(".lm-pager button").last().click();await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===5);
-  await page.locator(".lm-pager button").first().click();await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===25);
-  await page.locator("#lm-keyword").fill("English test 0");await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===1);await page.locator("#lm-keyword").fill("");await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===25);
+  await page.locator(".lm-pager button").last().click();await waitUntil(async()=>await page.locator(".lm-row").count()===5,"row count 5");
+  await page.locator(".lm-pager button").first().click();await waitUntil(async()=>await page.locator(".lm-row").count()===25,"row count 25");
+  await page.locator("#lm-keyword").fill("English test 0");await waitUntil(async()=>await page.locator(".lm-row").count()===1,"row count 1");await page.locator("#lm-keyword").fill("");await waitUntil(async()=>await page.locator(".lm-row").count()===25,"row count 25");
   await page.locator("#lm-filter").click();
   await page.locator('[data-filter="component"] .dropdown>.button').click();
   await page.locator('[data-filter="component"] .dropdown-option').filter({hasText:"B："}).click();
   await page.locator('[data-filter="level"] .dropdown>.button').click();await page.locator('[data-filter="level"] .dropdown-option').filter({hasText:"ERROR"}).click();
-  await page.locator(".lm-dialog .pm-actions button").last().click();await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===15);
+  await page.locator(".lm-dialog .pm-actions button").last().click();await waitUntil(async()=>await page.locator(".lm-row").count()===15,"row count 15");
   await page.locator("#lm-batch").click();await page.locator("#lm-all").check();
-  await page.locator("#lm-keyword").fill("no results");await page.waitForFunction(()=>document.querySelector(".lm-summary")?.textContent.includes("結果 0"));assert.equal(await page.locator(".lm-row").count(),0);
+  await page.locator("#lm-keyword").fill("no results");await waitUntil(async()=>(await page.locator(".lm-summary").textContent()).includes("結果 0"),"empty global query");assert.equal(await page.locator(".lm-row").count(),0);
   await page.locator("#lm-delete").click();assert.equal(await page.locator("#lm-confirm-delete").isDisabled(),true);await page.keyboard.press("Escape");
   await page.locator(".lm-dialog").waitFor({state:"hidden"});
-  await page.locator("#lm-keyword").fill("");await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===15);assert.equal(await page.locator(".lm-row").count(),15);
+  await page.locator("#lm-keyword").fill("");await waitUntil(async()=>await page.locator(".lm-row").count()===15,"row count 15");assert.equal(await page.locator(".lm-row").count(),15);
   await page.locator("#lm-download").click();const promise=page.waitForEvent("download");await page.locator("#lm-confirm-download").click();const download=await promise;assert.equal(download.suggestedFilename(),"cluster-log.json");await page.keyboard.press("Escape");
-  await page.locator(".lm-event").first().click();await page.locator(".lm-dialog .button").last().click();await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===25);
+  await page.locator(".lm-event").first().click();await page.locator(".lm-dialog .button").last().click();await waitUntil(async()=>await page.locator(".lm-row").count()===25,"row count 25");
   await page.locator("#lm-keyword").fill("");
   await page.locator("#lm-sync").click();
-  await page.waitForFunction(()=>!document.querySelector("#lm-sync").disabled);
+  await waitUntil(async()=>await page.locator("#lm-sync").isEnabled(),"sync finished");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await page.close();
  }
  console.log("Stage 06 log browser checks passed");

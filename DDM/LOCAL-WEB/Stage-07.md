@@ -3,3 +3,5 @@ Parent ae30eed7203242fed813ffb132cdb4db85032e7e. Status: UI and adapter submitte
 
 ## Global log browsing revision
 MainCore log.browse whole authorized local TrLog, fixed upper ID, timestamp/id keyset cursor, bounded page, SQL filters, total/warn/error, 24h bins. UI now uses gateway logs.browse, no full snapshot preload. Head-only polling first page; later pages pinned until manual refresh. Current query and selected IDs retrieved on demand for bounded export. Invalid timestamps shown unknown, trace correlation explicitly not causality. Old API retained. Query may scan/sort full store; no TB performance claim. Tests include >10,000 rows, old-history search, snapshot continuation, invalid cursor, IDs, real Gateway integration, Node and Chromium. CI pending.
+
+CI follow-up: core tests (including 10,026-row query), actual Gateway integration, deterministic build and Node tests passed on 4fa4118 for Windows and Ubuntu. Chromium test used waitForFunction which conflicts with production CSP; replaced with bounded Node-side locator polling, without disabling or changing CSP. Rerun pending.
