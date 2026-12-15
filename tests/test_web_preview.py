@@ -258,7 +258,7 @@ class Preview(unittest.TestCase):
         outside.write_bytes(b"private")
         call("MainCore","init",{"roots":[str(allowed)],"hosts":[]})
         auth.enroll()
-        auth.open_session("1100")
+        auth.open_session("1110")
         with patch.dict(os.environ,CM_WEB_MOUNT_ADMIN="1"):
             server,key=create_server(0)
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -287,6 +287,7 @@ class Preview(unittest.TestCase):
         post("mount",dict(payload,mode="read-write"),400)
         post("mount",dict(payload,source="https://example.invalid/"),400)
         post("mount",dict(payload,source=str(outside)),403)
+        post("mount",dict(payload,kind="folder"),400)
         self.assertEqual(post("mount",payload,200)["data"]["mode"],"read-only")
         self.assertEqual(post("mount",payload,409)["code"],"SPACE_EXISTS")
         self.assertEqual(cli("g","space","list")["spaces"][0]["storage_id"],"web-file")
@@ -294,8 +295,13 @@ class Preview(unittest.TestCase):
         spaces=json.loads(self.ask("spaces")[2])["data"]["spaces"]
         self.assertEqual([x["storage_id"] for x in spaces],["cli-file","web-file"])
         self.assertTrue(all("source" not in x for x in spaces))
-        self.assertFalse(post("unmount",{"storage_id":"cli-file"},200)["data"]["source_deleted"])
-        cli("g","space","unmount","--id","web-file")
+        tree=json.loads(self.ask("spaces/tree")[2])["data"]
+        self.assertEqual(len(tree["registrations"]),2)
+        entries=[dict(storage_id=x["storage_id"],snapshot=x["snapshot"]) for x in tree["registrations"]]
+        stale=[dict(x) for x in entries];stale[1]["snapshot"]="0"*64
+        post("unmount",dict(entries=stale),409)
+        self.assertEqual(len(cli("g","space","list")["spaces"]),2)
+        self.assertFalse(post("unmount",dict(entries=entries),200)["data"]["source_deleted"])
         self.assertEqual(json.loads(self.ask("spaces")[2])["data"]["spaces"],[])
         self.assertEqual(source.read_bytes(),b"unchanged")
         self.assertEqual(outside.read_bytes(),b"private")
