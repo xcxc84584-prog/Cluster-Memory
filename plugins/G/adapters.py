@@ -3,14 +3,18 @@ import os,sqlite3,subprocess,base64,re,itertools
 from pathlib import Path
 from common import Fault,require,call
 from . import network_adapters as net
-from linker.external_policy_wire import check as external_check,reserved
+from linker.external_policy_wire import check as external_check,reserved,select,masks
 from .external_mutation import owned
 
 def external_path(c,p,review=False):
     policy=c.grant.get("external_rules")
     if policy is not None:
         require(not p.is_file() or p.stat().st_nlink==1,"ACCESS_DENIED","Hard-linked external file unavailable under path policy")
-        try:external_check(policy,p,owned=owned(c,p) if p.is_file() else False)
+        row=select(policy,p)
+        agent_read=bool(row and masks(row["permission"])[2]&8)
+        if agent_read:
+            require(c.r["operation"] in ("native.read","native.revision","native.list","space.test"),"NOT_SUPPORTED","Agent provenance is qualified only for bounded direct read/revision/list")
+        try:external_check(policy,p,owned=owned(c,p) if agent_read and p.is_file() else False)
         except Fault as exc:
             if not (review and exc.code=='APPROVAL_REQUIRED'):raise
     return p

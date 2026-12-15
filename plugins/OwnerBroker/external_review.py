@@ -45,9 +45,12 @@ def prepare_patch(proposal,descriptor,current):
         path=checked["path"]
         require(path not in seen,"POLICY_CONFLICT","Duplicate path in proposal")
         seen.add(path)
-        require(str(Path(path).resolve(strict=True))==path,"INVALID_SOURCE","Use the canonical current resource path")
-        if item["permission"] is None:rows.pop(path,None)
-        else:rows[path]=checked
+        if item["permission"] is None:
+            require(path in rows,"INVALID_SOURCE","Only an existing explicit policy may be removed")
+            rows.pop(path,None)
+        else:
+            require(str(Path(path).resolve(strict=True))==path,"INVALID_SOURCE","Use the canonical current resource path")
+            rows[path]=checked
     return dict(expected_policy_version=descriptor["policy_version"],rules=current["rules"],
                 external_rules=external_rules(list(rows.values())))
 

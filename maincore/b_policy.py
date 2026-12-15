@@ -64,7 +64,7 @@ def owner(c,r,pol):
     if action=="inspect":return dict(descriptor(live),rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[]),external_rules=live.get("b_external_rules"))
     new=rules(p["rules"]);new_segments=segments(p["segments"]) if "segments" in p else live.get("b_segment_rules",[]);before=live["policy_version"]
     from .b_external_policy import canonical_rules
-    external=canonical_rules(p["external_rules"],live["roots"]) if "external_rules" in p else live.get("b_external_rules")
+    external=canonical_rules(p["external_rules"],live["roots"],live.get("b_external_rules",[])) if "external_rules" in p else live.get("b_external_rules")
     require(before<2**53-2,"VERSION_OVERFLOW","Policy generation exhausted")
     # Preserve observed policy generations in the same authority transaction.
     c.execute("""CREATE TABLE IF NOT EXISTS b_policy_history(

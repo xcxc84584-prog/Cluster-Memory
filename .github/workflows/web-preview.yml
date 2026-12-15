@@ -29,6 +29,8 @@ jobs:
           g++ -std=c++20 -O2 -static -municode -mwindows -DCM_GUI -DCM_OWNER portable/launcher.cpp -o build/OwnerReview.exe
       - run: python portable/package.py
       - run: ./portable/smoke.ps1
+      - name: Windows external writeback and provenance regression
+        run: python -m unittest discover -s tests -p test_web_external_policy.py -v
       - name: Recovery regression using extracted interpreter
         shell: pwsh
         run: |
