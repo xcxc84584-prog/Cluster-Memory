@@ -53,3 +53,22 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/ui_web_live.mjs
           node --experimental-default-type=module tests/web_scale.mjs
+
+      - name: Compare identical real Gateway workload on base and candidate
+        if: github.event_name == 'pull_request' && github.head_ref == 'dev/2prd-03-observability'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/cm-benchmark-base" "$BASE_SHA"
+          mkdir -p benchmark-results
+          python tests/web_metrics_benchmark.py --repo "$RUNNER_TEMP/cm-benchmark-base" > benchmark-results/base.json
+          python tests/web_metrics_benchmark.py --repo "$GITHUB_WORKSPACE" > benchmark-results/candidate.json
+          cat benchmark-results/base.json benchmark-results/candidate.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.head_ref == 'dev/2prd-03-observability'
+        with:
+          name: gateway-metrics-comparison
+          path: benchmark-results/*.json
+          retention-days: 5
