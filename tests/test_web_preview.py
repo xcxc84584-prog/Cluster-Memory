@@ -1,0 +1,99 @@
+"""Trusted-local acceptance. Uses fresh state and loopback, no external credentials."""
+import concurrent.futures
+import http.client
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import zipfile
+from unittest.mock import patch
+from common import call, ROOT
+from plugins.HTTPGateway.runtime import create_server
+from portable.package import bundle,verify
+import security_client as auth
+
+class Preview(unittest.TestCase):
+    def setUp(self):
+        root=tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.base=Path(root.name)
+        env=patch.dict(os.environ,CM_HOME=str(self.base/"測試 state"),CM_TRANSPORT="oneshot")
+        env.start()
+        self.addCleanup(env.stop)
+
+    def gateway(self):
+        call("MainCore","init",{"roots":[],"hosts":[]})
+        auth.enroll()
+        auth.open_session("1000")
+        server,key=create_server(0)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.server=server
+        self.headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+        return key
+
+    def ask(self,path,body=None,extra=None):
+        conn=http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=15)
+        conn.request("POST" if body is not None else "GET","/api/v1/"+path,body,{**self.headers,**(extra or {})})
+        response=conn.getresponse()
+        data=response.read()
+        conn.close()
+        return response.status,response.getheader("Set-Cookie"),data
+
+    def login(self,key):
+        return self.ask("session/bootstrap",json.dumps({"bootstrap":key}))
+
+    def test_admission_and_stream(self):
+        key=self.gateway()
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            results=list(pool.map(self.login,[key]*8))
+        self.assertEqual(sorted(x[0] for x in results),[200]+[403]*7)
+        _,cookie,body=next(x for x in results if x[0]==200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        for hdr in [{"Host":"bad.invalid"},{"Origin":"null"},{"X-CM-CSRF":"bad"}]:
+            self.assertEqual(self.ask("status",extra=hdr)[0],403)
+        self.assertEqual(self.ask("owner/commit","{}")[0],501)
+        self.assertEqual(self.ask("owner/descriptor")[0],200)
+        code,_,data=self.ask("init")
+        self.assertEqual(code,200,data)
+        self.assertEqual(json.loads(data)["data"]["events"][-1]["type"],"ready")
+        self.assertEqual(self.ask("events",extra={"Last-Event-ID":"bad"})[0],400)
+        self.assertIn(b"event: reset",self.ask("events",extra={"Last-Event-ID":"999999999"})[2])
+        self.assertNotIn(b"principal",self.ask("status")[2])
+        self.assertNotIn(b"session_id",self.ask("agents")[2])
+        with concurrent.futures.ThreadPoolExecutor(16) as pool:
+            requests=list(pool.map(lambda _:self.ask("metrics")[0],range(16)))
+        self.assertEqual(requests,[200]*16)
+        self.assertEqual(self.ask("session/revoke","")[0],200)
+        self.assertEqual(self.ask("metrics")[0],403)
+
+    def test_lifecycle(self):
+        def cli(*args):
+            out=subprocess.check_output([sys.executable,str(ROOT/"cm.py"),*args],cwd=self.base,timeout=40)
+            return json.loads(out)["result"]
+        try:
+            first=cli("start")
+            self.assertIsNone(first["port"])
+            self.assertEqual(first,cli("start"))
+            pub=auth.identity(auth.key())[0]
+            self.assertNotEqual(first["run"],cli("restart")["run"])
+            self.assertEqual(auth.identity(auth.key())[0],pub)
+            self.assertEqual(cli("doctor")["assets"],"VERIFIED_LOCAL_HASHES")
+        finally:
+            cli("stop")
+        self.assertEqual(cli("doctor")["instance"]["state"],"stopped")
+
+    def test_archive(self):
+        src=self.base/"app"
+        src.mkdir()
+        (src/"example.txt").write_bytes(b"bounded")
+        path=self.base/"preview.zip"
+        with patch.dict(os.environ,GITHUB_SHA="a"*40):bundle(src,path)
+        self.assertEqual(verify(path)["commit"],"a"*40)
+        with zipfile.ZipFile(path,"a") as archive:archive.writestr("../escape",b"")
+        with self.assertRaises(ValueError):verify(path)
