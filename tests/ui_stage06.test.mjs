@@ -33,3 +33,8 @@ test("GZIP roundtrip and actual bytes",async()=>{
  const p=exportPlan(events,"gzip");const blob=await exportBlob(p);const text=await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text();const decoded=JSON.parse(text);assert.deepEqual(Array.isArray(decoded)?decoded:decodeDictionary(decoded),events);
 });
 test("six dictionary keys match",()=>{for(const l of LOCALES)assert.deepEqual(Object.keys(MESSAGES[l]),Object.keys(MESSAGES.en));});
+
+test("dictionary expansion and millisecond range are bounded",()=>{
+ const bomb={schema:"cluster-log-dictionary/v1",fields:["message"],dictionaries:{message:["x".repeat(100000)]},rows:Array.from({length:50},()=>[0])};assert.throws(()=>decodeDictionary(bomb));
+ const r=rangeOf("2026-12-14T21:00:00.001","2026-12-14T21:59:59.999");assert.equal(r.end-r.start,3599998);
+});

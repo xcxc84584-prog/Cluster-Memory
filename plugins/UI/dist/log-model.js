@@ -22,7 +22,7 @@ function timestamp(s){
 }
 export function parseLocal(s){
  if(s==="")return null;
- if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(s))fail("INVALID_TIME");
+ if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(s))fail("INVALID_TIME");
  return timestamp(s+(s.length===16?":00":"")+"+08:00");
 }
 export function rangeOf(start="",end=""){
@@ -39,6 +39,7 @@ const str=x=>typeof x==="string"?x:"";
 export function makeSnapshot(raw){
  if(!Array.isArray(raw)||raw.length>MAX_EVENTS)fail("LOG_LIMIT");
  validateJSON(raw);if(sizeOf(raw)>MAX_BYTES)fail("LOG_LIMIT");
+ const fields=new Set(raw.flatMap(e=>obj(e)?Object.keys(e):[]));if(fields.size>256)fail("LOG_LIMIT");
  const ids=new Set(),rows=raw.map(e=>{
   if(!obj(e)||typeof e.event_id!=="string"||!e.event_id.length||e.event_id.length>256||ids.has(e.event_id))fail("INVALID_LOG_ID");
   ids.add(e.event_id);
@@ -99,13 +100,15 @@ export function decodeDictionary(p){
  for(const [k,v] of Object.entries(p.dictionaries))if(!p.fields.includes(k)||!Array.isArray(v)||v.some(x=>typeof x!=="string")||new Set(v).size!==v.length)fail("INVALID_DICTIONARY");
  const missing=new Set();
  for(const pair of p.missing??[]){if(!Array.isArray(pair)||pair.length!==2||!Number.isInteger(pair[0])||!Number.isInteger(pair[1])||pair[0]<0||pair[0]>=p.rows.length||pair[1]<0||pair[1]>=p.fields.length)fail("INVALID_DICTIONARY");const k=pair.join(":");if(missing.has(k))fail("INVALID_DICTIONARY");missing.add(k);}
+ let total=2;
  return p.rows.map((row,i)=>{
   if(!Array.isArray(row)||row.length!==p.fields.length)fail("INVALID_DICTIONARY");
-  return Object.fromEntries(p.fields.flatMap((f,j)=>{
+  const decoded=Object.fromEntries(p.fields.flatMap((f,j)=>{
    let v=row[j];if(missing.has(i+":"+j)){if(v!==null)fail("INVALID_DICTIONARY");return [];}
    if(v!==null&&own(p.dictionaries,f)){const dict=p.dictionaries[f];if(!Number.isInteger(v)||v<0||v>=dict.length)fail("INVALID_DICTIONARY");v=dict[v];}
    return [[f,v]];
   }));
+  total+=sizeOf(decoded)+(i?1:0);if(total>MAX_BYTES)fail("LOG_LIMIT");return decoded;
  });
 }
 export function exportPlan(events,format){

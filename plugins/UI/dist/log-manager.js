@@ -16,7 +16,7 @@ export function createLogManager({tr,offline}){
  dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
  dialog.addEventListener("close",()=>{if(trigger?.isConnected)trigger.focus();else tools.querySelector("button")?.focus();});
  function open(view,from){if(!offline)return;modal=view;trigger=from;paintDialog();if(!dialog.open)dialog.showModal();dialog.querySelector("[data-lm-focus]")?.focus();}
- function field(type,label,value,change){const wrap=node("label","lm-field",tr(label));const input=node("input","pm-input");input.type=type;input.value=value;input.setAttribute("aria-label",tr(label));input.addEventListener("change",()=>change(input.value));wrap.append(input);return wrap;}
+ function field(type,label,value,change){const wrap=node("label","lm-field",tr(label));const input=node("input","pm-input");input.type=type;if(type==="datetime-local")input.step="0.001";input.value=value;input.setAttribute("aria-label",tr(label));input.addEventListener("change",()=>change(input.value));wrap.append(input);return wrap;}
  function refresh(){page=0;renderResults();}
  function applyTime(a,b){try{range=rangeOf(a,b);start=a;end=b;operation="";refresh();return true;}catch{note("lmInvalidTime");return false;}}
  function render(){
@@ -56,7 +56,7 @@ export function createLogManager({tr,offline}){
   if(operation)chips.append(button("Operation: "+operation+" ×",()=>{operation="";refresh();},"button lm-chip"));
   const bins=timeline(base,day),max=Math.max(1,...bins.map(b=>b.normal+b.warn+b.error));chart.replaceChildren();
   for(let i=0;i<24;i++){const b=bins[i],n=b.normal+b.warn+b.error;
-   const x=button("",()=>{range=dayRange(day,i);start=new Date(range.start+8*3600000).toISOString().slice(0,16);end=new Date(range.end+8*3600000).toISOString().slice(0,19);operation="";page=0;render();},"lm-hour");
+   const x=button("",()=>{range=dayRange(day,i);start=new Date(range.start+8*3600000).toISOString().slice(0,16);end=new Date(range.end+8*3600000).toISOString().slice(0,23);operation="";page=0;render();},"lm-hour");
    x.title=String(i).padStart(2,"0")+":00 · INFO/DEBUG "+b.normal+" WARN "+b.warn+" ERROR "+b.error;x.setAttribute("aria-label",x.title);
    const stack=node("span","lm-stack");stack.style.height=(n/max*100)+"%";
    for(const k of ["normal","warn","error"]){const seg=node("span","lm-"+k);seg.style.flex=String(b[k]);if(b[k])stack.append(seg);}x.append(stack);chart.append(x);}
@@ -85,7 +85,7 @@ export function createLogManager({tr,offline}){
    head("lmFilter");const grid=node("div","lm-filter-grid");
    const vals={level:["DEBUG","INFO","WARN","ERROR",...snapshot.rows.map(r=>r.level)],method:["GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS","non-http",...snapshot.rows.map(r=>r.method)],status:["2xx","3xx","4xx","5xx","non-http",...snapshot.rows.map(r=>r.status===null?"":String(r.status))],agent:snapshot.rows.map(r=>r.agent),component:[...COMPONENTS,...snapshot.rows.map(r=>r.component)]};
    const keys={level:"lmLevel",method:"lmMethod",status:"lmHttpStatus",agent:"lmAgent",component:"lmComponent"};
-   for(const k of FILTERS){const wrap=node("div","lm-filter-field");wrap.dataset.filter=k;const options=["all",...new Set(vals[k].filter(Boolean))].map(value=>({value,label:valueLabel(k,value)}));
+   for(const k of FILTERS){const wrap=node("div","lm-filter-field");wrap.dataset.filter=k;const options=["all",...new Set(vals[k].filter(v=>v&&v!=="all"))].map(value=>({value,label:valueLabel(k,value)}));
     wrap.append(node("span","",tr(keys[k])),dropdown(tr(keys[k]),options,filterDraft[k],v=>{filterDraft={...filterDraft,[k]:v};paintDialog();dialog.querySelector('[data-filter="'+k+'"] .button')?.focus();}));grid.append(wrap);}
    dialog.append(grid,actions(btn("lmReset",()=>{filterDraft=emptyFilters();paintDialog();}),btn("lmApply",()=>{filters={...filterDraft};operation="";close();refresh();})));return;
   }

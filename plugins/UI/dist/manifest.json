@@ -68,12 +68,12 @@
       "sha256": "f7068e68c6723757d0f83d59ebdaa6c339a0201d4cfb83a095c2ca1034a8ebe7"
     },
     "log-model.js": {
-      "bytes": 9254,
-      "sha256": "e141f80c2fe059e0957db51e84a95f1c18c31e96155e4693c37dc277d5eebc20"
+      "bytes": 9477,
+      "sha256": "41df5878f35ba7dec7a283aa819e19af63be0a6f42370f5ce96dc099b60d3829"
     },
     "log-manager.js": {
-      "bytes": 14379,
-      "sha256": "16c654374c6ab818a97eb8c74b2725c81ab8bd8489659017fb85e4f02cf1f54d"
+      "bytes": 14433,
+      "sha256": "0b43e7081023882dd8eabfdfbabbf38761079a9b014a4bbcdaef3084009c3a12"
     }
   }
 }
