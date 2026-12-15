@@ -1256,6 +1256,13 @@ const extra={
   "spaceInput": ["請輸入有效 ID 與絕對路徑。","Enter a valid ID and absolute path.","有効な ID と絶対パスを入力してください。","Saisissez un ID valide et un chemin absolu.","Introduzca un ID válido y una ruta absoluta.","मान्य ID और पूर्ण पथ दर्ज करें।"],
   "spaceDone": ["操作完成，已重新整理。","Operation completed; refreshed.","操作完了。更新しました。","Opération terminée ; actualisée.","Operación completada; lista actualizada.","कार्रवाई पूर्ण; सूची रीफ़्रेश हुई।"],
   "spaceCheck": ["操作未確認成功；請核對清單後再操作。","Success not confirmed; check the list before retrying.","成功未確認。再操作の前に一覧を確認してください。","Succès non confirmé ; vérifiez la liste avant de réessayer.","Éxito no confirmado; compruebe la lista antes de repetir.","सफलता की पुष्टि नहीं; फिर प्रयास से पहले सूची देखें।"],
+  "pmLiveNotice": ["真實掛載清單；資源權限尚未接入，請勿將草稿視為授權。","Live registrations; resource policy is not connected. Drafts are not grants.","実際の登録一覧。権限は未接続です。","Montages réels ; politique non connectée.","Montajes reales; política no conectada.","वास्तविक पंजीकरण; संसाधन नीति अभी जुड़ी नहीं है।"],
+  "pmRegistered": ["已登記","Registered","登録済み","Enregistré","Registrado","पंजीकृत"],
+  "pmChild": ["文件樹項目","Directory entry","ディレクトリ項目","Entrée","Entrada","निर्देशिका प्रविष्टि"],
+  "pmAuthorityUnavailable": ["核心尚無外部文件區段授權契約；此編輯器僅預覽，不能套用。","External-file policy is unavailable; preview only, cannot apply.","外部ファイル権限は未接続。プレビューのみ。","Politique externe indisponible ; aperçu uniquement.","Política externa no disponible; solo vista previa.","बाहरी फ़ाइल नीति उपलब्ध नहीं; केवल पूर्वावलोकन।"],
+  "pmRootOnly": ["請選取已登記的掛載根項；不能解除未獨立掛載的子項（每批最多64項）。","Select registered mount roots, not independent children (max 64 per batch).","登録済みルートを選択（最大64件）。","Sélectionnez les racines enregistrées (64 max).","Seleccione raíces registradas (máx. 64).","पंजीकृत मूल चुनें (अधिकतम 64)।"],
+  "pmLoadedOnly": ["解除掛載只移除登記，保留原始文件；影響數僅計已載入項目。","Unmount removes registration only; sources remain. Impact counts loaded entries only.","登録のみ解除。元ファイルは保持。表示件数のみ。","Retire le montage, conserve les sources ; entrées chargées seulement.","Quita el registro, conserva archivos; solo entradas cargadas.","केवल पंजीकरण हटता है; मूल फ़ाइलें रहती हैं।"],
+  "pmTreeLimited": ["目錄顯示已達上限；未顯示完整內容。","Directory display limit reached; not a complete listing.","表示上限に達しました。","Limite d’affichage atteinte.","Límite de visualización alcanzado.","निर्देशिका प्रदर्शन सीमा पूरी हुई।"],
   "sysSpaces": [
     "掛載空間",
     "Spaces",

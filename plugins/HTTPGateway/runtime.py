@@ -58,6 +58,7 @@ def create_server(port=8000,reader=call):
                 if path.startswith("/api/"):
                     route="GET "+path if "GET "+path in routes else "GET unknown"
                     session.VU(self.headers)
+                    if route in ("GET /api/v1/spaces/tree","GET /api/v1/spaces/children"):session.browserVU(self.headers)
                     if route=="GET /api/v1/events":
                         dispatch.CP(route,url.query,routes)
                         HG_T004.AE(self,session,reader)
