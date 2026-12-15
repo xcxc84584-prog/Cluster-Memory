@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import time
@@ -50,7 +51,9 @@ class Recovery(unittest.TestCase):
             self.assertTrue(result["interrupted_runtime"])
             self.assertTrue(state_backup.verify(target)["verified"])
             self.assertFalse((target/"state"/"web-runtime").exists())
-            with patch.dict(os.environ,CM_HOME=str(target/"state")):
+            working=self.base/"working recovery copy"
+            shutil.copytree(target/"state",working)
+            with patch.dict(os.environ,CM_HOME=str(working)):
                 self.assertEqual(auth.identity(auth.key())[0],identity)
                 self.assertEqual(call("MainCore","status",{})["maincore"],"ready")
         finally:
