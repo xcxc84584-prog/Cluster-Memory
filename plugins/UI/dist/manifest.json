@@ -80,8 +80,8 @@
       "sha256": "aee37285ecabc7a67c7230f8a47fbb36128b2304277c6f8fdd4520dc389bf70a"
     },
     "gateway-client.js": {
-      "bytes": 2103,
-      "sha256": "de2460decfd8c49a15468d40454b60d82764996e9c1d24e83561ed4f45dcd2f4"
+      "bytes": 2412,
+      "sha256": "36c77a62024a7ec620978ddab152ebca3dfb3135cd861cc13973dda91c3f25c2"
     },
     "list-model.js": {
       "bytes": 6618,

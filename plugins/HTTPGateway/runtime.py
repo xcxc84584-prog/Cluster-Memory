@@ -3,7 +3,7 @@ import json, uuid
 from .tasks.HG_T005 import Scope
 import hashlib
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
 from common import call, Fault
@@ -32,6 +32,9 @@ def create_server(port=8000,reader=call):
         def log_message(self,*args): pass
         def response(self,status,data,content_type="application/json"):
             self.send_response(status)
+            if getattr(self,"cookie",None):
+                self.send_header("Set-Cookie",self.cookie+"; Path=/api/v1/; HttpOnly; SameSite=Strict")
+            with self.server.lock:self.server.sent+=len(data)
             for k,v in {"Content-Type":content_type,"Content-Length":str(len(data)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":CSP,"X-Frame-Options":"DENY","Connection":"close"}.items(): self.send_header(k,v)
             self.end_headers();self.wfile.write(data);self.close_connection=True
         def answer(self,status,data=None,code=None):
@@ -42,13 +45,14 @@ def create_server(port=8000,reader=call):
         def do_GET(self):
             start=time.monotonic();route="GET unknown";status=503
             try:
+                self.server.admit()
                 admission.CP(self.headers,self.server.authority,self.server.origin,"GET")
                 url=urlsplit(self.path);path=url.path
                 if path=="/health":self.answer(200,{"gateway":"running","runtime_ready":False});return
                 if path.startswith("/api/"):
                     route="GET "+path if "GET "+path in routes else "GET unknown"
                     session.VU(self.headers)
-                    data=dispatch.AE("GET "+path,url.query,routes,reader,scope,self.trace,self.server);self.answer(200,data);status=200;return
+                    data=dispatch.AE("GET "+path,url.query,routes,reader,scope,self.trace,self.server);session.VU(self.headers);self.answer(200,data);status=200;return
                 name="index.html" if path=="/" else path.removeprefix("/assets/") if path.startswith("/assets/") else path[1:]
                 if name not in names or "/" in name:raise Fault("NOT_FOUND","Resource not found")
                 p=ui_root/"dist"/name
@@ -65,21 +69,25 @@ def create_server(port=8000,reader=call):
         def do_POST(self):
             start=time.monotonic();status=503;route="POST unknown"
             try:
+                self.server.admit()
                 admission.CP(self.headers,self.server.authority,self.server.origin,"POST")
                 if self.path=="/api/v1/session/revoke":
-                    route="POST session.revoke";session.VU(self.headers);session.revoke();self.answer(200,{"revoked":True});status=200;return
+                    route="POST session.revoke";session.VU(self.headers);session.revoke();self.cookie="cm_web=; Max-Age=0";self.answer(200,{"revoked":True});status=200;return
                 if self.path!="/api/v1/session/bootstrap":raise Fault("NOT_FOUND","Route not found")
                 route="POST session.bootstrap"
                 lengths=self.headers.get_all("Content-Length") or []
                 if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type")!="application/json" or len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0])>3 or not 1<=int(lengths[0])<=contract["request_max_bytes"]:raise Fault("INVALID_ARGUMENT","Invalid request body")
                 p=json.loads(self.rfile.read(int(lengths[0])))
                 if type(p) is not dict or set(p)!={"bootstrap"}:raise Fault("INVALID_ARGUMENT","Invalid bootstrap request")
-                self.answer(200,session.exchange(p["bootstrap"]));status=200
+                browser=self.headers.get("X-CM-Session")=="cookie"
+                result=session.exchange(p["bootstrap"],browser)
+                if browser:self.cookie="cm_web="+session.token
+                self.answer(200,result);status=200
             except Fault as e:status=self.fault(e)
             except (ValueError,TypeError):self.answer(400,code="INVALID_ARGUMENT");status=400
             except Exception:self.answer(503,code="GATEWAY_UNAVAILABLE")
             finally:reply.TrLog(route,status,start,self.trace)
-    server=HTTPServer(("127.0.0.1",port),Handler)
+    server=admission.GatewayServer(("127.0.0.1",port),Handler)
     server.authority="127.0.0.1:"+str(server.server_port)
     server.origin="http://"+server.authority
     return server,session.bootstrap
