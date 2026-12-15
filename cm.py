@@ -1,7 +1,7 @@
 """PowerShell-friendly CLI; all requests use Linker."""
 import argparse,json,sys,re
 from pathlib import Path
-from common import call,Fault
+from common import call,Fault,require
 import security_client as auth
 class GuideParser(argparse.ArgumentParser):
     def __init__(self,*args,**kwargs):
@@ -94,6 +94,10 @@ def build_parser():
     for action in ('list','read'):
         d=ns.add_parser(action); d.add_argument('--id',required=True)
         if action=='read': d.add_argument('--resource',default=''); d.add_argument('--offset',type=int,default=0); d.add_argument('--length',type=int,default=4096); d.add_argument('--delivery',choices=['DD','UD','GT'],default='DD'); d.add_argument('--delivery-id'); d.add_argument('--delay',type=int,default=0)
+    for action in ('revision','create','replace','delete'):
+        d=ns.add_parser(action);d.add_argument('--id',required=True);d.add_argument('--resource',default='')
+        if action in ('replace','delete'):d.add_argument('--expected-sha256',required=True)
+        if action in ('create','replace'):d.add_argument('--stdin',action='store_true',required=True,help='Read bounded binary content from stdin')
     st=ns.add_parser('stream'); st.add_argument('--id',required=True); st.add_argument('--resource',default=''); st.add_argument('--offset',type=int,default=0); st.add_argument('--length',type=int); st.add_argument('--out',required=True); st.add_argument('--data-plane',choices=['pipe','handle'],default='pipe'); st.add_argument('--engine',choices=['python','cpp20','cpp20-pipeline'],default='python')
     df=gs.add_parser('dfcs'); ds=df.add_subparsers(dest='action',required=True); ds.add_parser('stats'); po=ds.add_parser('poll'); po.add_argument('--mode',choices=['UD','GT'],default='UD'); po.add_argument('--limit',type=int,default=1); ack=ds.add_parser('ack'); ack.add_argument('--delivery-id',required=True)
     cp=sp.add_parser('c',help='Locate a point in an authorized mounted resource')
@@ -253,6 +257,9 @@ def main():
             op=a.pop('kind')+'.'+a.pop('action'); p={k:v for k,v in a.items() if v is not None}
             if 'id' in p: p['storage_id']=p.pop('id')
             if op=='format.declare': p={'format':json.loads(Path(p['file']).read_text(encoding='utf-8-sig') if 'file' in p else sys.stdin.read(1048577).lstrip('\ufeff'))}
+            if op in ('native.create','native.replace'):
+                import base64
+                p.pop('stdin');raw=sys.stdin.buffer.read(65537);require(len(raw)<=65536,'RESOURCE_LIMIT','Writeback limited to 65536 bytes');p['data']=base64.b64encode(raw).decode('ascii')
             if op=='native.stream':
                 from stream_client import download
                 destination=p.pop('out'); result=download(p,auth.session(),destination)

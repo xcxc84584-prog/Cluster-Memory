@@ -29,6 +29,12 @@ jobs:
           g++ -std=c++20 -O2 -static -municode -mwindows -DCM_GUI -DCM_OWNER portable/launcher.cpp -o build/OwnerReview.exe
       - run: python portable/package.py
       - run: ./portable/smoke.ps1
+      - name: Windows external writeback and provenance regression
+        shell: pwsh
+        run: |
+          $python=Join-Path $env:RUNNER_TEMP '記憶 測試/runtime/python.exe'
+          & $python -I -B (Join-Path $env:GITHUB_WORKSPACE 'tests/test_web_external_policy.py')
+          if($LASTEXITCODE -ne 0){throw 'Embedded external policy regression failed'}
       - name: Recovery regression using extracted interpreter
         shell: pwsh
         run: |

@@ -39,16 +39,22 @@ try{
  await page.locator(".pm-row").filter({hasText:"review.txt"}).waitFor();
  await page.locator(".pm-code").click();
  await page.locator('.pm-bit[data-bit="0"]').click();
+ assert.equal(await page.locator('.pm-bit[data-bit="1"]').isEnabled(),true);
+ assert.equal(await page.locator('.pm-bit[data-bit="2"]').isDisabled(),true);
+ assert.equal(await page.locator('[data-mode="agent"]').isEnabled(),true);
+ await page.locator('[data-mode="allow"]').click();
  assert.equal(await page.locator('.pm-bit[data-bit="1"]').isDisabled(),true);
- assert.equal(await page.locator('[data-mode="agent"]').isDisabled(),true);
+ await page.locator('[data-mode="agent"]').click();
+ await page.locator('.pm-bit[data-bit="1"]').click();
+ await page.locator('.pm-bit[data-bit="3"]').click();
  await page.locator("#pm-apply").click();
  const proposal=await page.locator(".pm-dialog textarea").inputValue();
  const parsed=JSON.parse(proposal);assert.equal(parsed.patches.length,1);
- assert.equal(parsed.patches[0].permission,"1000_auto");
+ assert.equal(parsed.patches[0].permission,"1000_auto+0101_agent");
  // Verify web proposal alone does not commit. Explicit test-only confirmer
  // substitutes the human desktop click; no production API accepts this flag.
  const result=await py("import os,sys,json\nfrom pathlib import Path\nfrom cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey\nfrom common import call\nimport security_client as a\nfrom plugins.OwnerBroker.external_review import parse,prepare_patch,inspect\nfrom plugins.OwnerBroker.tasks.OB_T001 import ApprovalTask\np=parse(sys.stdin.read());k=Ed25519PrivateKey.from_private_bytes(Path(os.environ['TEST_KEY']).read_bytes());b=ApprovalTask(call,k,lambda _:True);d=b.VU();assert not d['external_policy_enabled'];assert d['policy_version']==p['expected_policy_version'];t=b.prepare(prepare_patch(p,d,inspect(call,k,d)));out=b.AE(t['request_id'],t['digest']);a.open_session('1110');print(json.dumps(out))",proposal);
- assert.equal(JSON.parse(result).external_rules[0].permission,"1000_auto");
+ assert.equal(JSON.parse(result).external_rules[0].permission,"1000_auto+0101_agent");
  await page.close();await stop(server);server=null;
  run=await start();server=run.server;
  page=await browser.newPage({viewport:{width:390,height:780}});
@@ -57,6 +63,8 @@ try{
  await page.locator(".pm-code").filter({hasText:"R_auto"}).waitFor();
  const contents=await py("import base64\nfrom common import call\nimport security_client as a\nprint(base64.b64decode(call('G','native.read',dict(storage_id='review-file',length=64),session=a.session())['data']).decode())");
  assert.equal(contents.trim(),"owner authorized");
+ const denied=await py("import base64\nfrom common import call,Fault\nimport security_client as a\ntry: call(\'G\',\'native.replace\',dict(storage_id=\'review-file\',resource=\'\',expected_sha256=\'0\'*64,data=\'eA==\'),session=a.session())\nexcept Fault as e: print(e.code)");
+ assert.equal(denied.trim(),"ACCESS_DENIED");
 }finally{
  await browser?.close();await stop(server);await rm(home,{recursive:true,force:true});
 }

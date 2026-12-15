@@ -7,6 +7,7 @@ from security_wire import canonical,mask
 from linker.b_policy_wire import hex_value,permission,rules,segments,signed_body
 from linker.error_contract import envelope
 from . import trlog_store
+from linker.external_policy_wire import delete_ceiling
 def init(public_key):
     if public_key is None:return {}
     hex_value(public_key,64)
@@ -15,7 +16,7 @@ def descriptor(pol):
     key=pol.get("b_owner_public_key")
     return dict(enabled=bool(key),state_id=pol.get("b_state_id"),
         owner_key_fingerprint=hashlib.sha256(bytes.fromhex(key)).hexdigest() if key else None,
-        policy_version=pol["policy_version"],managed_storage_enabled=pol.get("abc_managed_enabled") is True,scope="global-route-ceiling",managed_segment_rules=True,approval_supported=False,external_policy_enabled="b_external_rules" in pol,external_write_supported=False,external_read_approval_supported=True)
+        policy_version=pol["policy_version"],managed_storage_enabled=pol.get("abc_managed_enabled") is True,scope="global-route-ceiling",managed_segment_rules=True,approval_supported=False,external_policy_enabled="b_external_rules" in pol,external_write_supported=True,external_agent_supported=True,external_delete_available=delete_ceiling(pol),external_read_approval_supported=True)
 def fault(code,msg,r,field):
     d=envelope(code,r);d["location"].update(component="B",operation="policy.evaluate",task="B_T007",phase="VU",field=field,precision="field")
     return Fault(code,msg,d)
@@ -63,7 +64,7 @@ def owner(c,r,pol):
     if action=="inspect":return dict(descriptor(live),rules=live.get("b_route_rules",[]),segments=live.get("b_segment_rules",[]),external_rules=live.get("b_external_rules"))
     new=rules(p["rules"]);new_segments=segments(p["segments"]) if "segments" in p else live.get("b_segment_rules",[]);before=live["policy_version"]
     from .b_external_policy import canonical_rules
-    external=canonical_rules(p["external_rules"],live["roots"]) if "external_rules" in p else live.get("b_external_rules")
+    external=canonical_rules(p["external_rules"],live["roots"],live.get("b_external_rules",[])) if "external_rules" in p else live.get("b_external_rules")
     require(before<2**53-2,"VERSION_OVERFLOW","Policy generation exhausted")
     # Preserve observed policy generations in the same authority transaction.
     c.execute("""CREATE TABLE IF NOT EXISTS b_policy_history(

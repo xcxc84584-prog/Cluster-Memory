@@ -6,6 +6,7 @@ import {join} from "node:path";
 import {once} from "node:events";
 import {createInterface} from "node:readline";
 import assert from "node:assert/strict";
+async function until(check){const end=Date.now()+15000;while(Date.now()<end){if(await check())return;await new Promise(r=>setTimeout(r,50));}assert.fail("UI condition not reached");}
 const home=await mkdtemp(join(tmpdir(),"cm-live-"));
 const python=process.env.PYTHON??"python";
 const allowed=join(home,"allowed");await mkdir(allowed);const file=join(allowed,"測試 file.txt");await writeFile(file,"unchanged");
@@ -41,14 +42,14 @@ try{
  await page.locator('[data-filter="agent"] .dropdown-option').filter({hasText:"older-agent"}).waitFor();
  await page.keyboard.press("Escape");await page.keyboard.press("Escape");
  await page.locator("#lm-batch").click();await page.locator("#lm-all").click();
- await page.waitForFunction(()=>document.querySelector("#lm-all")?.checked&&!document.querySelector("#lm-all")?.disabled);
+ await until(async()=>await page.locator("#lm-all").isChecked()&&await page.locator("#lm-all").isEnabled());
  assert.ok((await page.locator(".lm-summary").textContent()).includes("31"));
  await page.locator(".lm-pager button").last().click();
  await page.locator(".lm-row").first().waitFor();
- await page.waitForFunction(()=>document.querySelectorAll(".lm-row").length===6);
+ await until(async()=>await page.locator(".lm-row").count()===6);
  assert.equal(await page.locator("#lm-all").isChecked(),true);
  await page.locator("#lm-all").click();
- await page.waitForFunction(()=>!document.querySelector("#lm-all")?.checked);
+ await until(async()=>!(await page.locator("#lm-all").isChecked())&&await page.locator("#lm-all").isEnabled());
  assert.equal(await page.locator(".lm-row input:checked").count(),0);
  await page.locator("#lm-batch").click();
  await page.locator(".lm-event").first().click();

@@ -1,7 +1,7 @@
 """One Task, one file."""
 import json,sqlite3,os,stat,itertools
 from pathlib import Path
-from linker.external_policy_wire import describe
+from linker.external_policy_wire import describe,reserved
 from common import require,Fault
 from ..runtime import run,cp,vu,trlog,valid_id,load_space,load_format
 from .. import adapters
@@ -31,7 +31,7 @@ def AE(c,p):
         scanned=list(itertools.islice(it,limit+1))
     for entry in scanned[:limit]:
         info=entry.stat(follow_symlinks=False)
-        if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:continue
+        if reserved(entry.path) or stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:continue
         kind='folder' if stat.S_ISDIR(info.st_mode) else 'file' if stat.S_ISREG(info.st_mode) else None
         if kind and len(entry.name)<=255 and not any(ord(ch)<32 for ch in entry.name):
             try:resolved=adapters.external_path(c,adapters.root_path(c,entry.path))

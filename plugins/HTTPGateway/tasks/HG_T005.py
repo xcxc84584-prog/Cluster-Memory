@@ -76,6 +76,9 @@ class Scope:
                 snapshot=hashlib.sha256(canonical(s)).hexdigest(),mode="read-only",policy=result["permissions"][s["storage_id"]]) for s in local],
                 "authority":"VERIFIED_POLICY" if result["external_policy_enabled"] else "UNAVAILABLE",
                 "policy_version":result["policy_version"],"owner_review_state":hashlib.sha256(d["state_id"].encode("ascii")).hexdigest() if d["enabled"] else None,
+                "external_write_supported":d.get("external_write_supported",False),
+                "external_agent_supported":d.get("external_agent_supported",False),
+                "external_delete_available":d.get("external_delete_available",False),
                 "scope":"registered-local-sources"}
         if cap == "spaces.list":
             result = self.signed("G","space.list",{},trace)

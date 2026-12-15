@@ -45,9 +45,12 @@ def prepare_patch(proposal,descriptor,current):
         path=checked["path"]
         require(path not in seen,"POLICY_CONFLICT","Duplicate path in proposal")
         seen.add(path)
-        require(str(Path(path).resolve(strict=True))==path,"INVALID_SOURCE","Use the canonical current resource path")
-        if item["permission"] is None:rows.pop(path,None)
-        else:rows[path]=checked
+        if item["permission"] is None:
+            require(path in rows,"INVALID_SOURCE","Only an existing explicit policy may be removed")
+            rows.pop(path,None)
+        else:
+            require(str(Path(path).resolve(strict=True))==path,"INVALID_SOURCE","Use the canonical current resource path")
+            rows[path]=checked
     return dict(expected_policy_version=descriptor["policy_version"],rules=current["rules"],
                 external_rules=external_rules(list(rows.values())))
 
@@ -157,7 +160,7 @@ def main():
             ticket=broker.prepare(draft)
             doc=dict(state=descriptor["state_id"],previous_external_rules=current.get("external_rules"),
                      replacement=ticket["replacement"],digest=ticket["digest"],
-                     warning="Enabling policy denies all uncovered external reads. R_allow supports separate one-time immediate-read review only. Existing sessions become stale.")
+                     warning="Enabling policy denies uncovered resources. R_allow is one-time DD only; W/D auto and agent authorize bounded external writeback, D moves files to recovery. Agent mode requires verified creation provenance. A signed D rule enables D only for the external delete route, not managed CRUD. Existing sessions become stale.")
             review.configure(state="normal");review.delete("1.0","end");review.insert("1.0",json.dumps(doc,ensure_ascii=True,indent=2));review.configure(state="disabled")
             pending=(broker,ticket,accepted)
             approve.configure(state="normal")

@@ -10,7 +10,7 @@ from common import require,Fault
 from security_wire import canonical,valid_mac,unsigned,mask
 from linker.external_policy_wire import select
 from linker.external_read_review_wire import digest,identity,direct,owner_body,TTL,MAX_PENDING
-from linker.b_policy_wire import permission
+from linker.external_policy_wire import masks
 from . import b_policy,trlog_store
 
 def schema(c):
@@ -29,7 +29,7 @@ def prune(c,now,version):
 
 def admit(c,r,pol,sid,expires):
     if r["target"]!="G" or r["operation"]!="native.read" or "b_external_rules" not in pol:return
-    if not any(row["permission"]=="1000_allow" for row in pol["b_external_rules"]):return
+    if not any(masks(row["permission"])[1]&8 for row in pol["b_external_rules"]):return
     schema(c);prune(c,time.time(),pol["policy_version"])
     require(c.execute("SELECT COUNT(*) FROM external_read_attempt").fetchone()[0]<8192,
             "RESOURCE_LIMIT","External read admission queue full")
@@ -53,7 +53,7 @@ def verify_path(pol,path,key):
         require(identity(p.stat())==key,"REVISION_CHANGED","File metadata changed before approval")
     except OSError as exc:raise Fault("SOURCE_NOT_FOUND","External resource unavailable") from exc
     row=select(pol.get("b_external_rules",[]),p)
-    a,h=permission(row["permission"]) if row else (0,0)
+    a,h,_=masks(row["permission"]) if row else (0,0,0)
     require(h&8 and not a&8,"ACCESS_DENIED","Exact resource is not in R_allow mode")
 
 def agent(c,p,pol,now):
