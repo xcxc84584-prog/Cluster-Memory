@@ -39,6 +39,12 @@ jobs:
           $python=Join-Path $env:RUNNER_TEMP '記憶 測試/runtime/python.exe'
           & $python -I -B (Join-Path $env:GITHUB_WORKSPACE 'tests/test_web_external_policy.py')
           if($LASTEXITCODE -ne 0){throw 'Embedded external policy regression failed'}
+      - name: Owner mount and app source retrieval using extracted interpreter
+        shell: pwsh
+        run: |
+          $python=Join-Path $env:RUNNER_TEMP '記憶 測試/runtime/python.exe'
+          & $python -I -B -m unittest discover -s (Join-Path $env:GITHUB_WORKSPACE 'tests') -p test_web_preview.py -k owner -v
+          if($LASTEXITCODE -ne 0){throw 'Embedded Owner retrieval regression failed'}
       - name: Recovery regression using extracted interpreter
         shell: pwsh
         run: |

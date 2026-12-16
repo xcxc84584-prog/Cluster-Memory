@@ -21,6 +21,9 @@ def dispatch(r):
                 c.execute("INSERT INTO policy VALUES('active',?)",(json.dumps(pol),)); return {'initialized':True,'policy':pol}
             require(row,'NOT_INITIALIZED','Run cm init with authorized roots/hosts')
             pol=dict(DEFAULT,**json.loads(row[0])); require(pol['principal']==getpass.getuser(),'ACCESS_DENIED','Local principal mismatch')
+            if op=='owner.retrieval.enable':
+                from .local_owner_features import execute
+                return execute(c,r,pol)
             if op.startswith('b.managed.'):
                 from .managed_owner import dispatch as managed_dispatch
                 return managed_dispatch(c,r,state_dir(),db)
@@ -102,3 +105,4 @@ def dispatch(r):
     finally: c.close()
 if __name__=='__main__':
     r=read_req(); emit(reply(r,lambda:dispatch(r)))
+

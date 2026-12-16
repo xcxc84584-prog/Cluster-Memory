@@ -4,11 +4,12 @@ A native desktop prompt authorizes exactly one registration mutation. No
 approval token, private key, or elevated Agent session is issued. The
 registered read scope disappears when the registration is removed.
 """
-import json, os, stat, sys
+import json, os, stat
 from pathlib import Path
 from common import Fault, require, state_dir
 from security_wire import canonical
 from linker.external_policy_wire import reserved
+from plugins.OwnerBroker.native_consent import confirm
 from .runtime import vu, load_space
 from .tasks import G2_T001, G2_T003, G2_T006, G2_T008
 
@@ -41,37 +42,6 @@ def local_source(value):
     require(stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode),"INVALID_SOURCE","Regular source required")
     return resolved,("directory" if stat.S_ISDIR(info.st_mode) else "file"),(info.st_dev,info.st_ino)
 
-def confirm(title,details):
-    # Must be a real desktop decision. Never accept an environment variable,
-    # browser flag, CLI argument, or an Agent-supplied confirmation value.
-    tcl=Path(sys.base_prefix)/'tcl'
-    if (tcl/'tcl8.6'/'init.tcl').is_file() and (tcl/'tk8.6'/'tk.tcl').is_file():
-        os.environ['TCL_LIBRARY']=str(tcl/'tcl8.6')
-        os.environ['TK_LIBRARY']=str(tcl/'tk8.6')
-    try:
-        import tkinter as tk
-        root=tk.Tk()
-    except Exception as exc:raise Fault("APPROVAL_REQUIRED","Owner desktop review unavailable") from exc
-    accepted=False
-    def approve():
-        nonlocal accepted
-        accepted=True;root.destroy()
-    try:
-        root.title(title)
-        root.geometry("760x460")
-        root.attributes("-topmost",True)
-        tk.Label(root,text="Owner review: only approve a source or registration you recognize.",wraplength=700).pack(pady=12)
-        box=tk.Text(root,wrap="word");box.pack(fill="both",expand=True,padx=12)
-        box.insert("1.0",details);box.configure(state="disabled")
-        row=tk.Frame(root);row.pack(pady=12)
-        cancel=tk.Button(row,text="Cancel",command=root.destroy);cancel.pack(side="left",padx=12);cancel.focus_set()
-        tk.Button(row,text="Approve this exact operation",command=approve).pack(side="right",padx=12)
-        root.after(45000,root.destroy)
-        root.mainloop()
-    finally:
-        try:root.destroy()
-        except tk.TclError:pass
-    require(accepted,"APPROVAL_REQUIRED","Owner declined or review expired")
 
 def execute(c,p):
     op=c.r["operation"]
