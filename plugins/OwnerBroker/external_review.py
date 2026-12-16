@@ -180,6 +180,13 @@ def main():
         except Exception as exc:
             state.set("Commit not confirmed: "+getattr(exc,"code",type(exc).__name__)+". Inspect current policy before preparing again.")
         finally:accepted[0]=False;broker.revoke_pending()
+    def retrieval_setup():
+        try:
+            result=call("MainCore","owner.retrieval.enable",{})
+            state.set("Local retrieval features enabled. Reopen the previously authorized Agent Session and restart CM UI.")
+        except Exception as exc:
+            state.set("Retrieval setup not confirmed: "+getattr(exc,"code",type(exc).__name__))
+    tk.Button(window,text="Enable local retrieval features (native Owner review)",command=retrieval_setup).pack(anchor="w",padx=10,pady=4)
     buttons=tk.Frame(window);buttons.pack(fill="x",padx=10,pady=10)
     tk.Button(buttons,text="Review proposal",command=prepare).pack(side="left")
     tk.Button(buttons,text="Pending read approvals",command=lambda:read_reviews(window)).pack(side="left")
@@ -190,3 +197,4 @@ def main():
     window.mainloop()
 
 if __name__=="__main__":main()
+

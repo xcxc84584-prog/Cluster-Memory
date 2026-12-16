@@ -13,7 +13,7 @@ import webbrowser
 from common import call, Fault, require, ROOT, state_dir
 import security_client as auth
 
-VERSION="0.3.3-dev.trusted-local"
+VERSION="0.3.4-dev.trusted-local"
 
 def directory():
     folder=state_dir()/"web-runtime"
@@ -128,7 +128,7 @@ def serve():
                         require(type(port) is int and 0<=port<=65535,"INVALID_ARGUMENT","Invalid port")
                         if not server:
                             from plugins.HTTPGateway.runtime import create_server
-                            try:server,bootstrap=create_server(port)
+                            try:server,bootstrap=create_server(port,owner_review=True)
                             except OSError as exc:raise Fault("PORT_BUSY","Cannot bind loopback port") from exc
                             threading.Thread(target=server.serve_forever,daemon=True).start()
                             state["port"]=server.server_port
@@ -201,3 +201,4 @@ def control(op,port=8000):
 
 if __name__=="__main__":
     serve()
+

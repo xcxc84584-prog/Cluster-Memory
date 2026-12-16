@@ -367,6 +367,147 @@ class Preview(unittest.TestCase):
         post("mount",payload,403)
         self.assertEqual(source.read_bytes(),b"unchanged")
 
+    def test_supervisor_owner_mount_keeps_read_session_and_exact_scope(self):
+        from common import Fault, request
+        from security_wire import mac
+        from plugins.G.__main__ import dispatch
+        from plugins.G import owner_storage
+        source=self.base/"approved"
+        source.mkdir()
+        (source/"file.txt").write_text("owner-reviewed text",encoding="utf8")
+        outside=self.base/"outside.txt"
+        outside.write_text("private",encoding="utf8")
+        call("MainCore","init",dict(roots=[],hosts=[],diagnostic=True))
+        auth.enroll();auth.open_session("1000")
+        original=auth.session()
+        def reader(target,operation,payload,trace=None,session=None):
+            if target=="G" and operation in owner_storage.OPS:
+                r=request(target,operation,payload,trace)
+                sid=session["session_id"]
+                r["auth"]=dict(session_id=sid,tag=mac(session["secret"],dict(session_id=sid,request=r)))
+                return dispatch(r)
+            return call(target,operation,payload,trace=trace,session=session)
+        server,key=create_server(0,reader=reader,owner_review=True)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        self.server=server
+        self.headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        caps=json.loads(self.ask("capabilities")[2])["data"]["capabilities"]
+        self.assertTrue(caps["spaces.mount"]["available"])
+        mount=dict(storage_id="owner-test",source=str(source),kind="folder")
+        with patch.object(owner_storage,"confirm",side_effect=Fault("APPROVAL_REQUIRED","declined")) as confirm:
+            self.assertEqual(self.ask("spaces/mount",json.dumps(mount),extra={"X-CM-CSRF":"wrong"})[0],403)
+            confirm.assert_not_called()
+            self.assertEqual(self.ask("spaces/mount",json.dumps(mount))[0],403)
+            confirm.assert_called_once()
+        self.assertEqual(call("G","space.list",{},session=original)["spaces"],[])
+        with patch.object(owner_storage,"confirm") as confirm:
+            self.assertEqual(self.ask("spaces/mount",json.dumps(mount))[0],200)
+            confirm.assert_called_once()
+        self.assertEqual(auth.session(),original)
+        self.assertEqual(auth.status()["rwxd"],"1000")
+        self.assertEqual(call("MainCore","policy.get",{})["roots"],[])
+        with self.assertRaises(Fault):
+            call("G","space.mount",dict(storage_id="agent",source=str(outside)),session=original)
+        self.assertEqual(self.ask("spaces/children?storage_id=owner-test&directory=")[0],200)
+        self.assertEqual(self.ask("spaces/children?storage_id=owner-test&directory=..")[0],400)
+        raw=call("G","native.read",dict(storage_id="owner-test",resource="file.txt"),session=original)
+        self.assertTrue(raw)
+        with self.assertRaises(Fault):
+            call("G","native.read",dict(storage_id="owner-test",resource="../outside.txt"),session=original)
+        tree=json.loads(self.ask("spaces/tree")[2])["data"]["registrations"]
+        self.assertEqual(len(tree),1)
+        entries=[dict(storage_id=tree[0]["storage_id"],snapshot=tree[0]["snapshot"])]
+        with patch.object(owner_storage,"confirm"):
+            result=self.ask("spaces/unmount",json.dumps(dict(entries=entries)))
+        self.assertEqual(result[0],200,result[2])
+        self.assertTrue((source/"file.txt").exists())
+        self.assertEqual(call("G","space.list",{},session=original)["spaces"],[])
+
+    def test_owner_retrieval_setup_preserves_policy_and_invalidates_old_session(self):
+        from common import Fault, request
+        from maincore.__main__ import dispatch
+        from maincore import local_owner_features
+        call("MainCore","init",dict(roots=[],hosts=[]))
+        auth.enroll();auth.open_session("1000")
+        previous=auth.session()
+        r=request("MainCore","owner.retrieval.enable",{})
+        with patch.object(local_owner_features,"confirm",side_effect=Fault("APPROVAL_REQUIRED","denied")):
+            with self.assertRaises(Fault):dispatch(r)
+        self.assertEqual(call("MainCore","policy.get",{})["policy_version"],1)
+        with patch.object(local_owner_features,"confirm") as confirm:
+            result=dispatch(r)
+            confirm.assert_called_once()
+        self.assertTrue(result["sessions_invalidated"])
+        self.assertEqual(auth.session(),previous)
+        self.assertEqual(call("MainCore","policy.get",{})["roots"],[])
+        self.assertEqual(call("MainCore","policy.get",{})["max_rwxd"],"1110")
+        with self.assertRaises(Fault):auth.status()
+        auth.open_session("1000")
+        self.assertEqual(auth.status()["rwxd"],"1000")
+        self.assertTrue(all(call("MainCore","policy.get",{})[f] for f in local_owner_features.FEATURES))
+
+    @unittest.skipUnless(os.name=="nt","External C/F coordinate retrieval requires Windows")
+    def test_owner_mount_real_source_tag_grammar_coordinates(self):
+        import base64
+        from common import request
+        from security_wire import mac
+        from maincore.__main__ import dispatch as authority
+        from maincore import local_owner_features
+        from plugins.G import owner_storage
+        from plugins.G.__main__ import dispatch as storage
+        from linker.de_file_wire import CONTRACT
+        from linker.external_list_client import execute
+        call("MainCore","init",dict(roots=[],hosts=[]))
+        auth.enroll();auth.open_session("1000")
+        with patch.object(local_owner_features,"confirm"):
+            authority(request("MainCore","owner.retrieval.enable",{}))
+        auth.open_session("1000")
+        index_dir=self.base/"index-files";index_dir.mkdir()
+        fmt="builtin-local@1.0.0";cv="unicode-codepoint/1"
+        def mount(identifier,path):
+            payload=dict(storage_id=identifier,source=str(path.resolve()),format=fmt,mode="read-only",expected_kind="directory")
+            r=request("G","space.owner.mount",payload)
+            session=auth.session();sid=session["session_id"]
+            r["auth"]=dict(session_id=sid,tag=mac(session["secret"],dict(session_id=sid,request=r)))
+            with patch.object(owner_storage,"confirm"):storage(r)
+        mount("app",ROOT)
+        mount("indices",index_dir)
+        self.assertEqual(auth.status()["rwxd"],"1000")
+        # Explicit write session only inside this fresh isolated test state,
+        # not a change by mounting. Return to R before actual retrieval.
+        auth.open_session("1110")
+        bind=call("F","function.bind",dict(format_ref=fmt,function_id="utf8@1.0.0",coordinate_version=cv),session=auth.session())
+        for plugin in ("D","E"):
+            call(plugin,"index.declare",dict(operation_id="declare",id="Source",name="Source",description="App source"),session=auth.session())
+        auth.open_session("1000")
+        token=bind["binding_token"];target=dict(storage_id="app",resource="common.py")
+        def locate(address):
+            return call("C","locate.calculate",dict(target,format_ref=fmt,coordinate_version=cv,binding_token=token,address=address),session=auth.session())["coordinate"]
+        span=dict(kind="coordinate_range",start=locate(0),end=locate(10))
+        self.assertEqual(set(span["start"]),{"S","F","L","W","V"})
+        version=call("G","native.revision",target,session=auth.session())
+        declaration=dict(id="Source",revision=1)
+        for plugin,kind in (("D","tag"),("E","grammar")):
+            body=dict(data=[dict(id="text",element=span)])
+            if plugin=="D":body["declaration"]=declaration
+            else:body.update(key=span,describe=[dict(target="text",declaration=declaration)])
+            filename=kind+".json"
+            (index_dir/filename).write_text(json.dumps(dict(contract=CONTRACT,kind=kind,items=[dict(id="entry",body=body)])),encoding="utf8")
+            scope=dict(storage_id="indices",resource=filename,format_ref=fmt)
+            query=execute(plugin,"query",dict(scope,key=declaration if plugin=="D" else span,mode="EXACT",after="",limit=1),auth.session())
+            self.assertEqual(query["items"][0]["id"],"entry")
+            params=dict(scope,expected_sha256=query["source"]["sha256"],expected_binding=token,
+                instance_id="entry",data_id="text",target_id="app",target_resource="common.py",
+                target_format=fmt,target_binding=token,coordinate_version=cv,target_revision=version["revision"],target_sha256=version["sha256"])
+            result=execute(plugin,"retrieve",params,auth.session())
+            self.assertEqual(base64.b64decode(result["data"]),(ROOT/"common.py").read_bytes()[:10])
+            self.assertFalse(result["mutation_authorized"])
+        self.assertEqual(auth.status()["rwxd"],"1000")
+
     def test_opt_in_does_not_grant_write(self):
         with patch.dict(os.environ,CM_WEB_MOUNT_ADMIN="1"):
             key=self.gateway()
@@ -429,3 +570,4 @@ class Preview(unittest.TestCase):
         with self.assertRaises(ValueError):check((0,4,0))
         doc["gates"]["W09"]="BLOCKED"
         with self.assertRaises(ValueError):check()
+

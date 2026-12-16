@@ -5,6 +5,10 @@ CHAINS={'format.declare':['G1_T001','G1_T002'],'format.list':['G1_T003'],'format
 def dispatch(r):
     c=Context(r); op=r['operation']; p=r['payload']; c.log('USER',None,operation=op); c.log('EC',None,status='started')
     try:
+        from . import owner_storage
+        if op in owner_storage.OPS:
+            result=owner_storage.execute(c,p)
+            c.log('EC',None,status='success');return result
         with c.db:
             for a,l in [('local','raw'),('https','raw'),('s3','raw'),('sqlite','database'),('postgresql','database'),('git','git-tree')]:
                 f={'id':'builtin-'+a,'version':'1.0.0','schema_version':1,'adapter':a,'layout':l,'operations':['read']}; c.db.execute('INSERT OR IGNORE INTO formats VALUES(?,?,?)',(f['id'],f['version'],json.dumps(f)))
@@ -23,3 +27,4 @@ def dispatch(r):
         finally: c.db.close()
 if __name__=='__main__':
     r=read_req(); emit(reply(r,lambda:dispatch(r)))
+

@@ -24,17 +24,33 @@ def external_path(c,p,review=False):
 
 def external_adapter(c,s):
     require(c.grant.get("external_rules") is None or s["adapter"]=="local","ACCESS_DENIED","Nonlocal adapter unavailable under external path policy")
-def root_path(c,s):
+def root_path(c,s,space=None):
     require(not reserved(s),'ACCESS_DENIED','Internal recovery path unavailable')
     try: p=Path(s).resolve(strict=True)
     except OSError: raise Fault('SOURCE_NOT_FOUND','Local source not found')
     require(not reserved(p),'ACCESS_DENIED','Internal recovery path unavailable')
+    if space and space.get("owner_reviewed") is True and c.r["operation"] in (
+            "space.owner.children","native.list","native.read","native.stream","native.revision","native.range",
+            "resource.snapshot","resource.stream","de.snapshot","space.test","space.list"):
+        root=Path(space["source"])
+        require(".." not in Path(s).parts and root.resolve(strict=True)==root and p.is_relative_to(root),"ACCESS_DENIED","Outside Owner-reviewed registration")
+        from common import state_dir
+        require(not p.is_relative_to(state_dir()),"ACCESS_DENIED","CM state unavailable")
+        # Do not allow aliases or linked descendants of the reviewed path.
+        import stat
+        for part in (Path(s),*Path(s).parents):
+            if not part.is_relative_to(root):break
+            info=part.lstat()
+            require(not stat.S_ISLNK(info.st_mode) and not getattr(info,"st_file_attributes",0)&0x400,
+                    "ACCESS_DENIED","Linked source unavailable")
+        require(not p.is_file() or p.stat().st_nlink==1,"ACCESS_DENIED","Hard-linked source unavailable")
+        return p
     require(any(p.is_relative_to(Path(r)) for r in c.policy['roots']),'ACCESS_DENIED','Outside authorized roots'); return p
 def resource(c,space,name,review=False):
     external_adapter(c,space)
-    p=root_path(c,space['source'])
+    p=root_path(c,space['source'],space)
     if p.is_dir():
-        require(isinstance(name,str) and name and not Path(name).is_absolute() and not Path(name).drive,'INVALID_RESOURCE','Relative path required'); q=root_path(c,str(p/name)); require(q.is_relative_to(p),'ACCESS_DENIED','Resource escapes mount'); return external_path(c,q,review)
+        require(isinstance(name,str) and name and not Path(name).is_absolute() and not Path(name).drive,'INVALID_RESOURCE','Relative path required'); q=root_path(c,str(p/name),space); require(q.is_relative_to(p),'ACCESS_DENIED','Resource escapes mount'); return external_path(c,q,review)
     require(not name,'INVALID_RESOURCE','Single file mount does not accept a resource'); return external_path(c,p,review)
 def git(c,p,*args):
     try:
@@ -64,13 +80,13 @@ def listing(c,s):
     external_adapter(c,s)
     a=s['adapter']; n=c.policy['max_list']; src=s['source']
     if a=='local':
-        p=external_path(c,root_path(c,src))
+        p=external_path(c,root_path(c,src,s))
         if p.is_file(): return [p.name]
         with os.scandir(p) as it:
-            if c.grant.get('external_rules') is None:return [e.name for e in itertools.islice(it,n) if not reserved(e.path)]
+            if c.grant.get('external_rules') is None and s.get('owner_reviewed') is not True:return [e.name for e in itertools.islice(it,n) if not reserved(e.path)]
             out=[]
             for e in itertools.islice(it,n):
-                try:external_path(c,root_path(c,e.path))
+                try:external_path(c,root_path(c,e.path,s))
                 except Fault:continue
                 out.append(e.name)
             return out
@@ -123,3 +139,4 @@ def read(c,s,p):
     elif a=='sqlite': raise Fault('UNSUPPORTED_OPERATION','Database byte range read is not supported; list tables instead')
     else: data=net.read(c,s,name,off,size)
     return {'offset':off,'length':len(data),'encoding':'base64','data':base64.b64encode(data).decode('ascii')}
+

@@ -1,5 +1,9 @@
 name: Trusted local preview verification
-on: [pull_request, workflow_dispatch]
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -35,6 +39,12 @@ jobs:
           $python=Join-Path $env:RUNNER_TEMP '記憶 測試/runtime/python.exe'
           & $python -I -B (Join-Path $env:GITHUB_WORKSPACE 'tests/test_web_external_policy.py')
           if($LASTEXITCODE -ne 0){throw 'Embedded external policy regression failed'}
+      - name: Owner mount and app source retrieval using extracted interpreter
+        shell: pwsh
+        run: |
+          $python=Join-Path $env:RUNNER_TEMP '記憶 測試/runtime/python.exe'
+          & $python -I -B -m unittest discover -s (Join-Path $env:GITHUB_WORKSPACE 'tests') -p test_web_preview.py -k owner -v
+          if($LASTEXITCODE -ne 0){throw 'Embedded Owner retrieval regression failed'}
       - name: Recovery regression using extracted interpreter
         shell: pwsh
         run: |
@@ -86,3 +96,33 @@ jobs:
           name: gateway-metrics-comparison
           path: benchmark-results/*.json
           retention-days: 5
+
+
+  publish-trusted-local-034:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [portable, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-trusted-local-test
+          path: release
+      - name: Publish immutable unsigned Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum --check SHA256SUMS
+          tag=v0.3.4-trusted-local
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; never replace its assets."
+            exit 0
+          fi
+          gh release create "$tag" ClusterMemory-0.3.4-trusted-local-unsigned-win-x64.zip SHA256SUMS \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Cluster Memory 0.3.4 trusted-local unsigned preview" \
+            --notes "Native Owner-reviewed local mount/unmount. Unsigned test candidate; verify SHA256SUMS. Preserve the existing CM state and extract into a separate directory."

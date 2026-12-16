@@ -9,7 +9,7 @@ export function createPermission({tr,offline,gateway=null}){
  const dialog=node("dialog","pm-dialog");dialog.setAttribute("aria-labelledby","pm-dialog-title");root.append(dialog);
  let s=newDraft(),expanded=new Set(),checks=new Set(),batch=false,query="",filter="all",last=null,modal=null,trigger=null,draft=null,mode="auto",picked=[],pending=null,kind="folder",path="",errorCode=null;
  const live=!offline&&!!gateway;
- let active=false,busy=false,loading=false,canMount=false,canUnmount=false,epoch=0,liveStatus="",reviewState=null,policyVersion=null,policyEnabled=false,writeSupported=false,agentSupported=false;
+ let active=false,busy=false,loading=false,ownerNativeReview=false,canMount=false,canUnmount=false,epoch=0,liveStatus="",reviewState=null,policyVersion=null,policyEnabled=false,writeSupported=false,agentSupported=false;
  const selected=()=>s.nodes.filter(n=>checks.has(n.id));
  const byId=id=>s.nodes.find(n=>n.id===id);
  const btn=(key,fn,cls="button")=>button(tr(key),fn,cls);
@@ -32,6 +32,7 @@ export function createPermission({tr,offline,gateway=null}){
   if(run!==epoch){loading=false;if(active)void reload();return;}
   loading=false;
   reviewState=null;policyVersion=null;policyEnabled=false;writeSupported=false;agentSupported=false;
+  ownerNativeReview=cap?.ok&&cap.data?.owner_native_review===true;
   canMount=cap?.ok&&cap.data?.capabilities?.["spaces.mount"]?.available===true;
   canUnmount=cap?.ok&&cap.data?.capabilities?.["spaces.unmount"]?.available===true;
   if(!response?.ok||!Array.isArray(response.data?.registrations)){
@@ -78,6 +79,7 @@ export function createPermission({tr,offline,gateway=null}){
  async function mutate(cap,payload){
   if(busy)return;busy=true;
   dialog.querySelectorAll("button,input").forEach(x=>x.disabled=true);
+  if(ownerNativeReview){const hint=node("p","pm-error",tr("spaceOwnerReview"));hint.setAttribute("role","status");dialog.append(hint);}
   const response=await gateway.mutate(cap,payload);
   busy=false;close();checks.clear();batch=false;
   const refreshed=await reload();
@@ -228,3 +230,4 @@ export function createPermission({tr,offline,gateway=null}){
  }
  return {root,render,close,activate,deactivate};
 }
+

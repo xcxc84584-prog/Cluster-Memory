@@ -52,7 +52,7 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
             if cap in ("spaces.mount","spaces.unmount"):
                 enabled=enabled and storage_enabled(scope,server)
             caps[cap]={"available":enabled,"code":"OK" if enabled else "NOT_SUPPORTED"}
-        return {"schema":"gateway-capabilities/1","runtime_ready":server.ready,"capabilities":caps}
+        return {"schema":"gateway-capabilities/1","runtime_ready":server.ready,"owner_native_review":owner_enabled(scope,server),"capabilities":caps}
     if r["capability"] in ("tags.list","grammars.list","lists.detail","lists.source.preview"):
         if not scope.agent or (r["capability"]=="tags.list" and "D" in server.disabled) or (r["capability"]=="grammars.list" and "E" in server.disabled):raise Fault("NOT_SUPPORTED","No signed private index session")
         kind={"tags.list":"tag","grammars.list":"grammar"}.get(r["capability"]) or p.pop("kind",None)
@@ -74,13 +74,22 @@ def AE(route,query,routes,reader,scope=None,trace=None,server=None):
         return external_AE(p,scope,trace)
     if r["capability"]=="spaces.children":
         require(server.mount_admin,"NOT_SUPPORTED","Local management opt-in required")
+        if owner_enabled(scope,server):
+            try:return scope.signed("G","space.owner.children",dict(view="tree",**p),trace)
+            except Fault as exc:
+                if exc.code!="ACCESS_DENIED":raise
         return scope.signed("G","native.list",dict(view="tree",**p),trace)
     if "target" not in r:
         return scope.read(r["capability"],trace,server)
     return reader(r["target"],r["operation"],p)
 
+def owner_enabled(scope,server):
+    return bool(getattr(server,"owner_review",False) and scope.agent and
+                str(scope.agent.get("rwxd","")).startswith("1") and not scope.owner_policy)
+
 def storage_enabled(scope,server):
     # Capability is advisory; the signed G route always runs its own VU.
+    if getattr(server,"owner_review",False) and not scope.owner_policy:return owner_enabled(scope,server)
     return bool(server.mount_admin and scope.agent and
                 str(scope.agent.get("rwxd","")) in ("1110","1111"))
 
@@ -121,7 +130,8 @@ def storage_AE(route,p,scope,server,trace):
     require(storage_enabled(scope,server),"ACCESS_DENIED","Read, write and execute session permissions required")
     payload=storage_CP(route,p)
     op="space.mount" if "source" in payload else "space.unmount"
-    result=scope.signed("G",op,payload,trace)
+    actual="space.owner."+op.split(".")[1] if owner_enabled(scope,server) else op
+    result=scope.signed("G",actual,payload,trace)
     if "entries" in payload:
         require(result.get("storage_ids")==[x["storage_id"] for x in payload["entries"]] and result.get("source_deleted") is False,
                 "PROTOCOL_ERROR","Batch unmount response mismatch")
@@ -134,3 +144,4 @@ def storage_AE(route,p,scope,server,trace):
     require(result.get("state")=="unmounted" and result.get("source_deleted") is False,
             "PROTOCOL_ERROR","Invalid unmount response")
     return dict(storage_id=result["storage_id"],state="unmounted",source_deleted=False)
+

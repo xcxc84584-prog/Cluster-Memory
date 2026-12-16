@@ -28,8 +28,8 @@
       "sha256": "dcf9601a1c3568404dde8ac312dec7af053f02996819fdd62f7c5cc96daf1488"
     },
     "i18n.js": {
-      "bytes": 73811,
-      "sha256": "2b93c6ca1c5915d5ab2647590ea28a99dfcf52ee29f2fd13838408b809a0f072"
+      "bytes": 74323,
+      "sha256": "514b44ca3c887541863a3443ac26bff9fca0658aef278b854d10832434536797"
     },
     "preferences.js": {
       "bytes": 1829,
@@ -64,8 +64,8 @@
       "sha256": "da9a5f10302ffddd61c8826c9c92c65012e341a1df2f94981534e8a7c645f021"
     },
     "permission.js": {
-      "bytes": 21962,
-      "sha256": "3e354382cc02cd9b0fc4cd04e7721b004dc278bc966f340f8aed65904974155e"
+      "bytes": 22190,
+      "sha256": "73590eb41dd4d6f5bab1be4751d6c99a6f6364172439d11daa153b6a8c23eb42"
     },
     "log-model.js": {
       "bytes": 9993,

@@ -24,6 +24,7 @@ class Scope:
     def __init__(self, reader):
         self.reader = reader
         self.components = catalog()
+        self.owner_policy = True
         try:
             self.agent = security_client.session()
         except Fault:
@@ -101,3 +102,4 @@ class Scope:
         if cap == "metrics.read":
             return server.metrics()
         raise Fault("NOT_SUPPORTED","Operation disabled")
+
