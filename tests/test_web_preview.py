@@ -367,6 +367,66 @@ class Preview(unittest.TestCase):
         post("mount",payload,403)
         self.assertEqual(source.read_bytes(),b"unchanged")
 
+    def test_supervisor_owner_mount_keeps_read_session_and_exact_scope(self):
+        from common import Fault, request
+        from security_wire import mac
+        from plugins.G.__main__ import dispatch
+        from plugins.G import owner_storage
+        source=self.base/"approved"
+        source.mkdir()
+        (source/"file.txt").write_text("owner-reviewed text",encoding="utf8")
+        outside=self.base/"outside.txt"
+        outside.write_text("private",encoding="utf8")
+        call("MainCore","init",dict(roots=[],hosts=[],diagnostic=True))
+        auth.enroll();auth.open_session("1000")
+        original=auth.session()
+        def reader(target,operation,payload,trace=None,session=None):
+            if target=="G" and operation in owner_storage.OPS:
+                r=request(target,operation,payload,trace)
+                sid=session["session_id"]
+                r["auth"]=dict(session_id=sid,tag=mac(session["secret"],dict(session_id=sid,request=r)))
+                return dispatch(r)
+            return call(target,operation,payload,trace=trace,session=session)
+        server,key=create_server(0,reader=reader,owner_review=True)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        self.server=server
+        self.headers={"Origin":server.origin,"Content-Type":"application/json","X-CM-Session":"cookie"}
+        code,cookie,body=self.login(key)
+        self.assertEqual(code,200)
+        self.headers.update({"Cookie":cookie.split(";")[0],"X-CM-CSRF":json.loads(body)["data"]["csrf"]})
+        caps=json.loads(self.ask("capabilities")[2])["data"]["capabilities"]
+        self.assertTrue(caps["spaces.mount"]["available"])
+        mount=dict(storage_id="owner-test",source=str(source),kind="folder")
+        with patch.object(owner_storage,"confirm",side_effect=Fault("APPROVAL_REQUIRED","declined")) as confirm:
+            self.assertEqual(self.ask("spaces/mount",json.dumps(mount),extra={"X-CM-CSRF":"wrong"})[0],403)
+            confirm.assert_not_called()
+            self.assertEqual(self.ask("spaces/mount",json.dumps(mount))[0],403)
+            confirm.assert_called_once()
+        self.assertEqual(call("G","space.list",{},session=original)["spaces"],[])
+        with patch.object(owner_storage,"confirm") as confirm:
+            self.assertEqual(self.ask("spaces/mount",json.dumps(mount))[0],200)
+            confirm.assert_called_once()
+        self.assertEqual(auth.session(),original)
+        self.assertEqual(auth.status()["rwxd"],"1000")
+        self.assertEqual(call("MainCore","policy.get",{})["roots"],[])
+        with self.assertRaises(Fault):
+            call("G","space.mount",dict(storage_id="agent",source=str(outside)),session=original)
+        self.assertEqual(self.ask("spaces/children?storage_id=owner-test&directory=")[0],200)
+        self.assertEqual(self.ask("spaces/children?storage_id=owner-test&directory=..")[0],400)
+        raw=call("G","native.read",dict(storage_id="owner-test",resource="file.txt"),session=original)
+        self.assertTrue(raw)
+        with self.assertRaises(Fault):
+            call("G","native.read",dict(storage_id="owner-test",resource="../outside.txt"),session=original)
+        tree=json.loads(self.ask("spaces/tree")[2])["data"]["registrations"]
+        self.assertEqual(len(tree),1)
+        entries=[dict(storage_id=tree[0]["storage_id"],snapshot=tree[0]["snapshot"])]
+        with patch.object(owner_storage,"confirm"):
+            result=self.ask("spaces/unmount",json.dumps(dict(entries=entries)))
+        self.assertEqual(result[0],200,result[2])
+        self.assertTrue((source/"file.txt").exists())
+        self.assertEqual(call("G","space.list",{},session=original)["spaces"],[])
+
     def test_opt_in_does_not_grant_write(self):
         with patch.dict(os.environ,CM_WEB_MOUNT_ADMIN="1"):
             key=self.gateway()
@@ -429,3 +489,4 @@ class Preview(unittest.TestCase):
         with self.assertRaises(ValueError):check((0,4,0))
         doc["gates"]["W09"]="BLOCKED"
         with self.assertRaises(ValueError):check()
+

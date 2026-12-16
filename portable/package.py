@@ -12,7 +12,7 @@ import sys
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
-NAME="ClusterMemory-0.3.3-trusted-local-unsigned-win-x64"
+NAME="ClusterMemory-0.3.4-trusted-local-unsigned-win-x64"
 NATIVE={"C":["c_locator"],"F":["f_native","f_index","f_scan","f_parallel_scan","f_pool_scan"],"G":["native","gf_pipe"]}
 
 def sha(data):
@@ -180,3 +180,4 @@ def build():
     bundle(base,out)
 
 if __name__=="__main__":build()
+

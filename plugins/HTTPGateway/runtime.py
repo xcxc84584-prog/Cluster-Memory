@@ -12,7 +12,7 @@ from .tasks import HG_T001 as admission, HG_T002 as dispatch, HG_T003 as reply
 ROOT=Path(__file__).resolve().parent
 CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'"
 MIME={".js":"text/javascript; charset=utf-8",".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml"}
-def create_server(port=8000,reader=call):
+def create_server(port=8000,reader=call,owner_review=False):
     contract=json.loads((ROOT/"SubCore/contract.json").read_text(encoding="utf-8"))
     routes=json.loads((ROOT/"route_manifest.json").read_text(encoding="utf-8"))
     manifest=reader("UI","assets.manifest",{})
@@ -120,10 +120,13 @@ def create_server(port=8000,reader=call):
                 self.server.observe(self.response_status,(time.monotonic()-start)*1000)
                 reply.TrLog(route,self.response_status,start,self.trace,self.written,self.request_id)
     server=admission.GatewayServer(("127.0.0.1",port),Handler)
-    server.mount_admin=os.environ.get("CM_WEB_MOUNT_ADMIN")=="1"
+    server.owner_review=owner_review is True
+    if server.owner_review:scope.owner_policy=bool(reader("B","ui.descriptor",{}).get("enabled"))
+    server.mount_admin=(server.owner_review and not scope.owner_policy) or os.environ.get("CM_WEB_MOUNT_ADMIN")=="1"
     server.issue=session.issue
     server.disabled=set()
     server.ready=False
     server.authority="127.0.0.1:"+str(server.server_port)
     server.origin="http://"+server.authority
     return server,session.bootstrap
+

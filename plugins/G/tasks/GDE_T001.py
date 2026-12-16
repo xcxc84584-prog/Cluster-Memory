@@ -26,7 +26,7 @@ def AE(c,p):
     require(s["adapter"]=="local" and s["mode"]=="read-only","UNSUPPORTED_TARGET","External List requires read-only local mount")
     require(s["format"]==p["format_ref"],"VERSION_MISMATCH","Mounted format mismatch")
     load_format(c,s["format"])
-    path=resource(c,s,p["resource"]);root=root_path(c,s["source"])
+    path=resource(c,s,p["resource"]);root=root_path(c,s["source"],s)
     rid=path.relative_to(root).as_posix() if root.is_dir() else path.name
     try:
         require(path.is_file(),"INVALID_RESOURCE","Regular file required")
@@ -48,3 +48,4 @@ def AE(c,p):
     return out
 def TrLog(c,typ,task,**fields):return trlog(c,typ,task,**fields)
 def execute(c,p):return run(c,"GDE_T001",p,AE,CP,VU,TrLog,8,False)
+

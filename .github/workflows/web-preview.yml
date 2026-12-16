@@ -1,5 +1,9 @@
 name: Trusted local preview verification
-on: [pull_request, workflow_dispatch]
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -86,3 +90,33 @@ jobs:
           name: gateway-metrics-comparison
           path: benchmark-results/*.json
           retention-days: 5
+
+
+  publish-trusted-local-034:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [portable, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-trusted-local-test
+          path: release
+      - name: Publish immutable unsigned Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum --check SHA256SUMS
+          tag=v0.3.4-trusted-local
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; never replace its assets."
+            exit 0
+          fi
+          gh release create "$tag" ClusterMemory-0.3.4-trusted-local-unsigned-win-x64.zip SHA256SUMS \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Cluster Memory 0.3.4 trusted-local unsigned preview" \
+            --notes "Native Owner-reviewed local mount/unmount. Unsigned test candidate; verify SHA256SUMS. Preserve the existing CM state and extract into a separate directory."

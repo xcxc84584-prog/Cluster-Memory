@@ -77,6 +77,9 @@ def handle(c,op,p,pol):
                 require(pol.get('maintenance_enabled') is True,'FEATURE_DISABLED','Owner must enable maintenance during initialization')
                 require(mask(row[2])&mask(pol['max_rwxd'])&6==6,'ACCESS_DENIED','Maintenance requires W and X')
                 require(not r['payload'],'INVALID_REQUEST','Maintenance route takes no parameters')
+            if operation.startswith('space.owner.'):
+                require(not pol.get('b_owner_public_key'),'ACCESS_DENIED','Signed Owner policy requires its existing administration route')
+                require(mask(row[2])&mask(pol['max_rwxd'])&8==8,'ACCESS_DENIED','Native owner review requires a read session')
             activity.validate_g(c,sid,r,row,pol)
         if r['target']=='C':
             cd.admit(c,r,sid,row,pol,expiry); granted='1000'
@@ -135,3 +138,4 @@ def handle(c,op,p,pol):
         needed=mask(p.get('rwxd')); require(needed&mask(row[2])&ceiling==needed,'ACCESS_DENIED','Delegated permission insufficient or policy ceiling changed'); fd.check_scope(c,sid,rid,trace,needed); de.check(c,sid,rid,trace,needed,row,pol,record[1]); cd.check(c,sid,rid,trace,needed,row,pol,record[1]); b_policy.checkpoint(c,pol,sid,rid,trace,record[1],needed,dict(target='MainCore',operation='auth.check',request_id=rid,trace_id=trace))
         return {'rwxd':format(needed,'04b'),'tecc':e[1],'policy_version':row[4]}
     raise Fault('UNSUPPORTED_OPERATION','Unknown authentication operation')
+

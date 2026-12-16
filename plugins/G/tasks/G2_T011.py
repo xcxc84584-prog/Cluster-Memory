@@ -20,7 +20,7 @@ def AE(c,p):
     require(space["format"]==p["format_ref"],"VERSION_MISMATCH","Mounted G1 format differs")
     fmt=load_format(c,space["format"])
     path=resource(c,space,p["resource"])
-    root=root_path(c,space["source"])
+    root=root_path(c,space["source"],space)
     rid=path.relative_to(root).as_posix() if root.is_dir() else path.name
     try:
         require(path.is_file(),"INVALID_RESOURCE","Regular file required")
@@ -54,3 +54,4 @@ def AE(c,p):
 
 def execute(c,p):
     return run(c,"G2_T011",p,AE,cp,vu,trlog,8,False)
+

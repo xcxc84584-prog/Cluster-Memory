@@ -19,7 +19,7 @@ def AE(c,p,out,control):
     s=load_space(c,p["storage_id"]); require(s["adapter"]=="local","UNSUPPORTED_OPERATION","Local range stream only")
     require(s["format"]==p["format_ref"],"VERSION_MISMATCH","Mounted format differs")
     load_format(c,s["format"])
-    path=resource(c,s,p["resource"]); root=root_path(c,s["source"])
+    path=resource(c,s,p["resource"]); root=root_path(c,s["source"],s)
     rid=path.relative_to(root).as_posix() if root.is_dir() else path.name
     off,n=p["offset"],p["length"]; chunk=min(CHUNK_MAX,c.policy["stream_chunk_bytes"])
     require(chunk>0,"INVALID_CONFIG","Invalid range chunk")
@@ -77,3 +77,4 @@ def AE(c,p,out,control):
 
 def execute(c,p,out,control):
     return run(c,"G2_T012",p,lambda c,p:AE(c,p,out,control),cp,vu,trlog,8,False)
+
